@@ -93,12 +93,72 @@ class GitTaskCancelTest {
 
     @Test
     void aConnectionCancelledAsItSendsSaysWhatTheRemoteHasTaken() throws Exception {
-        Cancelling run = run(GitTask.OperationMode.CONNECT, SENDING_FIRST);
+        Cancelling run;
+        List<Throwable> received;
+        try (ReceiverFailures failures = new ReceiverFailures()) {
+            run = run(GitTask.OperationMode.CONNECT, SENDING_FIRST);
+            received = failures.awaitAll();
+        }
         assertFalse(run.result);
         assertEquals(0, connections.get());
         assertEquals(main() == null ? "Connect was cancelled."
                 : "Connect was cancelled after the remote had taken the change sets: they are sent.", run.last());
+        // A file:// remote is received in this JVM, on a thread of JGit's own. A push cancelled while it sends leaves
+        // that thread a pack that ends early, and it fails. A remote such as GitHub only sees the connection close.
+        for (Throwable failure : received) {
+            assertTrue(truncatedPack(failure), () -> "the receiving side fails only on the pack the cancel cut short: " + failure);
+        }
         assertTrue(call(GitTask.OperationMode.CONNECT));
+    }
+
+    /** Whether a failure is JGit's, on reading a pack that ends before its header says it should. */
+    private static boolean truncatedPack(Throwable failure) {
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof java.io.EOFException && String.valueOf(cause.getMessage()).contains("Packfile is truncated")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Keeps what fails on JGit's receiving thread, {@code JGit-Receive-Pack}, while it is open, instead of letting the
+     * JVM print it: that thread is JGit's, so the test cannot catch its failure where it happens. Every other thread's
+     * failure goes to the handler that was there before. Tests in this module run one at a time.
+     */
+    private static final class ReceiverFailures implements AutoCloseable {
+        private static final String RECEIVER = "JGit-Receive-Pack";
+        private final Thread.UncaughtExceptionHandler before = Thread.getDefaultUncaughtExceptionHandler();
+        private final List<Throwable> failures = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+        private ReceiverFailures() {
+            Thread.setDefaultUncaughtExceptionHandler((thread, failure) -> {
+                if (RECEIVER.equals(thread.getName())) {
+                    failures.add(failure);
+                } else if (before != null) {
+                    before.uncaughtException(thread, failure);
+                } else {
+                    // as the JVM prints it; the thread group would hand it back to this handler
+                    System.err.print("Exception in thread \"" + thread.getName() + "\" ");
+                    failure.printStackTrace(System.err);
+                }
+            });
+        }
+
+        /** Waits for every receiving thread to end, so its failure is kept here; then gives what was kept. */
+        private List<Throwable> awaitAll() throws InterruptedException {
+            for (Thread thread : Thread.getAllStackTraces().keySet()) {
+                if (RECEIVER.equals(thread.getName())) {
+                    thread.join(10_000);
+                }
+            }
+            return List.copyOf(failures);
+        }
+
+        @Override
+        public void close() {
+            Thread.setDefaultUncaughtExceptionHandler(before);
+        }
     }
 
     @Test
