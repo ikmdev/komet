@@ -453,6 +453,27 @@ public class ConceptNavigatorUtils {
         }
     }
 
+    /**
+     * <p>Adds children to a tree item that may be expanded in a {@link javafx.scene.control.TreeView}.
+     * <p>For every child added to an expanded item, the tree view's focus model looks up the row of that child,
+     * and each lookup walks the siblings before it. The work grows with the square of the number of children:
+     * 40,000 of them freeze the window for half a minute. The focus model skips those lookups for an item that
+     * is not expanded, and accounts for the whole branch in one step when the item expands, so the children are
+     * added while the item is collapsed.
+     * @param parent the tree item that gets the children; it is left expanded or collapsed as it was
+     * @param children the tree items to add
+     * @param <T> the type of the value of the tree items
+     */
+    public static <T> void addChildren(TreeItem<T> parent, List<? extends TreeItem<T>> children) {
+        if (children.isEmpty()) {
+            return;
+        }
+        boolean expanded = parent.isExpanded();
+        parent.setExpanded(false);
+        parent.getChildren().addAll(children);
+        parent.setExpanded(expanded);
+    }
+
     public static boolean isDefined(ViewCalculator viewCalculator, ConceptFacade facade) {
         try {
             return viewCalculator.isDefined(facade);

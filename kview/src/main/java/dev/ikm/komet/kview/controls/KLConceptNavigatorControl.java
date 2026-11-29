@@ -613,7 +613,7 @@ public class KLConceptNavigatorControl extends TreeView<ConceptFacade> {
             List<ConceptNavigatorTreeItem> children = getChildren(nid);
             CountDownLatch latch = new CountDownLatch(1);
             Platform.runLater(() -> {
-                conceptNavigatorTreeItem.getChildren().addAll(children);
+                ConceptNavigatorUtils.addChildren(conceptNavigatorTreeItem, children);
                 latch.countDown();
             });
             latch.await();

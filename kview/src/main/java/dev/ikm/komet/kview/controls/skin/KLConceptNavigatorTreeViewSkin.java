@@ -612,11 +612,11 @@ public class KLConceptNavigatorTreeViewSkin extends TreeViewSkin<ConceptFacade> 
         // iterateTree visits the root's descendants only; the root carries marks too when it is shown.
         ConceptNavigatorTreeItem root = (ConceptNavigatorTreeItem) getSkinnable().getRoot();
         PS_STATE.clearBitsRange(root.getBitSet(), state);
-        markCellDirty(root);
-        ConceptNavigatorUtils.iterateTree(root, model -> {
-            PS_STATE.clearBitsRange(model.getBitSet(), state);
-            markCellDirty(model);
-        });
+        ConceptNavigatorUtils.iterateTree(root, model -> PS_STATE.clearBitsRange(model.getBitSet(), state));
+        // Every item was reset, so every cell that shows one is dirty. Looking up the cell of each item
+        // instead searches the cells once per item, on every hover, which stalls a tree with a long branch.
+        getConceptNavigatorTreeCellStream().filter(cell -> cell.getTreeItem() != null).forEach(ConceptNavigatorHelper::markCellDirty);
+        pinnedAncestors.getCellStream().filter(cell -> cell.getTreeItem() != null).forEach(ConceptNavigatorHelper::markCellDirty);
         virtualFlow.requestLayout();
     }
 
