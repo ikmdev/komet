@@ -51,7 +51,9 @@ import org.slf4j.LoggerFactory;
 
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -338,6 +340,12 @@ public final class ObservableComposer {
 
     private Transaction transaction;
     private final List<ObservableEntityVersion.Editable<?, ?, ?>> trackedEditables = new ArrayList<>();
+    /**
+     * The components this composer's builders made new in the open transaction, by nid. A builder
+     * wraps its record in an observable before the record is written (by {@link EntityComposer#save()},
+     * or by an editable save of a change), and {@link #commit()} refuses while one is unwritten.
+     */
+    private final Map<Long, ObservableEntity<?>> newComponents = new LinkedHashMap<>();
     /** Leaves its work pending for the person and continues pending work (see {@link #joinPendingWork()}). */
     private boolean joinsPendingWork;
 
@@ -876,6 +884,17 @@ public final class ObservableComposer {
      * Commits the current transaction, finalizing all changes.
      * After commit, all {@link ObservableStamp} instances transition from uncommitted to committed state,
      * and UI components bound to stamp properties will automatically update.
+     * <p>
+     * A component a builder of this composer made new is written by its composer's
+     * {@link EntityComposer#save()}, or by the save of a change in its editable version, which
+     * this commit makes for every pending edit. A new component that neither wrote, such as a
+     * concept whose composer was never saved, has no version in the store, and committing would
+     * lose it without a word, so the commit refuses. Nothing is committed then and the transaction
+     * stays open: save the component's composer and commit again, drop it with
+     * {@link #discardUnsavedEdits(long)}, or {@link #cancel()} the composer.
+     *
+     * @throws IllegalStateException if a new component composed in the transaction has no version
+     *         in the store
      */
     public void commit() {
         requireJavaFXThread();
@@ -896,6 +915,10 @@ public final class ObservableComposer {
                 editable.save();
             }
         }
+        List<ObservableEntity<?>> unwritten = unwrittenNewComponents();
+        if (!unwritten.isEmpty()) {
+            throw unwrittenRefusal(unwritten);
+        }
         for (ObservableEntityVersion.Editable<?, ?, ?> editable : trackedEditables) {
             editable.commit();
         }
@@ -910,6 +933,7 @@ public final class ObservableComposer {
         // Clear transaction
         transaction = null;
         trackedEditables.clear();
+        newComponents.clear();
     }
 
     /**
@@ -942,6 +966,7 @@ public final class ObservableComposer {
         // Clear transaction
         transaction = null;
         trackedEditables.clear();
+        newComponents.clear();
     }
 
     /**
@@ -959,6 +984,7 @@ public final class ObservableComposer {
             transactionStateProperty.set(TransactionState.NONE);
             hasUncommittedChangesProperty.set(false);
             trackedEditables.clear();
+            newComponents.clear();
         }
     }
 
@@ -971,6 +997,7 @@ public final class ObservableComposer {
     private void transactionEndedElsewhere() {
         transaction = null;
         trackedEditables.clear();
+        newComponents.clear();
         transactionStateProperty.set(TransactionState.NONE);
         hasUncommittedChangesProperty.set(false);
     }
@@ -1004,6 +1031,9 @@ public final class ObservableComposer {
      * The editable versions themselves are left as they are: canonical per stamp
      * ({@link ObservableEntityVersion.Editable}), they come back from the cache still holding the
      * unsaved edits, so a caller that shows them again puts their fields back first.
+     * <p>
+     * A new component of this composer that was never saved has nothing in the store: it leaves
+     * the transaction, and {@link #commit()} no longer refuses on its account.
      *
      * @param entityNid the entity whose unsaved edits are dropped
      */
@@ -1014,8 +1044,13 @@ public final class ObservableComposer {
             return;
         }
         trackedEditables.removeIf(editable -> editable.getObservableChronology().nid() == entityNid);
-        Entity<?> entity = EntityHandle.get(entityNid).expectEntity();
-        if (versionsSavedInTransaction(entity).isEmpty()) {
+        ObservableEntity<?> composedNew = newComponents.remove(entityNid);
+        Entity<?> entity = composedNew == null
+                ? EntityHandle.get(entityNid).expectEntity()
+                : EntityHandle.get(entityNid).orNull();
+        if (entity == null) {
+            transaction.removeComponent(composedNew);
+        } else if (versionsSavedInTransaction(entity).isEmpty()) {
             transaction.removeComponent(entity);
         }
         hasUncommittedChangesProperty.set(!trackedEditables.isEmpty());
@@ -1050,6 +1085,11 @@ public final class ObservableComposer {
         if (transaction == null) {
             return false;
         }
+        if (newComponents.containsKey(entityNid) && EntityHandle.get(entityNid).isAbsent()) {
+            // Composed new and never saved: nothing of it was written to withdraw.
+            discardUnsavedEdits(entityNid);
+            return false;
+        }
         Entity<?> entity = EntityHandle.get(entityNid).expectEntity();
         List<EntityVersion> saved = versionsSavedInTransaction(entity);
         if (saved.isEmpty()) {
@@ -1057,6 +1097,8 @@ public final class ObservableComposer {
             return false;
         }
         trackedEditables.removeIf(editable -> editable.getObservableChronology().nid() == entityNid);
+        // Withdrawn, it is no longer this composer's to write: the commit does not wait for it.
+        newComponents.remove(entityNid);
         for (EntityVersion version : saved) {
             CancelVersionTask cancel = switch (version) {
                 case SemanticVersionRecord semanticVersion -> new CancelVersionTask(semanticVersion);
@@ -1081,6 +1123,7 @@ public final class ObservableComposer {
         if (!transaction.isOpen()) {
             transaction = null;
             trackedEditables.clear();
+            newComponents.clear();
             transactionStateProperty.set(TransactionState.ROLLED_BACK);
         }
         hasUncommittedChangesProperty.set(!trackedEditables.isEmpty());
@@ -1290,6 +1333,51 @@ public final class ObservableComposer {
     void trackEditable(ObservableEntityVersion.Editable<?, ?, ?> editable) {
         trackedEditables.add(editable);
         hasUncommittedChangesProperty.set(true);
+    }
+
+    /**
+     * Tracks a component one of this composer's builders made new, wrapped in an observable
+     * before its record is written, so that {@link #commit()} refuses while the store holds none
+     * of it.
+     */
+    void trackNewComponent(ObservableEntity<?> component) {
+        newComponents.put(component.nid(), component);
+    }
+
+    /**
+     * The new components of the open transaction that nothing has written: the store holds no
+     * record of them, or a record with no version, as one whose only versions were rolled back.
+     */
+    private List<ObservableEntity<?>> unwrittenNewComponents() {
+        List<ObservableEntity<?>> unwritten = new ArrayList<>();
+        for (ObservableEntity<?> component : newComponents.values()) {
+            if (EntityHandle.get(component.nid()).asEntity().map(stored -> stored.versions().isEmpty()).orElse(true)) {
+                unwritten.add(component);
+            }
+        }
+        return unwritten;
+    }
+
+    /** The refusal of a commit that would lose new components nothing has written. */
+    private static IllegalStateException unwrittenRefusal(List<ObservableEntity<?>> unwritten) {
+        StringBuilder components = new StringBuilder();
+        for (ObservableEntity<?> component : unwritten) {
+            if (!components.isEmpty()) {
+                components.append(", ");
+            }
+            String kind = switch (component) {
+                case ObservableConcept _ -> "concept";
+                case ObservableSemantic _ -> "semantic";
+                case ObservablePattern _ -> "pattern";
+                case ObservableStamp _ -> "stamp";
+            };
+            components.append(kind).append(' ').append(component.publicId().idString());
+        }
+        return new IllegalStateException("Commit refused: the store holds no version of "
+                + (unwritten.size() == 1 ? "a new component" : unwritten.size() + " new components")
+                + " composed in this transaction and never saved: " + components
+                + ". Save each one's composer (EntityComposer.save()), discard it (discardUnsavedEdits),"
+                + " or cancel the composer; the transaction stays open.");
     }
 
     Transaction getTransaction() {
@@ -1613,6 +1701,7 @@ public final class ObservableComposer {
                 composer.getTransaction().addComponent(stampEntity);
                 composer.getTransaction().addComponent(observableConcept);
                 composer.trackEditable(editableVersion);
+                composer.trackNewComponent(observableConcept);
             }
         }
         /**
@@ -1793,6 +1882,7 @@ public final class ObservableComposer {
                 composer.getTransaction().addComponent(this.stampEntity);
                 composer.getTransaction().addComponent(observableSemantic);
                 composer.trackEditable(editableVersion);
+                composer.trackNewComponent(observableSemantic);
             }
         }
 
@@ -1990,6 +2080,7 @@ public final class ObservableComposer {
                 composer.getTransaction().addComponent(stampEntity);
                 composer.getTransaction().addComponent(observablePattern);
                 composer.trackEditable(editableVersion);
+                composer.trackNewComponent(observablePattern);
             }
         }
 
