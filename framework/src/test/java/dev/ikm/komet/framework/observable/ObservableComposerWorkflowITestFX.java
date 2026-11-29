@@ -143,7 +143,7 @@ class ObservableComposerWorkflowITestFX {
 
     ObservableComposer.EntityComposer<ObservableConceptVersion.Editable, ObservableConcept> conceptComposer =
             composer1.composeConcept(dev.ikm.tinkar.common.id.PublicIds.newRandom());
-    conceptComposer.getEditableVersion().save();
+    conceptComposer.save();
     composer1.commit();
     ObservableConcept observableConcept = conceptComposer.getEntity();
     LOG.info("Step 1: Created concept with nid: {}", observableConcept.nid());
@@ -350,7 +350,7 @@ class ObservableComposerWorkflowITestFX {
 
     ObservableComposer.EntityComposer<ObservableConceptVersion.Editable, ObservableConcept> conceptComposer =
             composer1.composeConcept(dev.ikm.tinkar.common.id.PublicIds.newRandom());
-    conceptComposer.getEditableVersion().save();
+    conceptComposer.save();
     composer1.commit();
     ObservableConcept observableConcept = conceptComposer.getEntity();
 

@@ -95,9 +95,8 @@ class ObservableEditableVersionITestFX {
             // Create a test concept using the composer
             ObservableComposer.EntityComposer<ObservableConceptVersion.Editable, ObservableConcept> conceptComposer =
                     composer.composeConcept(dev.ikm.tinkar.common.id.PublicIds.newRandom());
-            ObservableConceptVersion.Editable conceptVersion = conceptComposer.getEditableVersion();
-
-            conceptVersion.save();
+            // The composer writes the new record; its editable version alone has no change to save.
+            conceptComposer.save();
             composer.commit();
 
             testConcept = conceptComposer.getEntity();

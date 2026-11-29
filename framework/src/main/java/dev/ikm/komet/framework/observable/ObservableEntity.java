@@ -524,12 +524,21 @@ public abstract sealed class ObservableEntity<OV extends ObservableEntityVersion
      * Brings the canonical observable of the entity, when one is held, up to the entity as stored
      * now; when none is held, nothing is observing the entity and there is nothing to update.
      *
+     * <p>When nothing is stored under the nid, the observable is left as it is: there is no stored
+     * entity to bring it up to. A new component's builder in {@link ObservableComposer} wraps its
+     * record in an observable and puts the component in the transaction before the record is
+     * saved, so a transaction canceled before the save asks for a refresh of a component the store
+     * never held.</p>
+     *
      * @param nid the entity's nid
      */
     static void refresh(long nid) {
         ObservableEntity<?> canonical = CANONICAL_INSTANCES.getIfPresent(nid);
         if (canonical != null) {
-            canonical.updateVersions(EntityHandle.get(nid).expectEntity());
+            Entity<? extends EntityVersion> stored = EntityHandle.get(nid).asEntity().orElse(null);
+            if (stored != null) {
+                canonical.updateVersions(stored);
+            }
         }
     }
 
