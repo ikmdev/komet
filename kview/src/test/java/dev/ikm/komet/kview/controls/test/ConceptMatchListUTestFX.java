@@ -47,7 +47,7 @@ class ConceptMatchListUTestFX {
 
     private static final String COMPONENT_PATH = "Phenomenon › … › Concept model object attribute › Component";
 
-    private final FxRobot robot = new FxRobot();
+    private FxRobot robot = new FxRobot();
     private ConceptMatchList list;
 
     @BeforeEach

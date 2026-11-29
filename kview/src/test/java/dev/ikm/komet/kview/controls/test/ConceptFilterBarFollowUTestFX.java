@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @ExtendWith(ApplicationExtension.class)
 class ConceptFilterBarFollowUTestFX {
 
-    private final FxRobot robot = new FxRobot();
+    private FxRobot robot = new FxRobot();
     private ConceptFilterBar bar;
 
     @BeforeEach

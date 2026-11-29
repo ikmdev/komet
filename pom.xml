@@ -81,17 +81,16 @@
         <!-- The IKE starter set the tests load, from starter-data-ws, which builds after this repository. -->
         <ike-starter-set.version>1-SNAPSHOT</ike-starter-set.version>
 
-        <!-- TestFX / Monocle -->
+        <!-- TestFX / Monocle. The tests run on the class path (ike-parent's useModulePath=false), where
+             JavaFX, TestFX and ControlsFX are all in the unnamed module, so no add-exports or add-opens
+             is needed; ones naming javafx.* modules are not in the boot layer, and each JVM printed a
+             warning for every one. Monocle's own headless screen is 1280 by 800, and a window taller
+             than its screen makes the render thread throw BufferOverflowException on every frame it
+             draws (ContentSizedSplitPaneUTestFX shows 500 by 1000): on stderr only, so no test fails.
+             The screen is the one the plugins' HeadlessFx give theirs. -->
         <commonTestFXArgs>
             -Dtestfx.headless=true
-            --add-opens=javafx.graphics/com.sun.glass.ui=org.testfx.core
-            --add-opens=javafx.graphics/com.sun.javafx.application=org.testfx.core
-            --add-exports=javafx.graphics/com.sun.javafx.application=org.testfx.core
-            --add-exports=javafx.graphics/com.sun.glass.ui=org.testfx.monocle
-            --add-exports=javafx.graphics/com.sun.javafx.util=org.testfx.monocle
-            --add-exports=javafx.base/com.sun.javafx.logging=org.testfx.monocle
-            --add-opens=javafx.graphics/javafx.scene=org.controlsfx.controls
-            --add-exports=javafx.controls/com.sun.javafx.scene.control.behavior=dev.ikm.komet.navigator
+            -Dheadless.geometry=1600x1600-32
         </commonTestFXArgs>
         <java.version>27</java.version>
         <!-- The nid build check (tinkar-core nid-check, IKE-Network/ike-issues#1244): how it

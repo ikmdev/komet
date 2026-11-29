@@ -71,7 +71,7 @@ class SettingsDialogUTestFX {
     private static KometPreferences preferences;
     private static KometSettings settings;
 
-    private final FxRobot robot = new FxRobot();
+    private FxRobot robot = new FxRobot();
     private Parent root;
     private Stage stage;
 
@@ -228,7 +228,6 @@ class SettingsDialogUTestFX {
     void footerButtonsAlign() {
         Region cancel = page("cancelButton");
         Region ok = page("okButton");
-        System.err.println("FOOTER cancel=" + cancel.getLayoutBounds() + " ok=" + ok.getLayoutBounds());
         assertEquals(ok.getHeight(), cancel.getHeight(), 0.01);
         assertEquals(ok.localToScene(0, 0).getY(), cancel.localToScene(0, 0).getY(), 0.01);
     }

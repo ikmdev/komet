@@ -36,7 +36,7 @@ public class ConfirmationPaneTestFX {
     private static final String MESSAGE_LABEL_ID = "#confirmationMessage";
     private static final String CLOSE_BUTTON_ID = "#closePropertiesPanel";
 
-    private final FxRobot robot = new FxRobot();
+    private FxRobot robot = new FxRobot();
     private ConfirmationPaneViewModel confirmationPaneViewModel;
 
     /**

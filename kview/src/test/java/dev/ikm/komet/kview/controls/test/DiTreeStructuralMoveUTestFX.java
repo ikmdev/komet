@@ -63,7 +63,7 @@ class DiTreeStructuralMoveUTestFX {
     private static long B;
     private static long C;
 
-    private final FxRobot robot = new FxRobot();
+    private FxRobot robot = new FxRobot();
     private KLDiTreeControl control;
 
     @BeforeAll

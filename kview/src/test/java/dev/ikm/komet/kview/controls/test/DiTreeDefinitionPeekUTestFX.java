@@ -65,7 +65,7 @@ class DiTreeDefinitionPeekUTestFX {
     private static long B;
     private static long C;
 
-    private final FxRobot robot = new FxRobot();
+    private FxRobot robot = new FxRobot();
     private StackPane away;
 
     @BeforeAll

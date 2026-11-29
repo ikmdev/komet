@@ -45,7 +45,7 @@ class ConceptFilterUTestFX {
     private static final PseudoClass SET = PseudoClass.getPseudoClass("set");
     private static final PseudoClass CHOSEN = PseudoClass.getPseudoClass("chosen");
 
-    private final FxRobot robot = new FxRobot();
+    private FxRobot robot = new FxRobot();
     private ConceptFilterBar bar;
     private ConceptFilterPicker picker;
 

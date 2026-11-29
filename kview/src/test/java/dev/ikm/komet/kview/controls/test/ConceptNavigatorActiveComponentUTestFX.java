@@ -57,7 +57,7 @@ class ConceptNavigatorActiveComponentUTestFX {
     private static final PseudoClass ANCESTOR_OF_SELECTED = PseudoClass.getPseudoClass("cn-border-selected");
     private static final Map<Long, String> NAMES = new HashMap<>();
 
-    private final FxRobot robot = new FxRobot();
+    private FxRobot robot = new FxRobot();
     private KLConceptNavigatorControl control;
     private ConceptFacade hematein;
     private ConceptNavigatorTreeItem devicesItem;

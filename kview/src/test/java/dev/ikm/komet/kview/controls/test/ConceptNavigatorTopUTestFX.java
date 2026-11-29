@@ -51,7 +51,7 @@ class ConceptNavigatorTopUTestFX {
 
     private static final File STARTER_DATA = new File("target/data", "ike-starter-set-reasoned-pb.zip");
 
-    private final FxRobot robot = new FxRobot();
+    private FxRobot robot = new FxRobot();
     private VBox column;
     private ConceptFilterBar bar;
     private VBox conceptSide;

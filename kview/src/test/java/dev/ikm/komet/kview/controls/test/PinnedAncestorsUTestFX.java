@@ -82,7 +82,7 @@ class PinnedAncestorsUTestFX {
     private static final Map<Long, String> NAMES = new HashMap<>();
     private static final Set<Long> LEAF_NIDS = new HashSet<>();
 
-    private final FxRobot robot = new FxRobot();
+    private FxRobot robot = new FxRobot();
     private KLConceptNavigatorControl control;
     private final ConceptNavigatorTreeItem[] levels = new ConceptNavigatorTreeItem[LEVELS];
     private final ConceptNavigatorTreeItem[] leaves = new ConceptNavigatorTreeItem[LEAVES];

@@ -58,7 +58,7 @@ class ConceptFilterContextRowsUTestFX {
     private static final Map<Long, String> NAMES = new HashMap<>();
     private static final Map<Long, Long> PARENTS = new HashMap<>();
 
-    private final FxRobot robot = new FxRobot();
+    private FxRobot robot = new FxRobot();
     private KLConceptNavigatorControl control;
 
     @BeforeAll

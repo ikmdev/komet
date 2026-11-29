@@ -73,7 +73,7 @@ public class LoginUTestFX {
 
     private Path tempDirectory;
     private Set<UsernamePasswordCredentials> userCredentials;
-    private final FxRobot robot = new FxRobot();
+    private FxRobot robot = new FxRobot();
 
     @BeforeAll
     void init() throws Exception {
