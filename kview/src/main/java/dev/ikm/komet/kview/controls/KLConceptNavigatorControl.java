@@ -532,11 +532,14 @@ public class KLConceptNavigatorControl extends TreeView<ConceptFacade> {
      * For a given nid of a parent concept, {@link Navigator#getChildNids(int)} provides a list of
      * {@link dev.ikm.tinkar.coordinate.navigation.calculator.Edge}, that is used to generate a
      * list of {@link ConceptNavigatorTreeItem} as children of that concept.
+     * <p>Each child takes several reads of the store (the concept, its description, whether it is defined,
+     * its parents), so the children are built on several threads: one after another, the 40,000 children
+     * of a concept take several seconds. The list keeps the order of the edges.
      * @param nid the nid of a parent concept
      * @return a list of {@link ConceptNavigatorTreeItem} with the children of that parent
      */
     private List<ConceptNavigatorTreeItem> getChildren(long nid) {
-        return getNavigator().getChildEdges(nid).stream()
+        return getNavigator().getChildEdges(nid).parallelStream()
                 .map(edge -> getConceptNavigatorTreeItem(edge.destinationNid(), nid))
                 .filter(item -> item != null)
                 .toList();
