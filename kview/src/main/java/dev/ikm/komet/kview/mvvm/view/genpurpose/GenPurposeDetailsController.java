@@ -23,6 +23,7 @@ import dev.ikm.komet.framework.view.ViewProperties;
 import dev.ikm.komet.kview.controls.KLWorkspace;
 import dev.ikm.komet.kview.controls.SectionTitledPane;
 import dev.ikm.komet.kview.controls.Toast;
+import dev.ikm.komet.kview.events.MakeConceptWindowEvent;
 import dev.ikm.komet.kview.events.MakeKLWindowEvent;
 import dev.ikm.komet.kview.events.genediting.MakeGenEditingWindowEvent;
 import dev.ikm.komet.kview.events.pattern.PatternSavedEvent;
@@ -527,6 +528,10 @@ public class GenPurposeDetailsController {
         propertiesController.setOnCloseRequested(() -> view.setPropertiesTrayOpen(false));
         // An instance double-clicked on the INSTANCES tab opens in a semantic window of the journal.
         propertiesController.setOnInstanceOpened(this::openInstanceWindow);
+        // Alt + double-click: the journal answers the component event with the classic window.
+        propertiesController.setOnInstanceOpenedClassic(instance ->
+                EvtBusFactory.getDefaultEvtBus().publish(journalTopic, new MakeConceptWindowEvent(this,
+                        MakeConceptWindowEvent.OPEN_ENTITY_COMPONENT, instance)));
         // The panel's tabs are its drag handle: while the tray is open they drag the window too.
         view.setPropertiesPanel(propertiesController.getNode(), propertiesController.getPropertiesTabs());
 

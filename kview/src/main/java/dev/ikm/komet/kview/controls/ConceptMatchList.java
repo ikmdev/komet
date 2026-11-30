@@ -217,7 +217,7 @@ public class ConceptMatchList extends VBox {
 
     // -- onOpenAlternative
     /**
-     * What a double click on a row with Shift held does with the row's concept: the other way of
+     * What a double click on a row with Alt held does with the row's concept: the other way of
      * opening it.
      */
     private final ObjectProperty<Consumer<Match>> onOpenAlternative = new SimpleObjectProperty<>(this, "onOpenAlternative");
@@ -315,11 +315,11 @@ public class ConceptMatchList extends VBox {
             lineageTooltip.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             lineageTooltip.setOnShowing(_ -> lineageTooltip.setGraphic(
                     isEmpty() || getLineageProvider() == null ? null : createLineageNode(getItem())));
-            // What a row of the tree does: a double click opens the concept, with Shift the
+            // What a row of the tree does: a double click opens the concept, with Alt the
             // other way; the whole row drags the concept; a right click brings its menu.
             setOnMouseClicked(event -> {
                 if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2 && !isEmpty()) {
-                    Consumer<Match> open = event.isShiftDown() ? getOnOpenAlternative() : getOnOpen();
+                    Consumer<Match> open = event.isAltDown() ? getOnOpenAlternative() : getOnOpen();
                     if (open != null) {
                         open.accept(getItem());
                     }

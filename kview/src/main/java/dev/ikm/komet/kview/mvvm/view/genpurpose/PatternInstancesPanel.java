@@ -61,6 +61,8 @@ public class PatternInstancesPanel extends BorderPane {
 
     private Consumer<EntityFacade> onInstanceOpened = _ -> { };
 
+    private Consumer<EntityFacade> onInstanceOpenedClassic = _ -> { };
+
     /**
      * @param viewCalculator the view the instances are described and stamped through, and the
      *                       search runs through
@@ -69,7 +71,9 @@ public class PatternInstancesPanel extends BorderPane {
         searchTextField = KLComponentControlFactory.createComponentSearchTextField(viewCalculator);
         // A suggestion is only worth picking if the window's pattern has an instance of it.
         searchTextField.setSuggestionFilter(this::hasInstanceReferencing);
-        instancesListView.setCellFactory(_ -> new PatternInstanceListCell(viewCalculator, this::openInstance));
+        instancesListView.setCellFactory(_ -> new PatternInstanceListCell(viewCalculator,
+                instance -> onInstanceOpened.accept(instance),
+                instance -> onInstanceOpenedClassic.accept(instance)));
         buildView();
 
         // A chosen component narrows the list; clearing the box widens it again.
@@ -107,6 +111,14 @@ public class PatternInstancesPanel extends BorderPane {
     }
 
     /**
+     * Sets what opens an instance the user double-clicks with Alt held: the window puts it in the
+     * classic semantic window.
+     */
+    public void setOnInstanceOpenedClassic(Consumer<EntityFacade> onInstanceOpenedClassic) {
+        this.onInstanceOpenedClassic = onInstanceOpenedClassic;
+    }
+
+    /**
      * Lists the pattern's instances: the header shows how many there are in all, the list the
      * first {@value #MAX_INSTANCES} of them that reference the component chosen in the search text field.
      */
@@ -133,10 +145,6 @@ public class PatternInstancesPanel extends BorderPane {
                 .toList();
         instancesListView.getItems().setAll(instanceNids);
         instancesListView.scrollTo(0);
-    }
-
-    private void openInstance(EntityFacade instance) {
-        onInstanceOpened.accept(instance);
     }
 
     /** Whether at least one instance of the window's pattern references the component. */

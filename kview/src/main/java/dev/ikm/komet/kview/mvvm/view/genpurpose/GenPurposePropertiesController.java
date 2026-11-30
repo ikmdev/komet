@@ -170,6 +170,14 @@ public class GenPurposePropertiesController {
     }
 
     /**
+     * Sets what opens an instance double-clicked with Alt held on the INSTANCES tab: the window
+     * puts it in the classic semantic window.
+     */
+    public void setOnInstanceOpenedClassic(Consumer<EntityFacade> onInstanceOpenedClassic) {
+        instancesPanel.setOnInstanceOpenedClassic(onInstanceOpenedClassic);
+    }
+
+    /**
      * Lists the pattern's instances under the INSTANCES tab (standard Pattern window only): the
      * instances are read afresh each time, so the list follows what has been published since.
      */

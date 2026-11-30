@@ -11,6 +11,9 @@ public class MakeGenEditingWindowEvent extends Evt {
 
     public static final EvtType<MakeGenEditingWindowEvent> OPEN_GEN_AUTHORING = new EvtType<>(Evt.ANY, "OPEN_GEN_AUTHORING");
 
+    /** Right click > new semantic in the classic general editing window. */
+    public static final EvtType<MakeGenEditingWindowEvent> OPEN_CLASSIC_GEN_AUTHORING = new EvtType<>(Evt.ANY, "OPEN_CLASSIC_GEN_AUTHORING");
+
     private EntityFacade component;
 
 

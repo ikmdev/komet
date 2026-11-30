@@ -20,6 +20,7 @@ import dev.ikm.komet.framework.settings.KonceptGlyphSettings;
 import dev.ikm.komet.framework.observable.read.NavigationReads;
 import dev.ikm.komet.framework.view.ObservableEditCoordinate;
 import dev.ikm.komet.framework.view.ViewProperties;
+import dev.ikm.komet.kview.events.MakeConceptWindowEvent;
 import dev.ikm.komet.kview.events.MakeKLWindowEvent;
 import dev.ikm.komet.kview.events.genediting.MakeGenEditingWindowEvent;
 import dev.ikm.komet.kview.klwindows.ChapterKlWindow;
@@ -774,6 +775,22 @@ public class UnpublishedChangesController {
         }
     }
 
+    /**
+     * Opens the row's component in its classic window: the journal answers the component event
+     * with the classic Concept, Pattern or Semantic window.
+     */
+    private void openClassic(UnpublishedRow row) {
+        EntityFacade component = switch (row) {
+            case UnpublishedChange change -> change.entity();
+            case UnpublishedGroup group -> group.component();
+        };
+        if (component == null) {
+            return;
+        }
+        eventBus.publish(journalTopic, new MakeConceptWindowEvent(this,
+                MakeConceptWindowEvent.OPEN_ENTITY_COMPONENT, component));
+    }
+
     private static List<UnpublishedChange> changesOf(UnpublishedRow row) {
         return switch (row) {
             case UnpublishedChange change -> List.of(change);
@@ -893,7 +910,12 @@ public class UnpublishedChangesController {
             row.getChildren().addAll(caretHitArea, text, kindTag, count, menuButton);
             row.setOnMouseClicked(event -> {
                 if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2 && getItem() != null) {
-                    review(getItem());
+                    // Alt + double-click opens the component in its classic window instead
+                    if (event.isAltDown()) {
+                        openClassic(getItem());
+                    } else {
+                        review(getItem());
+                    }
                     event.consume();
                 }
             });

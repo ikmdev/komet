@@ -166,7 +166,7 @@ class ConceptMatchListUTestFX {
         robot.doubleClickOn(filledRows().get(4));
         assertEquals(List.of("open 5"), done);
 
-        robot.press(KeyCode.SHIFT).doubleClickOn(filledRows().get(1)).release(KeyCode.SHIFT);
+        robot.press(KeyCode.ALT).doubleClickOn(filledRows().get(1)).release(KeyCode.ALT);
         assertEquals(List.of("open 5", "open the other way 2"), done);
 
         // The request for a menu is raised by hand: the robot's right click does not raise it.

@@ -117,7 +117,7 @@ public class KLConceptNavigatorTreeCell extends TreeCell<ConceptFacade> {
      * <p>The default disclosure node of the {@link TreeCell} is removed, since the
      * conceptTile provides a custom one.
      * <p>A double click event on this cell is processed passing its concept to the
-     * {@link KLConceptNavigatorControl#onActionProperty()}, while a shift + double click passes it
+     * {@link KLConceptNavigatorControl#onActionProperty()}, while a alt + double click passes it
      * to the {@link KLConceptNavigatorControl#onKLConceptWindowActionProperty()}.
      * @param treeView the {@link KLConceptNavigatorControl} that holds this cell
      */
@@ -138,8 +138,8 @@ public class KLConceptNavigatorTreeCell extends TreeCell<ConceptFacade> {
 
         addEventFilter(MouseEvent.MOUSE_PRESSED, e -> {
             if (e.getButton() == MouseButton.PRIMARY && e.getClickCount() == 2 && !isEmpty() && !isViewLineage()) {
-                if (e.isShiftDown()) {
-                    // Shift + double-click opens the concept in the classic concept window
+                if (e.isAltDown()) {
+                    // Alt + double-click opens the concept in the classic concept window
                     // instead of the KL-driven general-purpose concept window.
                     if (treeView.getOnAction() != null) {
                         Consumer<ConceptFacade> consumer = treeView.getOnAction().apply(KLConceptNavigatorControl.CONTEXT_MENU_ACTION.OPEN_IN_WORKSPACE);

@@ -270,7 +270,7 @@ public class KLConceptNavigatorControl extends TreeView<ConceptFacade> {
     /**
      * Action to perform when the user double-clicks a concept in the navigator, to open it
      * in the KL-driven general-purpose concept window. The Consumer receives the concept that was
-     * double-clicked. A shift + double-click goes through
+     * double-clicked. A alt + double-click goes through
      * {@link #onActionProperty()} with {@link CONTEXT_MENU_ACTION#OPEN_IN_WORKSPACE} instead,
      * opening the classic concept window.
      */

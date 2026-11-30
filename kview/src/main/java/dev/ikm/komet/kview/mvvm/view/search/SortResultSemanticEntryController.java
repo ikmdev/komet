@@ -99,11 +99,11 @@ public class SortResultSemanticEntryController  {
         searchEntryContainer.setOnMouseClicked(mouseEvent -> {
             // double left click opens the KL-driven general-purpose window — for a semantic the
             // journal turns the gen editing event into the standard KL Semantic window;
-            // shift + double left click opens the classic window
+            // alt + double left click opens the classic window
             if (mouseEvent.getButton().equals(MouseButton.PRIMARY)){
                 if (mouseEvent.getClickCount() == 2) {
                     UUID journalTopic = searchEntryViewModel.getPropertyValue(CURRENT_JOURNAL_WINDOW_TOPIC);
-                    if (mouseEvent.isShiftDown()) {
+                    if (mouseEvent.isAltDown()) {
                         eventBus.publish(journalTopic, new MakeConceptWindowEvent(this,
                                 MakeConceptWindowEvent.OPEN_ENTITY_COMPONENT, entity));
                     } else if (entity instanceof ConceptEntity conceptEntity) {

@@ -634,12 +634,19 @@ public class JournalController {
         journalEventBus.subscribe(journalTopic, MakePatternWindowEvent.class, makePatternWindowEventSubscriber);
 
         // Listening for when a General authoring Window needs to be summoned.
-        makeGenEditWindowEventSubscriber = evt ->
+        makeGenEditWindowEventSubscriber = evt -> {
             // A semantic opens in the standard KL Semantic window; a pattern passed as the component
             // is a right click > new semantic, which opens that window to create a semantic of the
-            // pattern. The classic general editing window stays reachable through shift + double
-            // click (see makeComponentWindowEventSubscriber).
-            newCreateSemanticKLWindow(evt.getComponent());
+            // pattern. The classic general editing window stays reachable through alt + double
+            // click (see makeComponentWindowEventSubscriber) and, to create a semantic, through
+            // the classic entry of the right click menu.
+            if (evt.getEventType() == MakeGenEditingWindowEvent.OPEN_CLASSIC_GEN_AUTHORING) {
+                // The properties panel opens with the window: the semantic is created there.
+                createGenEditWindow(evt.getComponent(), evt.getViewProperties(), true);
+            } else {
+                newCreateSemanticKLWindow(evt.getComponent());
+            }
+        };
 
         journalEventBus.subscribe(journalTopic, MakeGenEditingWindowEvent.class, makeGenEditWindowEventSubscriber);
 
@@ -1546,7 +1553,7 @@ public class JournalController {
      * opens the standard KL {@link StandardEditorWindows#CONCEPT_WINDOW}, a pattern the standard KL
      * {@link StandardEditorWindows#PATTERN_WINDOW}, and a semantic the standard KL
      * {@link StandardEditorWindows#SEMANTIC_WINDOW}. The classic windows remain reachable through
-     * shift + double-click.
+     * alt + double-click.
      *
      * @param entityFacade the entity to display in the new window, or null to skip creation
      */

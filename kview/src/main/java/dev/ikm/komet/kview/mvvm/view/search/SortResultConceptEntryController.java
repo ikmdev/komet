@@ -125,12 +125,12 @@ public class SortResultConceptEntryController extends AbstractBasicController {
                 Math.max(0, searchEntryContainer.getWidth() - TEXT_WIDTH_INSET)));
 
         searchEntryContainer.setOnMouseClicked(mouseEvent -> {
-            // double left click opens the KL-driven general-purpose window; shift + double left
+            // double left click opens the KL-driven general-purpose window; alt + double left
             // click opens the classic window instead
             if (mouseEvent.getButton().equals(MouseButton.PRIMARY)) {
                 if (mouseEvent.getClickCount() == 2) {
                     if (entity instanceof ConceptEntity conceptEntity) {
-                        if (mouseEvent.isShiftDown()) {
+                        if (mouseEvent.isAltDown()) {
                             eventBus.publish(searchEntryViewModel.getPropertyValue(CURRENT_JOURNAL_WINDOW_TOPIC), new MakeConceptWindowEvent(this, MakeConceptWindowEvent.OPEN_CONCEPT_FROM_CONCEPT,
                                     conceptEntity));
                         } else {
@@ -138,7 +138,7 @@ public class SortResultConceptEntryController extends AbstractBasicController {
                                     conceptEntity, StandardEditorWindows.CONCEPT_WINDOW));
                         }
                     } else if (entity instanceof PatternEntity patternEntity) {
-                        if (mouseEvent.isShiftDown()) {
+                        if (mouseEvent.isAltDown()) {
                             eventBus.publish(searchEntryViewModel.getPropertyValue(CURRENT_JOURNAL_WINDOW_TOPIC), new MakePatternWindowEvent(this, MakePatternWindowEvent.OPEN_PATTERN, patternEntity, getViewProperties()));
                         } else {
                             eventBus.publish(searchEntryViewModel.getPropertyValue(CURRENT_JOURNAL_WINDOW_TOPIC), new MakeKLWindowEvent(this, MakeKLWindowEvent.OPEN_STANDARD_WINDOW,
@@ -146,8 +146,8 @@ public class SortResultConceptEntryController extends AbstractBasicController {
                         }
                     } else if (remotePublicIds != null && !remotePublicIds.isEmpty()) {
                         // Remote-backed result: fetch the concept from the server first, then open
-                        // the same windows a local result does — Concept (2), or classic with shift.
-                        boolean classic = mouseEvent.isShiftDown();
+                        // the same windows a local result does — Concept (2), or classic with alt.
+                        boolean classic = mouseEvent.isAltDown();
                         withConcept(conceptEntity -> eventBus.publish(
                                 searchEntryViewModel.getPropertyValue(CURRENT_JOURNAL_WINDOW_TOPIC),
                                 classic
@@ -359,6 +359,13 @@ public class SortResultConceptEntryController extends AbstractBasicController {
                 if (mouseEvent.getButton().equals(MouseButton.PRIMARY)) {
                     if (mouseEvent.getClickCount() == 2) {
                         EntityFacade semanticChronology = EntityHandle.get(currentNid).expectEntity();
+                        // alt + double click opens the classic Semantic window instead
+                        if (mouseEvent.isAltDown()) {
+                            EvtBusFactory.getDefaultEvtBus().publish(searchEntryViewModel.getPropertyValue(CURRENT_JOURNAL_WINDOW_TOPIC),
+                                    new MakeConceptWindowEvent(this,
+                                            MakeConceptWindowEvent.OPEN_ENTITY_COMPONENT, semanticChronology));
+                            return;
+                        }
                         EvtBusFactory.getDefaultEvtBus().publish(searchEntryViewModel.getPropertyValue(CURRENT_JOURNAL_WINDOW_TOPIC),
                                 new MakeGenEditingWindowEvent(this,
                                         MakeGenEditingWindowEvent.OPEN_GEN_EDIT, semanticChronology, searchEntryViewModel.getPropertyValue(VIEW_PROPERTIES)));

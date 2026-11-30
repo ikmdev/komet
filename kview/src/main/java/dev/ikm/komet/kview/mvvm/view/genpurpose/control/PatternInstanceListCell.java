@@ -80,13 +80,15 @@ public class PatternInstanceListCell extends ListCell<Long> {
     /**
      * @param viewCalculator the view the instance is described and stamped through
      * @param onOpen         what opens the instance when its card is double-clicked
+     * @param onOpenClassic  what opens the instance when its card is double-clicked with Alt held
      */
-    public PatternInstanceListCell(ViewCalculator viewCalculator, Consumer<EntityFacade> onOpen) {
+    public PatternInstanceListCell(ViewCalculator viewCalculator, Consumer<EntityFacade> onOpen,
+                                   Consumer<EntityFacade> onOpenClassic) {
         this.viewCalculator = viewCalculator;
 
         card.setOnMouseClicked(mouseEvent -> {
             if (mouseEvent.getButton() == MouseButton.PRIMARY && mouseEvent.getClickCount() == 2 && instance != null) {
-                onOpen.accept(instance);
+                (mouseEvent.isAltDown() ? onOpenClassic : onOpen).accept(instance);
             }
         });
         card.setOnDragDetected(mouseEvent -> {

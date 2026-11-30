@@ -702,7 +702,9 @@ public class PatternDetailsController {
         contextMenu.setHideOnEscape(true);
         KometIcon kometPlusIcon = KometIcon.create(PLUS,"icon-klcontext-menu");
         MenuItem addNewSemanticElement = new MenuItem("Add New Semantic Element",kometPlusIcon);
-        contextMenu.getItems().addAll(addNewSemanticElement);
+        MenuItem addNewSemanticElementClassic = new MenuItem("Add New Semantic Element (Classic Window)",
+                KometIcon.create(PLUS,"icon-klcontext-menu"));
+        contextMenu.getItems().addAll(addNewSemanticElement, addNewSemanticElementClassic);
         this.contextMenu.getStyleClass().add("klcontext-menu");
         detailsOuterBorderPane.setOnContextMenuRequested(contextMenuEvent -> {
             contextMenu.show(detailsOuterBorderPane.getScene().getWindow(), contextMenuEvent.getScreenX(), contextMenuEvent.getScreenY());
@@ -714,6 +716,12 @@ public class PatternDetailsController {
             EvtBusFactory.getDefaultEvtBus().publish(patternViewModel.getPropertyValue(CURRENT_JOURNAL_WINDOW_TOPIC),
                     new MakeGenEditingWindowEvent(this,
                             MakeGenEditingWindowEvent.OPEN_GEN_AUTHORING, patternFacade, patternViewModel.getPropertyValue(VIEW_PROPERTIES)));
+        });
+        addNewSemanticElementClassic.setOnAction(actionEvent -> {
+            EntityFacade patternFacade = patternViewModel.getPropertyValue(PATTERN);
+            EvtBusFactory.getDefaultEvtBus().publish(patternViewModel.getPropertyValue(CURRENT_JOURNAL_WINDOW_TOPIC),
+                    new MakeGenEditingWindowEvent(this,
+                            MakeGenEditingWindowEvent.OPEN_CLASSIC_GEN_AUTHORING, patternFacade, patternViewModel.getPropertyValue(VIEW_PROPERTIES)));
         });
     }
 

@@ -8,6 +8,7 @@ import dev.ikm.komet.framework.settings.TextSize;
 import dev.ikm.komet.framework.view.ViewProperties;
 import dev.ikm.komet.kview.common.ViewCalculatorUtils;
 import dev.ikm.komet.kview.controls.KometIcon;
+import dev.ikm.komet.kview.events.MakeConceptWindowEvent;
 import dev.ikm.komet.kview.events.MakeKLWindowEvent;
 import dev.ikm.komet.kview.events.genediting.MakeGenEditingWindowEvent;
 import dev.ikm.komet.kview.events.pattern.MakePatternWindowEvent;
@@ -144,8 +145,10 @@ public class PatternNavEntryController {
         KometIcon kometTrashIcon = KometIcon.create(TRASH, "icon-klcontext-menu");
 
         MenuItem addNewSemanticElement = new MenuItem("Add New Semantic Element",kometPlusIcon);
+        MenuItem addNewSemanticElementClassic = new MenuItem("Add New Semantic Element (Classic Window)",
+                KometIcon.create(PLUS,"icon-klcontext-menu"));
         MenuItem removeSemanticElement = new MenuItem("Remove",kometTrashIcon);
-        contextMenu.getItems().addAll(addNewSemanticElement,removeSemanticElement);
+        contextMenu.getItems().addAll(addNewSemanticElement,addNewSemanticElementClassic,removeSemanticElement);
         this.contextMenu.getStyleClass().add("klcontext-menu");
 
         //Context Menu appears on the Pattern tile and Six Dots Icon as well.
@@ -160,6 +163,10 @@ public class PatternNavEntryController {
                     new MakeGenEditingWindowEvent(this,
                         MakeGenEditingWindowEvent.OPEN_GEN_AUTHORING, patternFacade, instancesViewModel.getPropertyValue(VIEW_PROPERTIES)));
         });
+        addNewSemanticElementClassic.setOnAction(actionEvent ->
+            EvtBusFactory.getDefaultEvtBus().publish(instancesViewModel.getPropertyValue(CURRENT_JOURNAL_WINDOW_TOPIC),
+                    new MakeGenEditingWindowEvent(this,
+                        MakeGenEditingWindowEvent.OPEN_CLASSIC_GEN_AUTHORING, patternFacade, instancesViewModel.getPropertyValue(VIEW_PROPERTIES))));
         removeSemanticElement.setOnAction(actionEvent -> {
             LOG.info("TODO: Verify if the Pattern needs to be removed. "+patternFacade.description());
         });
@@ -209,11 +216,11 @@ public class PatternNavEntryController {
         patternBadgeBox.getChildren().setAll(patternBadge);
 
         // add listener for double click to open the KL-driven general-purpose pattern window;
-        // shift + double click summons the classic pattern window into the journal view instead
+        // alt + double click summons the classic pattern window into the journal view instead
         patternEntryHBox.setOnMouseClicked(mouseEvent -> {
             if (mouseEvent.getButton().equals(MouseButton.PRIMARY)) {
                 if (mouseEvent.getClickCount() == 2) {
-                    if (mouseEvent.isShiftDown()) {
+                    if (mouseEvent.isAltDown()) {
                         ViewProperties viewProperties = instancesViewModel.getPropertyValue(VIEW_PROPERTIES);
                         var newViewProperties = viewProperties.parentView().makeOverridableViewProperties("PatternNavEntryController.initialize.patternEntryHBoxOnMouseClicked");
 
@@ -237,7 +244,8 @@ public class PatternNavEntryController {
         patternInstancesListView.setFixedCellSize(LIST_VIEW_CELL_SIZE);
         patternInstancesListView.itemsProperty().addListener(observable -> updateListViewPrefHeight());
         patternInstancesListView.setOnMouseClicked(mouseEvent -> {
-            // double click creates the concept window
+            // double click opens the standard KL Semantic window; alt + double click opens the
+            // classic Semantic window instead
             if (mouseEvent.getButton().equals(MouseButton.PRIMARY)) {
                 if (mouseEvent.getClickCount() == 2) {
                     if (patternInstancesListView.getSelectionModel().getSelectedItem() instanceof Long nid) {
@@ -245,6 +253,12 @@ public class PatternNavEntryController {
                         var newViewProperties = viewProperties.parentView().makeOverridableViewProperties("PatternNavEntryController.initialize.patternInstancesListViewOnMouseClicked");
 
                         EntityFacade semanticChronology = EntityHandle.get(nid).expectEntity();
+                        if (mouseEvent.isAltDown()) {
+                            EvtBusFactory.getDefaultEvtBus().publish(instancesViewModel.getPropertyValue(CURRENT_JOURNAL_WINDOW_TOPIC),
+                                    new MakeConceptWindowEvent(this,
+                                            MakeConceptWindowEvent.OPEN_ENTITY_COMPONENT, semanticChronology));
+                            return;
+                        }
                         EvtBusFactory.getDefaultEvtBus().publish(instancesViewModel.getPropertyValue(CURRENT_JOURNAL_WINDOW_TOPIC),
                                 new MakeGenEditingWindowEvent(this,
                                         MakeGenEditingWindowEvent.OPEN_GEN_EDIT, semanticChronology, newViewProperties));
