@@ -9,6 +9,8 @@ import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.StringProperty;
 import javafx.css.PseudoClass;
 import javafx.scene.control.Cell;
 import javafx.scene.control.Skin;
@@ -290,6 +292,17 @@ public class KLConceptNavigatorTreeCell extends TreeCell<ConceptFacade> {
     public final void setHighlighted(boolean value) {
         highlightedProperty.set(value);
     }
+
+    // -- loadingMessage
+    /**
+     * What the row below the tile says while the cell's item loads its children and is open, with the part
+     * between asterisks shown stronger; null when there is no such row. The skin draws the row.
+     * @see ConceptNavigatorTreeItem#loadingProperty()
+     */
+    private final StringProperty loadingMessage = new SimpleStringProperty(this, "loadingMessage");
+    public final StringProperty loadingMessageProperty() { return loadingMessage; }
+    public final String getLoadingMessage() { return loadingMessage.get(); }
+    public final void setLoadingMessage(String value) { loadingMessage.set(value); }
 
     private void unselectItem() {
         if (conceptTile != null) {

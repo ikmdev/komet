@@ -6,15 +6,22 @@ import dev.ikm.komet.kview.controls.KLConceptNavigatorTreeCell;
 import dev.ikm.komet.kview.controls.LineageBox;
 import dev.ikm.tinkar.terms.ConceptFacade;
 import javafx.css.PseudoClass;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
+import javafx.scene.control.ProgressBar;
 import javafx.scene.control.TreeView;
 import javafx.scene.control.skin.TreeCellSkin;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.shape.ArcTo;
 import javafx.scene.shape.LineTo;
 import javafx.scene.shape.MoveTo;
 import javafx.scene.shape.Path;
+import javafx.scene.text.Text;
+import javafx.scene.text.TextFlow;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,20 +34,24 @@ import java.util.ResourceBundle;
  * {@link ConceptNavigatorTreeItem}
  * <p>Besides rendering as usual the graphic node of the cell (a {@link dev.ikm.komet.kview.controls.ConceptTile}),
  * this implementation also takes care of adding the connecting lines that belong to
- * the cell, the {@link LineageBox}, and the tags, which are added to the cell as extra nodes,
- * and rendered accordingly during the {@link #layoutChildren(double, double, double, double)} pass.
+ * the cell, the {@link LineageBox}, the tags, and the row that says the children of the concept are loading,
+ * which are added to the cell as extra nodes, and rendered accordingly during the {@link #layoutChildren(double, double, double, double)} pass.
  */
 public class KLConceptNavigatorTreeCellSkin extends TreeCellSkin<ConceptFacade> {
 
     private static final PseudoClass SHOW_TAGS_PSEUDO_CLASS = PseudoClass.getPseudoClass("show-tags");
     private static final ResourceBundle resources = ResourceBundle.getBundle("dev.ikm.komet.kview.controls.concept-navigator");
+    /** The space between the concept tile and the row below it that says its children are loading. */
+    private static final double LOADING_ROW_GAP = 2;
 
     private ConceptNavigatorTreeItem treeItem;
     private final KLConceptNavigatorTreeCell treeCell;
     private final KLConceptNavigatorControl treeView;
     private final LineageBox lineageBox;
     private final HBox tagBox;
-    private double cellHeight, expandedHeight;
+    private final StackPane loadingRow;
+    private final TextFlow loadingText = new TextFlow();
+    private double cellHeight, expandedHeight, loadingHeight;
     private List<ConnectionSpec> connectionSpecs = List.of();
 
     /**
@@ -95,6 +106,47 @@ public class KLConceptNavigatorTreeCellSkin extends TreeCellSkin<ConceptFacade> 
         registerChangeListener(treeView.showTagsProperty(), _ ->
                 treeCell.pseudoClassStateChanged(SHOW_TAGS_PSEUDO_CLASS, treeView.isShowTags()));
 
+        // The bar runs without an end: only the count is known, not how far the building is.
+        ProgressBar loadingBar = new ProgressBar();
+        loadingBar.setMaxWidth(Double.MAX_VALUE);
+        loadingText.getStyleClass().add("loading-text");
+        loadingText.setMaxHeight(Region.USE_PREF_SIZE);
+        loadingRow = new StackPane(loadingText, loadingBar);
+        loadingRow.getStyleClass().add("loading-row");
+        StackPane.setAlignment(loadingText, Pos.CENTER_LEFT);
+        StackPane.setMargin(loadingText, new Insets(0, 6, 0, 8));
+        StackPane.setAlignment(loadingBar, Pos.BOTTOM_CENTER);
+        // In the cell only while it shows, so that its bar does not run for nothing.
+        registerChangeListener(treeCell.loadingMessageProperty(), _ -> {
+            String message = treeCell.getLoadingMessage();
+            if (message != null) {
+                showLoadingText(message);
+                if (!getChildren().contains(loadingRow)) {
+                    getChildren().add(loadingRow);
+                }
+            } else {
+                getChildren().remove(loadingRow);
+            }
+            getSkinnable().requestLayout();
+        });
+
+    }
+
+    /** Shows a text in the loading row, with the parts between asterisks stronger than the rest. */
+    private void showLoadingText(String text) {
+        String[] parts = text.split("\\*", -1);
+        loadingText.getChildren().clear();
+        for (int index = 0; index < parts.length; index++) {
+            Text part = new Text(parts[index]);
+            part.getStyleClass().add(index % 2 == 1 ? "loading-count" : "loading-label");
+            loadingText.getChildren().add(part);
+        }
+    }
+
+    /** The height the loading row takes below the concept tile, with the space between the two; 0 when it is not shown. */
+    private double computeLoadingHeight() {
+        Node graphic = getSkinnable().getGraphic();
+        return treeCell.getLoadingMessage() != null && graphic != null ? graphic.prefHeight(-1) + LOADING_ROW_GAP : 0;
     }
 
     /**
@@ -114,6 +166,7 @@ public class KLConceptNavigatorTreeCellSkin extends TreeCellSkin<ConceptFacade> 
         if (treeCell.isViewLineage()) {
             labelHeight += Math.min(lineageBox.prefHeight(treeCell.getWidth()), lineageBox.maxHeight(treeCell.getWidth()));
         }
+        labelHeight += computeLoadingHeight();
 
         return labelHeight;
     }
@@ -180,6 +233,12 @@ public class KLConceptNavigatorTreeCellSkin extends TreeCellSkin<ConceptFacade> 
             y += expandedHeight;
             h -= expandedHeight;
         }
+        // The row that says the children are loading sits below the tile, one level in, where they will appear.
+        loadingHeight = computeLoadingHeight();
+        h -= loadingHeight;
+        if (loadingHeight > 0) {
+            loadingRow.resizeRelocate(x + getIndent(), y + h + LOADING_ROW_GAP, w - getIndent(), loadingHeight - LOADING_ROW_GAP);
+        }
 
         layoutLabelInArea(x, y, w, h);
 
@@ -211,7 +270,7 @@ public class KLConceptNavigatorTreeCellSkin extends TreeCellSkin<ConceptFacade> 
         int level = getLevel(model);
         double padding = treeCell.getInsets().getLeft() - 1;
         double indent = getIndent();
-        double conceptTileHeight = treeCell.getHeight() - expandedHeight;
+        double conceptTileHeight = treeCell.getHeight() - expandedHeight - loadingHeight;
         List<ConnectionSpec> specs = new ArrayList<>();
         int start = treeView.isShowRoot() ? 1 : 0;
         for (int i = start; i < level; i++) {
@@ -219,13 +278,13 @@ public class KLConceptNavigatorTreeCellSkin extends TreeCellSkin<ConceptFacade> 
             if (i < level - 1) {
                 ConceptNavigatorTreeItem ancestor = getAncestor(model, i + 1);
                 if (ancestor.nextSibling() != null) {
-                    specs.add(new ConnectionSpec(false, x, "dashed-line", false, conceptTileHeight, expandedHeight));
-                    specs.add(new ConnectionSpec(false, x, "solid-line-" + (i - start), false, conceptTileHeight, expandedHeight));
+                    specs.add(new ConnectionSpec(false, x, "dashed-line", false, conceptTileHeight, expandedHeight, loadingHeight));
+                    specs.add(new ConnectionSpec(false, x, "solid-line-" + (i - start), false, conceptTileHeight, expandedHeight, loadingHeight));
                 }
             } else {
-                specs.add(new ConnectionSpec(true, x, "dashed-curved-line", model.nextSibling() == null, conceptTileHeight, expandedHeight));
-                specs.add(new ConnectionSpec(false, x, "solid-line-" + (i - start), false, conceptTileHeight, expandedHeight));
-                specs.add(new ConnectionSpec(true, x, "solid-curved-line", true, conceptTileHeight, expandedHeight));
+                specs.add(new ConnectionSpec(true, x, "dashed-curved-line", model.nextSibling() == null, conceptTileHeight, expandedHeight, loadingHeight));
+                specs.add(new ConnectionSpec(false, x, "solid-line-" + (i - start), false, conceptTileHeight, expandedHeight, loadingHeight));
+                specs.add(new ConnectionSpec(true, x, "solid-curved-line", true, conceptTileHeight, expandedHeight, loadingHeight));
             }
         }
         // Paths are recreated each pass; comparing the Path nodes themselves is always
@@ -257,9 +316,10 @@ public class KLConceptNavigatorTreeCellSkin extends TreeCellSkin<ConceptFacade> 
      * @param isLastSibling if the treeItem for this cell is the last sibling (curved connectors only)
      * @param conceptTileHeight the height of the concept tile, used to compute the line's endpoints
      * @param expandedHeight the height of the {@link LineageBox}, used to compute the line's endpoints
+     * @param loadingHeight the height of the row that says the children are loading, which a line to the next sibling crosses
      */
     private record ConnectionSpec(boolean curved, double x, String styleClass, boolean isLastSibling,
-                                   double conceptTileHeight, double expandedHeight) {
+                                   double conceptTileHeight, double expandedHeight, double loadingHeight) {
     }
 
     private ConceptNavigatorTreeItem getAncestor(ConceptNavigatorTreeItem treeItem, int level) {
@@ -289,8 +349,8 @@ public class KLConceptNavigatorTreeCellSkin extends TreeCellSkin<ConceptFacade> 
      */
     private Path getLine(double x, String styleClass) {
         Path line = new Path();
-        double conceptTileHeight = treeCell.getHeight() - expandedHeight;
-        line.getElements().addAll(new MoveTo(x, 0), new LineTo(x, expandedHeight + conceptTileHeight));
+        double conceptTileHeight = treeCell.getHeight() - expandedHeight - loadingHeight;
+        line.getElements().addAll(new MoveTo(x, 0), new LineTo(x, expandedHeight + conceptTileHeight + loadingHeight));
         line.getStyleClass().add(styleClass);
         return line;
     }
@@ -306,7 +366,7 @@ public class KLConceptNavigatorTreeCellSkin extends TreeCellSkin<ConceptFacade> 
      */
     private Path getCurvedLine(double x, boolean isLastSibling, String styleClass) {
         Path curvedLine = new Path();
-        double conceptTileHeight = treeCell.getHeight() - expandedHeight;
+        double conceptTileHeight = treeCell.getHeight() - expandedHeight - loadingHeight;
         if (isLastSibling) {
             curvedLine.getElements().addAll(
                     new MoveTo(x, 0), new LineTo(x, expandedHeight + conceptTileHeight / 2 - 5),
@@ -314,7 +374,7 @@ public class KLConceptNavigatorTreeCellSkin extends TreeCellSkin<ConceptFacade> 
             );
         } else {
             curvedLine.getElements().addAll(
-                    new MoveTo(x, 0), new LineTo(x, expandedHeight + conceptTileHeight), new MoveTo(x, expandedHeight + conceptTileHeight / 2 - 5),
+                    new MoveTo(x, 0), new LineTo(x, expandedHeight + conceptTileHeight + loadingHeight), new MoveTo(x, expandedHeight + conceptTileHeight / 2 - 5),
                     new ArcTo(5, 5, 90, x + 5, expandedHeight + conceptTileHeight / 2, false, false)
             );
         }

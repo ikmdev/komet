@@ -4,6 +4,7 @@ import dev.ikm.komet.kview.controls.skin.ConceptNavigatorHelper;
 import dev.ikm.komet.kview.controls.skin.KLConceptNavigatorTreeViewSkin;
 import dev.ikm.komet.navigator.graph.Navigator;
 import dev.ikm.tinkar.common.service.TinkExecutor;
+import dev.ikm.tinkar.coordinate.navigation.calculator.Edge;
 import dev.ikm.tinkar.entity.EntityHandle;
 import dev.ikm.tinkar.terms.ConceptFacade;
 import dev.ikm.tinkar.terms.EntityFacade;
@@ -25,6 +26,7 @@ import javafx.scene.control.SelectionMode;
 import javafx.scene.control.Skin;
 import javafx.scene.control.TreeView;
 import javafx.util.Duration;
+import org.eclipse.collections.api.list.ImmutableList;
 
 import java.util.Arrays;
 import java.util.List;
@@ -114,6 +116,12 @@ public class KLConceptNavigatorControl extends TreeView<ConceptFacade> {
      * @see ConceptNavigatorUtils#STYLE
      */
     public static final int MAX_LEVEL = 32;
+
+    /**
+     * How long the children of a concept may take to arrive before its row says that they are loading. Most
+     * rows open faster than this, and a loading indicator on each of them would only flicker.
+     */
+    private static final Duration LOADING_DELAY = Duration.millis(300);
 
     /**
      * Used to access internal methods of KLConceptNavigatorControl from
@@ -532,14 +540,25 @@ public class KLConceptNavigatorControl extends TreeView<ConceptFacade> {
      * For a given nid of a parent concept, {@link Navigator#getChildNids(int)} provides a list of
      * {@link dev.ikm.tinkar.coordinate.navigation.calculator.Edge}, that is used to generate a
      * list of {@link ConceptNavigatorTreeItem} as children of that concept.
-     * <p>Each child takes several reads of the store (the concept, its description, whether it is defined,
-     * its parents), so the children are built on several threads: one after another, the 40,000 children
-     * of a concept take several seconds. The list keeps the order of the edges.
      * @param nid the nid of a parent concept
      * @return a list of {@link ConceptNavigatorTreeItem} with the children of that parent
      */
     private List<ConceptNavigatorTreeItem> getChildren(long nid) {
-        return getNavigator().getChildEdges(nid).parallelStream()
+        return getChildren(nid, getNavigator().getChildEdges(nid));
+    }
+
+    /**
+     * Generates the children of a concept from its child edges, for a caller that has read them already:
+     * reading them sorts them by name, a slow step for a concept with tens of thousands of children.
+     * <p>Each child takes several reads of the store (the concept, its description, whether it is defined,
+     * its parents), so the children are built on several threads: one after another, the 40,000 children
+     * of a concept take several seconds. The list keeps the order of the edges.
+     * @param nid the nid of a parent concept
+     * @param edges the child edges of that concept
+     * @return a list of {@link ConceptNavigatorTreeItem} with the children of that parent, in the order of the edges
+     */
+    private List<ConceptNavigatorTreeItem> getChildren(long nid, ImmutableList<Edge> edges) {
+        return edges.parallelStream()
                 .map(edge -> getConceptNavigatorTreeItem(edge.destinationNid(), nid))
                 .filter(item -> item != null)
                 .toList();
@@ -602,6 +621,10 @@ public class KLConceptNavigatorControl extends TreeView<ConceptFacade> {
     /**
      * <p>A task that generates the children of a given {@link ConceptNavigatorTreeItem}, in a background thread,
      * and returns true if a non-empty children list is found.
+     * <p>If the children take longer than {@link #LOADING_DELAY} to arrive, the item is told that it is loading
+     * ({@link ConceptNavigatorTreeItem#loadingProperty()}), so its row shows it until they are added. The wait
+     * starts before the children are read, a slow step for a concept with tens of thousands of them; how many
+     * are coming ({@link ConceptNavigatorTreeItem#loadingChildCountProperty()}) follows once they are read.
      * @param conceptNavigatorTreeItem the {@link ConceptNavigatorTreeItem} that doesn't have its children added yet.
      * @return a future with a boolean result that is true if the {@link ConceptNavigatorTreeItem} has its children
      * added, false if the list is null or empty, or null if the item doesn't have any children to fetch
@@ -609,13 +632,22 @@ public class KLConceptNavigatorControl extends TreeView<ConceptFacade> {
      */
     private Future<Boolean> fetchChildrenTask(ConceptNavigatorTreeItem conceptNavigatorTreeItem) {
         long nid = conceptNavigatorTreeItem.getValue().nid();
-        if (getNavigator().getChildEdges(nid).isEmpty()) {
+        // Asked without reading the children, which would sort them by name.
+        if (getNavigator().isLeaf(nid)) {
             return null;
         }
+        PauseTransition loadingDelay = new PauseTransition(LOADING_DELAY);
+        loadingDelay.setOnFinished(_ -> conceptNavigatorTreeItem.setLoading(true));
+        Platform.runLater(loadingDelay::play);
         return TinkExecutor.threadPool().submit(() -> {
-            List<ConceptNavigatorTreeItem> children = getChildren(nid);
+            ImmutableList<Edge> edges = getNavigator().getChildEdges(nid);
+            Platform.runLater(() -> conceptNavigatorTreeItem.setLoadingChildCount(edges.size()));
+            List<ConceptNavigatorTreeItem> children = getChildren(nid, edges);
             CountDownLatch latch = new CountDownLatch(1);
             Platform.runLater(() -> {
+                loadingDelay.stop();
+                conceptNavigatorTreeItem.setLoading(false);
+                conceptNavigatorTreeItem.setLoadingChildCount(0);
                 ConceptNavigatorUtils.addChildren(conceptNavigatorTreeItem, children);
                 latch.countDown();
             });

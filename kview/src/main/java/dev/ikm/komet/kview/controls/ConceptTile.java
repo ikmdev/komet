@@ -6,7 +6,10 @@ import dev.ikm.komet.kview.controls.skin.KLConceptNavigatorTreeViewSkin;
 import dev.ikm.komet.layout.controls.IconRegion;
 import dev.ikm.tinkar.terms.ConceptFacade;
 import dev.ikm.tinkar.terms.EntityFacade;
+import javafx.animation.Animation;
+import javafx.animation.Interpolator;
 import javafx.animation.PauseTransition;
+import javafx.animation.RotateTransition;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.css.PseudoClass;
@@ -28,6 +31,7 @@ import javafx.scene.text.Text;
 import javafx.util.Duration;
 import javafx.util.Subscription;
 
+import java.text.MessageFormat;
 import java.util.ResourceBundle;
 
 /**
@@ -51,6 +55,10 @@ public class ConceptTile extends HBox {
 
     private static final PseudoClass EXPANDED_PSEUDO_CLASS = PseudoClass.getPseudoClass("expanded");
     private static final PseudoClass LEAF_PSEUDO_CLASS = PseudoClass.getPseudoClass("leaf");
+    /** The concept is loading its children, and has been for long enough to say so: a spinner takes the place of the arrow. */
+    private static final PseudoClass LOADING_PSEUDO_CLASS = PseudoClass.getPseudoClass("loading");
+    /** How long the spinner takes to turn once. */
+    private static final Duration SPIN_DURATION = Duration.millis(900);
     static final PseudoClass DEFINED_PSEUDO_CLASS = PseudoClass.getPseudoClass("defined");
     /** A concept a filtered navigator shows only because it leads to a concept that matches the filter. */
     private static final PseudoClass FILTER_CONTEXT_PSEUDO_CLASS = PseudoClass.getPseudoClass("filter-context");
@@ -69,6 +77,8 @@ public class ConceptTile extends HBox {
 
     private final IconRegion disclosureIconRegion;
     private final StackPane disclosurePane;
+    private final Region spinner = new Region();
+    private final RotateTransition spin = new RotateTransition(SPIN_DURATION, spinner);
     private final ImageView identicon = new ImageView();
     private final Label conceptLabel;
     private final StackPane treePane;
@@ -92,7 +102,14 @@ public class ConceptTile extends HBox {
         treeView.skinProperty().subscribe(skin -> this.treeViewSkin = (KLConceptNavigatorTreeViewSkin) skin);
 
         disclosureIconRegion = new IconRegion();
-        disclosurePane = new StackPane(disclosureIconRegion);
+        spinner.getStyleClass().add("spinner");
+        spinner.setVisible(false);
+        spin.setByAngle(360);
+        spin.setCycleCount(Animation.INDEFINITE);
+        spin.setInterpolator(Interpolator.LINEAR);
+        // The spinner turns only while it shows on a tile that is in a window.
+        sceneProperty().subscribe(this::updateSpin);
+        disclosurePane = new StackPane(disclosureIconRegion, spinner);
         disclosurePane.getStyleClass().add("region");
         disclosurePane.addEventFilter(MouseEvent.MOUSE_PRESSED, e -> {
             if (e.isPrimaryButtonDown() && cell.getTreeItem() != null) {
@@ -247,6 +264,9 @@ public class ConceptTile extends HBox {
                 disclosurePane.pseudoClassStateChanged(LEAF_PSEUDO_CLASS, treeItem.isLeaf());
                 disclosureIconRegion.getStyleClass().setAll("icon", treeItem.isLeaf() ? "leaf" : "disclosure");
                 subscription = treeItem.expandedProperty().subscribe(e -> disclosurePane.pseudoClassStateChanged(EXPANDED_PSEUDO_CLASS, e));
+                subscription = subscription.and(treeItem.expandedProperty().subscribe(ConceptTile.this::updateLoading));
+                subscription = subscription.and(treeItem.loadingProperty().subscribe(ConceptTile.this::updateLoading));
+                subscription = subscription.and(treeItem.loadingChildCountProperty().subscribe(ConceptTile.this::updateLoading));
                 subscription = subscription.and(hoverProperty().subscribe(h -> {
                     if (h) {
                         treeViewSkin.unhoverAllItems();
@@ -271,6 +291,7 @@ public class ConceptTile extends HBox {
                 stopHoverTransition();
                 conceptLabel.setText(null);
             }
+            updateLoading();
         }
     };
     public final ObjectProperty<ConceptNavigatorTreeItem> conceptProperty() {
@@ -281,6 +302,36 @@ public class ConceptTile extends HBox {
     }
     public final void setConcept(ConceptNavigatorTreeItem value) {
         conceptProperty.set(value);
+    }
+
+    /**
+     * While the item loads its children, shows the spinner in place of the arrow, and, if the row is open, gives
+     * the cell what to say in a row below this tile: that concepts are coming, with their number once it is known.
+     */
+    private void updateLoading() {
+        ConceptNavigatorTreeItem treeItem = getConcept();
+        boolean open = treeItem != null && treeItem.isExpanded();
+        boolean loading = treeItem != null && treeItem.isLoading();
+        int count = treeItem == null ? 0 : treeItem.getLoadingChildCount();
+        disclosurePane.pseudoClassStateChanged(LOADING_PSEUDO_CLASS, loading);
+        spinner.setVisible(loading);
+        disclosureIconRegion.setVisible(!loading);
+        if (loading && open) {
+            cell.setLoadingMessage(count > 0 ? MessageFormat.format(resources.getString("loading.children"), count)
+                    : resources.getString("loading.children.unknown"));
+        } else {
+            cell.setLoadingMessage(null);
+        }
+        updateSpin();
+    }
+
+    private void updateSpin() {
+        boolean inWindow = getScene() != null;
+        if (spinner.isVisible() && inWindow) {
+            spin.play();
+        } else {
+            spin.stop();
+        }
     }
 
     /** The defined dot: the item's definition status, as far as the control shows it. */

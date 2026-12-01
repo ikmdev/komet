@@ -6,8 +6,10 @@ import dev.ikm.komet.navigator.graph.Navigator;
 import dev.ikm.tinkar.common.service.TinkExecutor;
 import dev.ikm.tinkar.terms.ConceptFacade;
 import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.IntegerProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.property.SimpleIntegerProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.scene.control.TreeItem;
 
@@ -283,6 +285,27 @@ public class ConceptNavigatorTreeItem extends TreeItem<ConceptFacade> {
     public final void setHighlighted(boolean value) {
         highlightedProperty.set(value);
     }
+
+    // -- loading
+    /**
+     * Whether this concept TreeItem is waiting for its children, and has been for long enough to tell the user
+     * about it. The row shows a spinner in place of its arrow and, when it is open, a row that says that concepts
+     * are coming.
+     */
+    private final BooleanProperty loading = new SimpleBooleanProperty(this, "loading");
+    public final BooleanProperty loadingProperty() { return loading; }
+    public final boolean isLoading() { return loading.get(); }
+    public final void setLoading(boolean value) { loading.set(value); }
+
+    // -- loadingChildCount
+    /**
+     * How many children this concept TreeItem is waiting for, once that is known; 0 before that, and when it is
+     * not waiting for any. The row that says that concepts are coming gives the number.
+     */
+    private final IntegerProperty loadingChildCount = new SimpleIntegerProperty(this, "loadingChildCount");
+    public final IntegerProperty loadingChildCountProperty() { return loadingChildCount; }
+    public final int getLoadingChildCount() { return loadingChildCount.get(); }
+    public final void setLoadingChildCount(int value) { loadingChildCount.set(value); }
 
     /**
      * Property that adds a list of related concepts to this concept TreeItem

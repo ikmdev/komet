@@ -492,6 +492,71 @@
     -fx-rotate: 0;
 }
 
+/* While a concept loads its children, a spinner takes the place of its arrow: the round plate goes, and
+   the tile turns a three-quarter ring. */
+.navigator-tree-cell.tree-cell > .concept-tile > .region:loading,
+.navigator-tree-cell.tree-cell > .concept-tile > .region:loading:expanded {
+    -fx-background-color: transparent;
+}
+
+.navigator-tree-cell.tree-cell > .concept-tile > .region > .spinner {
+    -fx-background-color: -Secondary-05;
+    -fx-shape: "M12 6 A6 6 0 1 0 6 12 L6 10 A4 4 0 1 1 10 6 Z";
+    -fx-min-width: 12;
+    -fx-pref-width: 12;
+    -fx-max-width: 12;
+    -fx-min-height: 12;
+    -fx-pref-height: 12;
+    -fx-max-height: 12;
+}
+
+.navigator-tree-cell.tree-cell:selection-shown > .concept-tile > .region > .spinner {
+    -fx-background-color: -fx-text-cell-color;
+}
+
+/* The row below an open concept that says its children are loading, one level in, where they will
+   appear: a dashed plate, so it does not read as a concept, with a bar that runs along its bottom. */
+.navigator-tree-cell.tree-cell > .loading-row {
+    -fx-background-color: #F4F7FB;
+    -fx-background-radius: 3;
+    -fx-border-color: -Grey-6;
+    -fx-border-style: dashed;
+    -fx-border-radius: 3;
+}
+
+.navigator-tree-cell.tree-cell > .loading-row > .loading-text > .loading-label {
+    -fx-font-family: "Noto Sans";
+    -fx-font-size: 1em; /* 12px */
+    -fx-fill: -Grey-9;
+}
+
+.navigator-tree-cell.tree-cell > .loading-row > .loading-text > .loading-count {
+    -fx-font-family: "Noto Sans SemiBold";
+    -fx-font-size: 1em; /* 12px */
+    -fx-fill: -Grey-11;
+}
+
+.navigator-tree-cell.tree-cell > .loading-row > .progress-bar {
+    -fx-indeterminate-bar-length: 80;
+    -fx-indeterminate-bar-escape: true;
+    -fx-indeterminate-bar-flip: false;
+    -fx-indeterminate-bar-animation-time: 1.4;
+}
+
+.navigator-tree-cell.tree-cell > .loading-row > .progress-bar > .track {
+    -fx-background-color: -Secondary-01;
+    -fx-background-insets: 0;
+    -fx-background-radius: 0;
+}
+
+.navigator-tree-cell.tree-cell > .loading-row > .progress-bar > .bar,
+.navigator-tree-cell.tree-cell > .loading-row > .progress-bar:indeterminate > .bar {
+    -fx-background-color: -Secondary-05;
+    -fx-background-insets: 0;
+    -fx-background-radius: 0;
+    -fx-padding: 1;
+}
+
 .navigator-tree-cell.tree-cell:drag-selected > .concept-tile > .region > .icon.disclosure,
 .navigator-tree-cell.tree-cell:drag-selected > .concept-tile > .region > .icon.leaf,
 .navigator-tree-cell.tree-cell:selection-shown:drag-selected > .concept-tile > .region > .icon.disclosure,
