@@ -77,7 +77,8 @@ class ConceptNavigatorLoadingUTestFX {
     /** The children the navigator reports for "Component". */
     private static final int EDGE_COUNT = 3;
 
-    private final FxRobot robot = new FxRobot();
+    /** Not final: TestFX sets this field by reflection, and the JDK warns on stderr when a final field is set that way. */
+    private FxRobot robot = new FxRobot();
     private KLConceptNavigatorControl control;
     private ConceptNavigatorTreeItem componentItem;
     private long componentNid;

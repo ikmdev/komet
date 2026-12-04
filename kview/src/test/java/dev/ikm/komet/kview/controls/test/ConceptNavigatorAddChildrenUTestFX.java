@@ -30,7 +30,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ExtendWith(ApplicationExtension.class)
 class ConceptNavigatorAddChildrenUTestFX {
 
-    private final FxRobot robot = new FxRobot();
+    /** Not final: TestFX sets this field by reflection, and the JDK warns on stderr when a final field is set that way. */
+    private FxRobot robot = new FxRobot();
     private TreeView<String> tree;
     private TreeItem<String> branch;
     private TreeItem<String> after;
