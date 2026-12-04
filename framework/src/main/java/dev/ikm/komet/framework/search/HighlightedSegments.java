@@ -170,12 +170,37 @@ public final class HighlightedSegments {
                 text.getStyleClass().add(styleClass);
             }
             if (segment.matched()) {
-                StackPane container = new StackPane(text);
+                StackPane container = new HighlightBox(text);
                 container.getStyleClass().addAll("word-container", "highlight");
                 textFlow.getChildren().add(container);
             } else {
                 textFlow.getChildren().add(text);
             }
+        }
+    }
+
+    /**
+     * The box behind a matched run, sitting on the same baseline as the text around it.
+     *
+     * <p>A {@link TextFlow} places an embedded node by the baseline the node reports when the flow
+     * measures its line, and a plain {@link StackPane} works its baseline out from where its child
+     * was last laid out. A box that has not been laid out yet reports a baseline of zero, so the
+     * flow hangs it below the line: the match drops under the rest of the text, and the line grows
+     * to twice its height. Nothing asks the flow to measure again once the box has been laid out,
+     * so a list cell keeps showing it that way. This box answers from its padding and its text
+     * alone, which are the same before and after layout.
+     */
+    private static final class HighlightBox extends StackPane {
+        private final Text text;
+
+        HighlightBox(Text text) {
+            super(text);
+            this.text = text;
+        }
+
+        @Override
+        public double getBaselineOffset() {
+            return snappedTopInset() + text.getBaselineOffset();
         }
     }
 }
