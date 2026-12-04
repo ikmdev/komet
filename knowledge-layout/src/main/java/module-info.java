@@ -44,6 +44,7 @@ module dev.ikm.komet.layout {
     exports dev.ikm.komet.layout.trash;
     exports dev.ikm.komet.layout.tray;
     exports dev.ikm.komet.layout.sidebar;
+    exports dev.ikm.komet.layout.body;
 
     opens dev.ikm.komet.layout to javafx.fxml;
     opens dev.ikm.layout.app to javafx.fxml;
@@ -66,6 +67,8 @@ module dev.ikm.komet.layout {
     uses dev.ikm.komet.layout.storage.KlStorageProvider;
     // The assistant a window's sidebar shows: a plugin provides it; without one a window has no sidebar.
     uses dev.ikm.komet.layout.sidebar.KlAssistantPaneProvider;
+    // What a journal shows in place of its canvas of windows: a plugin provides it, and a journal names it.
+    uses dev.ikm.komet.layout.body.KlJournalBodyProvider;
     provides dev.ikm.tinkar.common.service.ServiceLifecycle with dev.ikm.komet.layout.trash.KlTrashLifecycle;
 
     // Primary service interface for discovering ALL area factories (built-in and plugins)

@@ -147,7 +147,14 @@
                <center>
                   <BorderPane prefHeight="200.0" prefWidth="200.0">
                      <center>
-                        <KLWorkspace fx:id="workspace" focusTraversable="true" />
+                        <!-- The canvas of windows, and over it the one thing a journal shows in its place
+                             when it is a journal of one thing (a document). The canvas is then hidden,
+                             never taken out. -->
+                        <StackPane fx:id="journalBodyStack">
+                           <children>
+                              <KLWorkspace fx:id="workspace" focusTraversable="true" />
+                           </children>
+                        </StackPane>
                      </center>
                   </BorderPane>
                </center>

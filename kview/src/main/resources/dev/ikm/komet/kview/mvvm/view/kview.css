@@ -1139,6 +1139,23 @@ selected(active) - dark black
     -fx-padding: 2px,0px,0px,2px
 }
 
+/* The partner control of a journal that shows one thing: its partner's name and a drop arrow, in the bar's own colours. */
+.project-bar > .partner-journal-menu {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0 4 0 4;
+}
+.project-bar > .partner-journal-menu:hover,
+.project-bar > .partner-journal-menu:showing {
+    -fx-background-color: #FFFFFF1A;
+}
+.project-bar > .partner-journal-menu > .label {
+    -fx-text-fill: white;
+}
+.project-bar > .partner-journal-menu > .arrow-button > .arrow {
+    -fx-background-color: -Grey-White;
+}
+
 /* Editable Combo box Journal #1  */
 .project-bar > .combo-box-base,
 .project-bar > .combo-box-base:focused {
@@ -9891,4 +9908,117 @@ Styling a context menu for kview ui/ux controls
 .change-review-window .publish-button:disabled,
 .change-review-window .discard-button:disabled {
     -fx-opacity: 0.5;
+}
+
+/* ---- The Document concepts tray: what the documents a journal is partner to name ---- */
+
+.partner-concepts .partner-concepts-scroll,
+.partner-concepts .partner-concepts-scroll > .viewport {
+    -fx-background-color: -uc-surface;
+}
+
+.partner-concepts .partner-concepts-sections {
+    -fx-padding: 8 12 12 12;
+    -fx-spacing: 14;
+    -fx-background-color: -uc-surface;
+}
+
+.partner-concepts .partner-concepts-section {
+    -fx-spacing: 5;
+}
+
+.partner-concepts .partner-concepts-heading {
+    -fx-alignment: center-left;
+}
+
+.partner-concepts .partner-concepts-document {
+    -fx-font-size: 1.083333em; /* 13px */
+    -fx-font-weight: 600;
+    -fx-text-fill: -uc-text;
+}
+
+.partner-concepts .partner-concepts-show {
+    -fx-background-color: -uc-surface;
+    -fx-border-color: -Grey-5;
+    -fx-border-width: 1;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+    -fx-padding: 1 8 1 8;
+    -fx-font-size: 0.916667em; /* 11px */
+    -fx-text-fill: #4B5563;
+    -fx-cursor: hand;
+}
+
+.partner-concepts .partner-concepts-show:hover {
+    -fx-background-color: -uc-surface-tint;
+}
+
+.partner-concepts .partner-concepts-group {
+    -fx-font-size: 0.916667em; /* 11px */
+    -fx-font-weight: 600;
+    -fx-text-fill: -uc-text-muted;
+    -fx-padding: 6 0 0 0;
+}
+
+.partner-concepts .partner-concepts-row {
+    -fx-alignment: center-left;
+    -fx-padding: 2 0 2 0;
+}
+
+.partner-concepts .partner-concepts-row .group-count {
+    -fx-font-size: 0.916667em; /* 11px */
+    -fx-text-fill: -uc-text-muted;
+}
+
+.partner-concepts .partner-concepts-create {
+    -fx-background-color: -uc-surface;
+    -fx-border-color: -Grey-5;
+    -fx-border-width: 1;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+    -fx-padding: 0 8 0 8;
+    -fx-font-size: 0.916667em; /* 11px */
+    -fx-text-fill: #4B5563;
+    -fx-cursor: hand;
+}
+
+.partner-concepts .partner-concepts-create:hover {
+    -fx-background-color: -uc-surface-tint;
+}
+
+.partner-concepts .partner-concepts-notice {
+    -fx-font-size: 0.916667em; /* 11px */
+    -fx-text-fill: #B45309;
+    -fx-padding: 2 0 2 0;
+}
+
+/* A statement in the Document concepts tray: a sentence under its value, not a concept's chip. */
+.partner-concepts .partner-concepts-statement {
+    -fx-background-color: #FFF8EB;
+    -fx-border-color: #E9D8A6;
+    -fx-border-width: 1;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-padding: 4 8 4 8;
+}
+
+.partner-concepts .partner-concepts-value {
+    -fx-font-weight: 600;
+    -fx-text-fill: #7A5B00;
+}
+
+.partner-concepts .partner-concepts-sentence {
+    -fx-text-fill: -uc-text;
+}
+
+/* A candidate in the Document concepts tray: words where a concept is needed, in a dashed outline since none is chosen yet. */
+.partner-concepts .partner-concepts-candidate {
+    -fx-background-color: #FBF7EE;
+    -fx-border-color: #B8A77A;
+    -fx-border-style: dashed;
+    -fx-border-width: 1;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 2 8 2 8;
+    -fx-text-fill: -uc-text;
 }

@@ -33,6 +33,19 @@ import java.util.function.Supplier;
  */
 public final class JournalWindows {
 
+    /**
+     * The {@linkplain OpenWindow#kind() kind} of what fills the journal asked about, in place of a canvas
+     * of windows: a document in a journal of its own. Its title is the journal's name.
+     */
+    public static final String FILLS_THIS_JOURNAL = "fills this journal";
+
+    /**
+     * The {@linkplain OpenWindow#kind() kind} of what fills another journal, one that has the journal
+     * asked about as its partner: not a window on this journal's workspace, but opened from it and
+     * sending what is opened from it back here. Its title is that journal's name.
+     */
+    public static final String FILLS_OWN_JOURNAL = "fills own journal";
+
     /** Lists each open journal's windows, by journal topic. */
     private static final Map<UUID, Supplier<List<OpenWindow>>> JOURNALS = new ConcurrentHashMap<>();
 
@@ -41,8 +54,9 @@ public final class JournalWindows {
      *
      * @param kind      what the window shows: {@code card} for a card a plugin or tool contributes,
      *                  {@code concept}, {@code pattern} or {@code semantic} for a component's window,
-     *                  {@code layout} for a window made from a designed layout, or the window type's
-     *                  name for any other
+     *                  {@code layout} for a window made from a designed layout,
+     *                  {@link #FILLS_THIS_JOURNAL} or {@link #FILLS_OWN_JOURNAL} for what fills a journal
+     *                  and so is no window on a workspace, or the window type's name for any other
      * @param title     the title on the window's tab, or empty when the window shows a component and
      *                  takes its title from it
      * @param label     the name the journal's Tiles menu lists the window under, or empty when it has none

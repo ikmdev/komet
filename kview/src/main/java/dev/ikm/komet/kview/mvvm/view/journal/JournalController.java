@@ -88,6 +88,10 @@ import dev.ikm.komet.framework.view.ViewProperties;
 import dev.ikm.komet.framework.window.WindowSettings;
 import dev.ikm.komet.layout.expand.KlExpansionHost;
 import dev.ikm.komet.layout.KlPeerable;
+import dev.ikm.komet.layout.body.KlJournalBodies;
+import dev.ikm.komet.layout.body.KlJournalBody;
+import dev.ikm.komet.layout.body.KlJournalBodyProvider;
+import dev.ikm.komet.layout.body.OpenJournalBodyEvent;
 import dev.ikm.komet.layout.area.KlToolArea;
 import dev.ikm.komet.layout.editor.StandardEditorWindows;
 import dev.ikm.komet.layout_engine.host.AbstractHostCard;
@@ -100,6 +104,7 @@ import dev.ikm.komet.kview.controls.KLWorkspace;
 import dev.ikm.komet.kview.controls.KometIcon;
 import dev.ikm.komet.kview.controls.NotificationPopup;
 import dev.ikm.komet.kview.controls.Toast;
+import dev.ikm.komet.kview.events.CreateJournalEvent;
 import dev.ikm.komet.kview.events.JournalTileEvent;
 import dev.ikm.komet.kview.events.MakeConceptWindowEvent;
 import dev.ikm.komet.kview.events.MakeKLWindowEvent;
@@ -273,6 +278,10 @@ public class JournalController {
     @FXML
     private KLWorkspace workspace;
 
+    /** Contains the canvas and, over it, this journal's {@linkplain #journalBody body} when it has one. */
+    @FXML
+    private StackPane journalBodyStack;
+
     @FXML
     private MenuItem newConceptMenuItem;
 
@@ -419,6 +428,25 @@ public class JournalController {
     private ActivityStream reasonerActivityStream;
     private UUID journalTopic;
     private final EvtBus journalEventBus = EvtBusFactory.getDefaultEvtBus();
+
+    /**
+     * What this journal shows in place of its canvas of windows, when it is a journal of one thing (a
+     * document); {@code null} for a journal with a canvas. A journal with a body places no windows: what
+     * would open one opens it in the {@linkplain #partner() partner journal}.
+     */
+    private KlJournalBody journalBody;
+    /** In the header of a journal with a body: names the partner journal, shows it, and chooses another. */
+    private MenuButton partnerMenuButton;
+    private Subscriber<OpenJournalBodyEvent> openJournalBodyEventSubscriber;
+
+    /** On a journal's preferences node: the class name of the {@link KlJournalBodyProvider} whose body it shows. */
+    private static final String BODY_PROVIDER_KEY = "journal-body-provider";
+    /** What the body is to show when it is first made; taken off the node once the body has it. */
+    private static final String BODY_ARGUMENT_KEY = "journal-body-argument";
+    /** The child node the body keeps its own state under. */
+    private static final String BODY_NODE = "journal-body";
+    /** The topic of the journal where the windows opened from this journal's body are placed. */
+    private static final String PARTNER_JOURNAL_KEY = "partner-journal";
     private volatile boolean isSlideOutOpen = false;
 
     private final Executor VIRTUAL_TASK_EXECUTOR = Executors.newVirtualThreadPerTaskExecutor();
@@ -551,7 +579,8 @@ public class JournalController {
 
         // The assistant sidebar: collapsed, a button over the workspace's top-right corner; expanded, a
         // pane in the window's right slot. Its state lives under this journal's own preferences node.
-        assistantSidebar = dev.ikm.komet.layout.sidebar.KlAssistantSidebar.install(journalRootPane, () -> workspace,
+        assistantSidebar = dev.ikm.komet.layout.sidebar.KlAssistantSidebar.install(journalRootPane,
+                () -> journalBody == null ? workspace : journalBody.workingArea(),
                 getJournalPreferences(journalTopic).node(ASSISTANT_SIDEBAR_NODE),
                 journalOwnedView("JournalController.assistantSidebar"), journalTopic);
         assistantSidebar.ifPresent(sidebar ->
@@ -585,6 +614,9 @@ public class JournalController {
         reasonerToggleConsumer = createReasonerToggleConsumer();
 
         makeComponentWindowEventSubscriber = evt -> {
+            if (sentToPartner(evt)) {
+                return;
+            }
             EntityFacade entityFacade = evt.getEntityFacade();
             if (entityFacade instanceof ConceptFacade conceptFacade) {
                 createConceptWindow(conceptFacade, NID_TEXT, null);
@@ -599,6 +631,10 @@ public class JournalController {
         journalEventBus.subscribe(journalTopic, MakeConceptWindowEvent.class, makeComponentWindowEventSubscriber);
 
         makeKLWindowEventSubscriber = evt -> {
+            // A peek is shown where the person is; every other window of a journal with a body is its partner's.
+            if (evt.getEventType() != MakeKLWindowEvent.PEEK_STANDARD_WINDOW && sentToPartner(evt)) {
+                return;
+            }
             if (evt.getEventType() == MakeKLWindowEvent.OPEN_STANDARD_WINDOW) {
                 newCreateStandardKLWindow(evt.getEntityFacade(), evt.getWindowTitle(), evt.getNear());
             } else if (evt.getEventType() == MakeKLWindowEvent.PEEK_STANDARD_WINDOW) {
@@ -614,6 +650,9 @@ public class JournalController {
         // Focus-or-create for provider-contributed cards (ike-issues#1044): one editing
         // surface per card kind — front the open window, else create it.
         makeCardWindowEventSubscriber = evt -> {
+            if (sentToPartner(evt)) {
+                return;
+            }
             if (evt.getEventType() == dev.ikm.komet.layout_engine.host.MakeCardWindowEvent.CREATE_NEW) {
                 createCardWindow(evt);
             } else if (evt.getEventType() == dev.ikm.komet.layout_engine.host.MakeCardWindowEvent.FOCUS_OR_REOPEN) {
@@ -629,12 +668,18 @@ public class JournalController {
         journalWindowsRegistration = dev.ikm.komet.layout_engine.host.JournalWindows.register(journalTopic,
                 this::openWindows);
 
-        makePatternWindowEventSubscriber = evt ->
+        makePatternWindowEventSubscriber = evt -> {
+            if (!sentToPartner(evt)) {
                 createPatternWindow(evt.getPatternFacade(), evt.getViewProperties());
+            }
+        };
         journalEventBus.subscribe(journalTopic, MakePatternWindowEvent.class, makePatternWindowEventSubscriber);
 
         // Listening for when a General authoring Window needs to be summoned.
         makeGenEditWindowEventSubscriber = evt -> {
+            if (sentToPartner(evt)) {
+                return;
+            }
             // A semantic opens in the standard KL Semantic window; a pattern passed as the component
             // is a right click > new semantic, which opens that window to create a semantic of the
             // pattern. The classic general editing window stays reachable through alt + double
@@ -649,6 +694,10 @@ public class JournalController {
         };
 
         journalEventBus.subscribe(journalTopic, MakeGenEditingWindowEvent.class, makeGenEditWindowEventSubscriber);
+
+        // A new journal that shows one thing, with this journal as its partner.
+        openJournalBodyEventSubscriber = this::openJournalWithBody;
+        journalEventBus.subscribe(journalTopic, OpenJournalBodyEvent.class, openJournalBodyEventSubscriber);
 
         showNavigationalPanelEventSubscriber = evt -> {
             navigatorToggleButton.setSelected(true);
@@ -687,7 +736,9 @@ public class JournalController {
 
         journalEventBus.subscribe(CALCULATOR_CACHE_TOPIC, RefreshCalculatorCacheEvent.class, refreshCalculatorEventSubscriber);
 
-        toast = new Toast(workspace);
+        // Over the pane the canvas is in, not the canvas: a journal of one thing hides its canvas, and the
+        // toast must still have somewhere to show.
+        toast = new Toast(journalBodyStack);
         OPEN_JOURNALS.add(this);
 
         // New Concept, Pattern... Context Menu
@@ -900,9 +951,11 @@ public class JournalController {
 
     /**
      * The windows open on this journal's workspace, described for {@code JournalWindows}: a card's
-     * title and Tiles-menu label, or the component a concept, pattern or semantic window shows.
+     * title and Tiles-menu label, or the component a concept, pattern or semantic window shows. After
+     * them comes what fills a journal: this journal's own body, and each journal of one thing that has
+     * this journal as its partner.
      *
-     * @return the windows, in the workspace's order
+     * @return the windows, in the workspace's order, then what fills a journal
      */
     private List<dev.ikm.komet.layout_engine.host.JournalWindows.OpenWindow> openWindows() {
         List<dev.ikm.komet.layout_engine.host.JournalWindows.OpenWindow> open = new ArrayList<>();
@@ -912,6 +965,16 @@ public class JournalController {
             } catch (RuntimeException e) {
                 LOG.warn("Could not describe the open window {}", window.getWindowTopic(), e);
             }
+        }
+        // What fills a journal is not a window on a canvas, yet whoever asks what is open here needs to
+        // know where it is: this journal's own body, and the journals this one is partner to, by name.
+        if (journalBody != null) {
+            open.add(new dev.ikm.komet.layout_engine.host.JournalWindows.OpenWindow(
+                    dev.ikm.komet.layout_engine.host.JournalWindows.FILLS_THIS_JOURNAL, getTitle(), "", List.of(), "", ""));
+        }
+        for (JournalController partnered : partneredBodies()) {
+            open.add(new dev.ikm.komet.layout_engine.host.JournalWindows.OpenWindow(
+                    dev.ikm.komet.layout_engine.host.JournalWindows.FILLS_OWN_JOURNAL, partnered.getTitle(), "", List.of(), "", ""));
         }
         return open;
     }
@@ -1264,30 +1327,59 @@ public class JournalController {
         int at = sidebarVBox.getChildren().indexOf(nextGenReasonerToggleButton) + 1;
         for (dev.ikm.komet.layout.tray.KlSidebarTrayProvider provider : dev.ikm.komet.layout.tray.KlSidebarTrays.providers()) {
             try {
-                dev.ikm.komet.layout.tray.KlSidebarTray tray = provider.create(journalTopic);
-                tray.view(windowView);
-                Pane trayPane = new VerticallyFilledPane();
-                trayPane.setLayoutX(10);
-                trayPane.setLayoutY(10);
-                trayPane.setMaxHeight(Double.MAX_VALUE);
-                trayPaneContainer.getChildren().add(trayPane);
-                setupSlideOutTrayPane(tray.fxObject(), trayPane);
-                Region icon = new Region();
-                icon.getStyleClass().add("icon");
-                icon.setStyle("-fx-shape: \"" + provider.iconShape() + "\"; -fx-min-width: 20; -fx-min-height: 20; -fx-max-width: 20; -fx-max-height: 20;");
-                ToggleButton toggle = new ToggleButton("ToggleButton");
-                toggle.setId(provider.toggleId());
-                toggle.setMnemonicParsing(false);
-                toggle.setGraphic(withBadge(icon, tray.badge()));
-                toggle.setTooltip(new javafx.scene.control.Tooltip(provider.tooltip()));
-                toggle.setToggleGroup(sidebarToggleGroup);
-                sidebarVBox.getChildren().add(at++, toggle);
-                pluginTrays.put(toggle, tray);
-                pluginTrayPanes.put(toggle, trayPane);
+                addSidebarTray(provider.toggleId(), provider.tooltip(), provider.iconShape(), provider.create(journalTopic), at++);
             } catch (RuntimeException e) {
                 LOG.warn("Could not add the sidebar tray {}", provider.toggleId(), e);
             }
         }
+        // The journal's own last tray: what the documents it is partner to name. Its toggle stands only
+        // while this journal is partner to an open journal of a document.
+        PartnerConceptsTray partnerConcepts = new PartnerConceptsTray(this);
+        ToggleButton partnerConceptsToggle = addSidebarTray(PartnerConceptsTray.TOGGLE_ID, PartnerConceptsTray.TOOLTIP,
+                PartnerConceptsTray.ICON, partnerConcepts, at);
+        partnerConceptsToggle.visibleProperty().bind(partnerConcepts.hasDocumentsProperty());
+        partnerConceptsToggle.managedProperty().bind(partnerConcepts.hasDocumentsProperty());
+        partnerConcepts.hasDocumentsProperty().addListener((obs, had, has) -> {
+            if (!has && partnerConceptsToggle.isSelected()) {
+                partnerConceptsToggle.setSelected(false);          // its tray goes in with its toggle
+            }
+        });
+        // The tray's chips get the journal's chip menu, as the canvas's do.
+        KonceptBadge.contributeMenuItems(partnerConcepts.fxObject(), this::componentMenuItems);
+    }
+
+    /**
+     * Adds a toggle to the left sidebar and the tray it slides out.
+     *
+     * @param toggleId  the toggle's node id
+     * @param tooltip   the toggle's tooltip
+     * @param iconShape the toggle's icon as an SVG path in a 24-unit box
+     * @param tray      the tray
+     * @param at        where among the sidebar's toggles it stands
+     * @return the toggle
+     */
+    private ToggleButton addSidebarTray(String toggleId, String tooltip, String iconShape,
+                                        dev.ikm.komet.layout.tray.KlSidebarTray tray, int at) {
+        tray.view(windowView);
+        Pane trayPane = new VerticallyFilledPane();
+        trayPane.setLayoutX(10);
+        trayPane.setLayoutY(10);
+        trayPane.setMaxHeight(Double.MAX_VALUE);
+        trayPaneContainer.getChildren().add(trayPane);
+        setupSlideOutTrayPane(tray.fxObject(), trayPane);
+        Region icon = new Region();
+        icon.getStyleClass().add("icon");
+        icon.setStyle("-fx-shape: \"" + iconShape + "\"; -fx-min-width: 20; -fx-min-height: 20; -fx-max-width: 20; -fx-max-height: 20;");
+        ToggleButton toggle = new ToggleButton("ToggleButton");
+        toggle.setId(toggleId);
+        toggle.setMnemonicParsing(false);
+        toggle.setGraphic(withBadge(icon, tray.badge()));
+        toggle.setTooltip(new javafx.scene.control.Tooltip(tooltip));
+        toggle.setToggleGroup(sidebarToggleGroup);
+        sidebarVBox.getChildren().add(at, toggle);
+        pluginTrays.put(toggle, tray);
+        pluginTrayPanes.put(toggle, trayPane);
+        return toggle;
     }
 
     /**
@@ -1783,6 +1875,9 @@ public class JournalController {
         // cleanup code here...
         LOG.info("Journal Window is shutting down...");
         OPEN_JOURNALS.remove(this);
+        if (BODY_JOURNALS.remove(this)) {
+            partnershipsChanged();
+        }
 
         // The journal's name outlives this window; stop the header following it.
         if (journalNameSubscription != null) {
@@ -1807,6 +1902,13 @@ public class JournalController {
         journalEventBus.unsubscribe(journalTopic, MakeKLWindowEvent.class, makeKLWindowEventSubscriber);
         journalEventBus.unsubscribe(journalTopic, dev.ikm.komet.layout_engine.host.MakeCardWindowEvent.class,
                 makeCardWindowEventSubscriber);
+        journalEventBus.unsubscribe(journalTopic, OpenJournalBodyEvent.class, openJournalBodyEventSubscriber);
+        if (partnerMenuButton != null) {
+            partnerMenuButton.textProperty().unbind();   // the partner's name outlives this journal
+        }
+        if (journalBody != null) {
+            journalBody.shutdown();
+        }
         journalWindowsRegistration.run();
         if (progressPopupSubscriber != null) {
             journalEventBus.unsubscribe(PROGRESS_TOPIC, ProgressEvent.class, progressPopupSubscriber);
@@ -2226,6 +2328,19 @@ public class JournalController {
      * @param chapterKlWindow the window to be configured and added to the workspace
      */
     private void setupWorkspaceWindow(ChapterKlWindow<Pane> chapterKlWindow) {
+        if (journalBody != null) {
+            // A journal with a body has no canvas to place a window on. The gestures that open windows are
+            // handed to the partner before a window is made (sentToPartner); a window made here all the same
+            // is shown on the partner's canvas, though the partner will not have it when it is opened again.
+            Optional<JournalController> partner = partner();
+            if (partner.isPresent()) {
+                LOG.info("Journal '{}' shows one thing: its {} window is placed in '{}'",
+                        getTitle(), chapterKlWindow.getWindowType(), partner.get().getTitle());
+                partner.get().setupWorkspaceWindow(chapterKlWindow);
+                partner.get().windowToFront();
+                return;
+            }
+        }
         // Calls the remove method to remove the windows that were closed by the user.
         chapterKlWindow.setOnClose(() -> {
             if (chapterKlWindow instanceof CardKlWindow cardKlWindow) {
@@ -2481,6 +2596,10 @@ public class JournalController {
             }
         });
 
+        if (journalBody != null) {
+            journalBody.save();
+        }
+
         // A transient window (the change review) lives only while open and is not restored.
         final ImmutableList<String> windowNames = Lists.immutable.fromStream(workspace.getWindows()
                 .stream().filter(window -> !ChangeReviewKlWindow.isTransient(window)).map(window -> {
@@ -2574,6 +2693,9 @@ public class JournalController {
                     overrideView.setOverrides(savedViewOverride.get());
                 }
             }
+
+            // A journal of one thing shows it now, under the coordinate just restored.
+            installBody(journalPreferences);
 
             // Looping through each window in each journal
             final List<String> windowsList = journalPreferences.getList(WINDOW_NAMES);
@@ -2755,6 +2877,14 @@ public class JournalController {
      * @param near         the node the window opens beside; null places it as usual
      */
     public void newCreateStandardKLWindow(EntityFacade entityFacade, String windowTitle, Node near) {
+        if (journalBody != null) {
+            // No canvas here: the partner journal opens the window, and comes to the front to show it.
+            partner().ifPresent(partner -> {
+                partner.showOrOpenStandardKLWindow(entityFacade, windowTitle);
+                partner.windowToFront();
+            });
+            return;
+        }
         GenPurposeKLWindow window = standardKLWindow(entityFacade, windowTitle);
         placeNear(window, near);
         setupWorkspaceWindow(window);
@@ -2781,6 +2911,12 @@ public class JournalController {
         PeekPopover peek = PeekPopover.show(window.fxObject(), KLWorkspace.DEFAULT_WINDOW_WIDTH, title, near,
                 at.getMinX(), at.getMaxY(),
                 () -> {
+                    if (journalBody != null) {
+                        // Nowhere here to keep it: the partner journal opens the same component, and this card goes.
+                        window.delete();
+                        newCreateStandardKLWindow(entityFacade, windowTitle, null);
+                        return;
+                    }
                     placeNear(window, near);
                     setupWorkspaceWindow(window);
                 },
@@ -2853,6 +2989,311 @@ public class JournalController {
         }
     }
 
+    /*******************************************************************************
+     *  A journal of one thing, and its partner journal                            *
+     ******************************************************************************/
+
+    /**
+     * Whether this journal shows one thing in place of a canvas of windows.
+     *
+     * @return true when the journal has a body
+     */
+    public boolean hasBody() {
+        return journalBody != null;
+    }
+
+    /**
+     * Shows this journal's body in place of its canvas, when its preferences name one. The canvas is hidden,
+     * never taken out of the scene graph, and the "+" button goes with it: there is nowhere here to add a
+     * window.
+     */
+    private void installBody(KometPreferences journalPreferences) {
+        Optional<String> providerClassName = journalPreferences.get(BODY_PROVIDER_KEY);
+        if (journalBody != null || providerClassName.isEmpty()) {
+            return;
+        }
+        Optional<KlJournalBodyProvider> provider = KlJournalBodies.provider(providerClassName.get());
+        if (provider.isEmpty()) {
+            LOG.warn("Journal '{}' names a body no plugin provides ({}); it opens with its canvas",
+                    getTitle(), providerClassName.get());
+            return;
+        }
+        String argument = journalPreferences.get(BODY_ARGUMENT_KEY).orElse(null);
+        journalPreferences.remove(BODY_ARGUMENT_KEY);   // the body keeps what it shows from here on
+        journalBody = provider.get().create(new KlJournalBodyProvider.Host(journalPreferences.node(BODY_NODE),
+                journalViewProperties, new JournalKlContext(journalViewProperties.nodeView()), journalTopic, argument));
+        Region bodyNode = journalBody.fxObject();
+        // As large as the journal's working area, whatever its content asks for: the journal's root declares
+        // its minimum size as its preferred size, and a long document would push it past its window.
+        bodyNode.setMinSize(0, 0);
+        bodyNode.setPrefSize(0, 0);
+        bodyNode.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        // The body's chips get the journal's chip menu, as the canvas's do.
+        KonceptBadge.contributeMenuItems(bodyNode, this::componentMenuItems);
+        workspace.setVisible(false);
+        workspace.setManaged(false);
+        journalBodyStack.getChildren().add(bodyNode);
+        addButton.setVisible(false);
+        addButton.setManaged(false);
+        installPartnerMenu();
+        BODY_JOURNALS.add(this);
+        partnershipsChanged();
+        LOG.info("Journal '{}' shows the body of {}", getTitle(), providerClassName.get());
+    }
+
+    /** The open journals that show a body: what the journals that are partner to them list. */
+    private static final List<JournalController> BODY_JOURNALS = new ArrayList<>();
+    /** Advanced whenever a journal with a body opens, closes or changes its partner. */
+    private static final javafx.beans.property.ReadOnlyIntegerWrapper PARTNERSHIPS = new javafx.beans.property.ReadOnlyIntegerWrapper();
+
+    private static void partnershipsChanged() {
+        PARTNERSHIPS.set(PARTNERSHIPS.get() + 1);
+    }
+
+    /** @return a count that changes whenever a journal with a body opens, closes or changes its partner */
+    static javafx.beans.property.ReadOnlyIntegerProperty partnershipsProperty() {
+        return PARTNERSHIPS.getReadOnlyProperty();
+    }
+
+    /** @return the open journals that show a body and have this journal as their partner, in the order they opened */
+    List<JournalController> partneredBodies() {
+        return BODY_JOURNALS.stream().filter(journal -> journalTopic.equals(journal.savedPartner())).toList();
+    }
+
+    /** @return this journal's body, or {@code null} for a journal with a canvas */
+    KlJournalBody body() {
+        return journalBody;
+    }
+
+    /** @return the view this journal's windows are read under */
+    ViewProperties viewProperties() {
+        return journalViewProperties;
+    }
+
+    /**
+     * Opens a component's standard window in this journal, or shows the one it already has open on it.
+     *
+     * @param entity a concept or a pattern; any other component has no standard window, and nothing opens
+     */
+    void showOrOpen(Entity<?> entity) {
+        if (entity instanceof ConceptEntity<?>) {
+            showOrOpenStandardKLWindow(entity, StandardEditorWindows.CONCEPT_WINDOW);
+        } else if (entity instanceof PatternEntity<?>) {
+            showOrOpenStandardKLWindow(entity, StandardEditorWindows.PATTERN_WINDOW);
+        }
+    }
+
+    /**
+     * Opens a new journal whose working area is one body, as an {@link OpenJournalBodyEvent} asks. This
+     * journal becomes its partner; a journal that itself shows a body hands on its own partner instead.
+     */
+    private void openJournalWithBody(OpenJournalBodyEvent event) {
+        final UUID topic = UUID.randomUUID();
+        if (JournalNames.get().rename(topic, event.getJournalName()).isEmpty()) {
+            JournalNames.get().rename(topic, "Document");
+        }
+        final KometPreferences preferences = getJournalPreferences(topic);
+        preferences.put(BODY_PROVIDER_KEY, event.getProviderClassName());
+        if (event.getArgument() != null) {
+            preferences.put(BODY_ARGUMENT_KEY, event.getArgument());
+        }
+        final UUID partnerTopic = journalBody == null ? journalTopic : savedPartner();
+        if (partnerTopic != null) {
+            preferences.put(PARTNER_JOURNAL_KEY, partnerTopic.toString());
+        }
+        try {
+            preferences.flush();
+        } catch (BackingStoreException e) {
+            LOG.error("Could not save the new journal '{}'", event.getJournalName(), e);
+        }
+        // Beside this window rather than over all of it, and no wider than a document needs: the two
+        // journals are used together.
+        final Stage stage = (Stage) journalRootPane.getScene().getWindow();
+        final PrefX settings = newJournalSettings(topic)
+                .setValue(JOURNAL_XPOS, stage.getX() + BODY_JOURNAL_OFFSET)
+                .setValue(JOURNAL_YPOS, stage.getY() + BODY_JOURNAL_OFFSET)
+                .setValue(JOURNAL_WIDTH, Math.min(stage.getWidth(), BODY_JOURNAL_WIDTH))
+                .setValue(JOURNAL_HEIGHT, stage.getHeight());
+        journalEventBus.publish(JOURNAL_TOPIC, new JournalTileEvent(this, JournalTileEvent.CREATE_JOURNAL_TILE, settings));
+        journalEventBus.publish(JOURNAL_TOPIC, new CreateJournalEvent(this, CreateJournalEvent.CREATE_JOURNAL, settings));
+    }
+
+    /** How far down and right of its partner's window a new journal with a body opens. */
+    private static final double BODY_JOURNAL_OFFSET = 48;
+    /** The widest a new journal with a body opens: a document's measure, a tray beside it and the assistant. */
+    private static final double BODY_JOURNAL_WIDTH = 1180;
+
+    /** What the app needs to open a journal: its topic, its preferences folder and the view it overrides. */
+    private PrefX newJournalSettings(UUID topic) {
+        return PrefX.create()
+                .setValue(JOURNAL_TOPIC, topic)
+                .setValue(JOURNAL_DIR_NAME, KlWindowPreferencesUtils.getJournalDirName(topic))
+                .setValue(dev.ikm.komet.preferences.JournalWindowSettings.PARENT_VIEW_COORDINATES, windowView);
+    }
+
+    /**
+     * Hands a window-opening gesture published on this journal's topic to the partner journal, when this
+     * journal shows a body and so has no canvas for the window.
+     *
+     * @param gesture the gesture, as published
+     * @return whether the gesture is the partner's to answer: true for every such gesture of a journal with a body
+     */
+    private boolean sentToPartner(dev.ikm.tinkar.events.Evt gesture) {
+        if (journalBody == null) {
+            return false;
+        }
+        partner().ifPresentOrElse(partner -> {
+            journalEventBus.publish(partner.journalTopic, gesture);
+            partner.windowToFront();
+        }, () -> LOG.warn("Journal '{}' has no partner journal to open a window in", getTitle()));
+        return true;
+    }
+
+    /**
+     * Shows the window this journal already has open on a component, or opens its standard window. A window
+     * asked for from a journal of one thing is asked for where the person cannot see what this journal has
+     * open, so asking twice must not make two.
+     */
+    private void showOrOpenStandardKLWindow(EntityFacade entityFacade, String windowTitle) {
+        if (entityFacade != null) {
+            for (ChapterKlWindow<Pane> window : workspace.getWindows()) {
+                if (window instanceof AbstractEntityChapterKlWindow open && open.getEntityFacade() != null
+                        && open.getEntityFacade().nid() == entityFacade.nid()) {
+                    RevealWindowEvent.reveal(open.fxObject());
+                    return;
+                }
+            }
+        }
+        newCreateStandardKLWindow(entityFacade, windowTitle, null);
+    }
+
+    /** The topic of this journal's saved partner, or {@code null} when it has none. */
+    private UUID savedPartner() {
+        return getJournalPreferences(journalTopic).get(PARTNER_JOURNAL_KEY).map(UUID::fromString).orElse(null);
+    }
+
+    /** Makes a journal this journal's partner from now on. */
+    private void savePartner(UUID partnerTopic) {
+        final KometPreferences preferences = getJournalPreferences(journalTopic);
+        preferences.put(PARTNER_JOURNAL_KEY, partnerTopic.toString());
+        try {
+            preferences.flush();
+        } catch (BackingStoreException e) {
+            LOG.error("Could not save the partner of journal '{}'", getTitle(), e);
+        }
+        refreshPartnerMenu();
+        partnershipsChanged();
+    }
+
+    /** The open journal of a topic that has a canvas; {@code null} when it is closed or shows a body itself. */
+    private static JournalController openCanvasJournal(UUID topic) {
+        for (JournalController journal : OPEN_JOURNALS) {
+            if (journal.journalTopic.equals(topic) && journal.journalBody == null) {
+                return journal;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The journal where the windows opened from this journal's body are placed: the saved partner, opened
+     * first when it is closed. When this journal has no partner, or its partner has been deleted, a new
+     * journal is made and becomes the partner.
+     *
+     * @return the partner, open; empty when no journal could be opened
+     */
+    private Optional<JournalController> partner() {
+        final UUID saved = savedPartner();
+        if (saved != null) {
+            JournalController open = openCanvasJournal(saved);
+            // A saved journal's node records its topic; a deleted journal's node is gone, or contains a name alone.
+            if (open == null && getJournalPreferences(saved).getUuid(JOURNAL_TOPIC).isPresent()) {
+                final KometPreferences savedPreferences = getJournalPreferences(saved);
+                final PrefX settings = newJournalSettings(saved);
+                if (savedPreferences.hasKey(JOURNAL_HEIGHT)) {
+                    settings.setValue(JOURNAL_XPOS, savedPreferences.getDouble(JOURNAL_XPOS, 0))
+                            .setValue(JOURNAL_YPOS, savedPreferences.getDouble(JOURNAL_YPOS, 0))
+                            .setValue(JOURNAL_WIDTH, savedPreferences.getDouble(JOURNAL_WIDTH, 0))
+                            .setValue(JOURNAL_HEIGHT, savedPreferences.getDouble(JOURNAL_HEIGHT, 0));
+                }
+                journalEventBus.publish(JOURNAL_TOPIC,
+                        new CreateJournalEvent(this, CreateJournalEvent.CREATE_JOURNAL, settings));
+                open = openCanvasJournal(saved);
+            }
+            if (open != null) {
+                return Optional.of(open);
+            }
+        }
+        final UUID created = UUID.randomUUID();
+        JournalNames.get().rename(created, "Partner of " + getTitle());
+        final PrefX settings = newJournalSettings(created);
+        journalEventBus.publish(JOURNAL_TOPIC, new JournalTileEvent(this, JournalTileEvent.CREATE_JOURNAL_TILE, settings));
+        journalEventBus.publish(JOURNAL_TOPIC, new CreateJournalEvent(this, CreateJournalEvent.CREATE_JOURNAL, settings));
+        final JournalController opened = openCanvasJournal(created);
+        if (opened != null) {
+            savePartner(created);
+        }
+        return Optional.ofNullable(opened);
+    }
+
+    /** The partner's name for a menu, whether or not it is open; what will be made, when there is none. */
+    private String partnerName() {
+        final UUID saved = savedPartner();
+        final String name = saved == null ? "" : JournalNames.get().name(saved);
+        return name.isBlank() ? "a new journal" : name;
+    }
+
+    /** Adds the partner control to the header of a journal with a body, after the journal's name. */
+    private void installPartnerMenu() {
+        partnerMenuButton = new MenuButton();
+        partnerMenuButton.setId("partnerJournalMenu");
+        partnerMenuButton.getStyleClass().add("partner-journal-menu");
+        partnerMenuButton.setTooltip(new javafx.scene.control.Tooltip(
+                "The journal where concepts and cards opened from here are placed"));
+        partnerMenuButton.setOnShowing(e -> fillPartnerMenu());
+        projectBarHBox.getChildren().add(projectBarHBox.getChildren().indexOf(journalComboBox) + 1, partnerMenuButton);
+        refreshPartnerMenu();
+    }
+
+    /** Brings the partner control in line with the saved partner; its text follows the partner's name. */
+    private void refreshPartnerMenu() {
+        if (partnerMenuButton == null) {
+            return;
+        }
+        final UUID saved = savedPartner();
+        partnerMenuButton.textProperty().unbind();
+        if (saved == null) {
+            partnerMenuButton.setText("No partner journal");
+        } else {
+            partnerMenuButton.textProperty().bind(JournalNames.get().nameProperty(saved)
+                    .map(name -> name.isBlank() ? "No partner journal" : "Partner: " + name));
+        }
+        fillPartnerMenu();
+    }
+
+    /** The partner control's menu: show the partner, or make another open journal the partner. */
+    private void fillPartnerMenu() {
+        final UUID saved = savedPartner();
+        final List<MenuItem> items = new ArrayList<>();
+        final MenuItem show = new MenuItem(saved == null ? "Open a new partner journal" : "Show partner journal");
+        show.setId("partnerJournalShow");
+        show.setOnAction(e -> partner().ifPresent(JournalController::windowToFront));
+        items.add(show);
+        final List<JournalController> others = OPEN_JOURNALS.stream()
+                .filter(journal -> journal != this && journal.journalBody == null
+                        && !journal.journalTopic.equals(saved))
+                .toList();
+        if (!others.isEmpty()) {
+            items.add(new SeparatorMenuItem());
+            for (JournalController other : others) {
+                final MenuItem choose = new MenuItem("Use " + other.getTitle() + " as partner");
+                choose.setOnAction(e -> savePartner(other.journalTopic));
+                items.add(choose);
+            }
+        }
+        partnerMenuButton.getItems().setAll(items);
+    }
+
     /**
      * What a chip's right-click menu offers for its component, beside copying: a peek at its
      * standard card, the card as a window beside the chip's, and a concept's place in the navigator.
@@ -2869,7 +3310,10 @@ public class JournalController {
         }
         MenuItem peek = new MenuItem("Peek");
         peek.setOnAction(e -> peekStandardKLWindow(entity, windowTitle, badge));
-        MenuItem open = new MenuItem("Open in " + windowTitle.toLowerCase(Locale.ROOT) + " window");
+        // A journal with a body names where the window goes: its partner journal.
+        MenuItem open = new MenuItem(journalBody == null
+                ? "Open in " + windowTitle.toLowerCase(Locale.ROOT) + " window"
+                : "Open in " + partnerName());
         open.setOnAction(e -> newCreateStandardKLWindow(entity, windowTitle, badge));
         List<MenuItem> items = new ArrayList<>(List.of(peek, open));
         if (entity instanceof ConceptEntity<?> concept) {
