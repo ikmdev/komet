@@ -179,7 +179,7 @@
                </graphic>
                <tooltip><Tooltip text="Home" /></tooltip>
             </Button>
-            <Rectangle fill="DODGERBLUE" height="1.0" stroke="BLACK" strokeType="INSIDE" styleClass="divider" width="36.0" />
+            <Region styleClass="divider" />
             <ToggleButton fx:id="nextGenSearchToggleButton" mnemonicParsing="false" text="ToggleButton">
                <graphic>
                   <Region prefHeight="200.0" prefWidth="200.0">
@@ -233,7 +233,7 @@
                </graphic>
                <tooltip><Tooltip text="Unpublished Changes" /></tooltip>
             </ToggleButton>
-            <Rectangle fill="DODGERBLUE" height="1.0" stroke="BLACK" strokeType="INSIDE" styleClass="divider" width="36.0" />
+            <Region styleClass="divider" />
             <ToggleButton fx:id="searchToggleButton" mnemonicParsing="false" text="ToggleButton" toggleGroup="$sidebarToggleGroup">
                <graphic>
                   <Region prefHeight="200.0" prefWidth="200.0">
@@ -245,7 +245,7 @@
                </graphic>
                <tooltip><Tooltip text="Search" /></tooltip>
             </ToggleButton>
-            <Rectangle fill="DODGERBLUE" height="1.0" stroke="BLACK" strokeType="INSIDE" styleClass="divider" width="36.0" />
+            <Region styleClass="divider" />
             <ToggleButton fx:id="conceptNavigatorToggleButton" mnemonicParsing="false" text="ToggleButton" toggleGroup="$sidebarToggleGroup">
                <graphic>
                   <Region prefHeight="200.0" prefWidth="200.0">
@@ -271,7 +271,9 @@
             <Region styleClass="flex-space" VBox.vgrow="ALWAYS" />
             <ToggleButton fx:id="progressToggleButton" mnemonicParsing="false" text="ToggleButton" toggleGroup="$sidebarToggleGroup">
                <graphic>
-                  <StackPane>
+                  <!-- The ring is 26 wide; its pane is held to the 20 of every other icon, so this button
+                       (which takes up room even while hidden) does not widen the sidebar past the others. -->
+                  <StackPane styleClass="progress-graphic">
                      <children>
                         <Group>
                            <children>
