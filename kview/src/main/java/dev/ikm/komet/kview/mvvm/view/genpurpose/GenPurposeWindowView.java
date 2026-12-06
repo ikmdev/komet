@@ -28,6 +28,7 @@ import dev.ikm.tinkar.terms.PatternFacade;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
@@ -267,6 +268,11 @@ public final class GenPurposeWindowView extends BorderPane {
     public StringProperty windowTitleProperty() { return windowControlToolbar.titleProperty(); }
     public String getWindowTitle() { return windowControlToolbar.getTitle(); }
     public void setWindowTitle(String title) { windowControlToolbar.setTitle(title); }
+
+    // -- component title
+    /** The name the banner shows: the component's, or the placeholder of a window still creating one. */
+    public ReadOnlyStringProperty componentTitleProperty() { return banner.titleTextProperty(); }
+    public String getComponentTitle() { return banner.getTitleText(); }
 
     // -- theme
     /**

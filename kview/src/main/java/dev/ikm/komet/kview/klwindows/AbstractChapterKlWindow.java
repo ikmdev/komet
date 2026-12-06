@@ -155,6 +155,11 @@ public abstract class AbstractChapterKlWindow<T extends Pane> implements Chapter
         return Optional.ofNullable(onCloseRunnable);
     }
 
+    @Override
+    public void close() {
+        getOnClose().ifPresent(Runnable::run);
+    }
+
     /**
      * The window's preferences node name — the journal-scoped identity that tile menus and
      * focus gestures match windows by ({@code IKE-Network/ike-issues#1047}).

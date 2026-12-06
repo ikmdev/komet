@@ -256,7 +256,7 @@ public class KLWorkspaceSkin extends SkinBase<KLWorkspace> {
 
         configureDragDropHandlers(workspace);
 
-        // A card asks to be shown: scroll to its window, raise and flash it, focus the card.
+        // A card asks to be shown: scroll to its window, raise it, play its reveal ripple, focus the card.
         workspace.addEventHandler(RevealWindowEvent.REVEAL_WINDOW, revealHandler);
 
         // --------------------------------------------------------------------
@@ -1423,7 +1423,7 @@ public class KLWorkspaceSkin extends SkinBase<KLWorkspace> {
 
     /**
      * Shows the window holding the node a {@link RevealWindowEvent} was fired at: scrolls the
-     * desktop to it as to a newly placed window, raises it, flashes its outline and focuses the
+     * desktop to it as to a newly placed window, raises it, plays its reveal ripple and focuses the
      * node. An event from a node in no window of this desktop passes on unconsumed.
      *
      * @param event the request
@@ -1443,7 +1443,7 @@ public class KLWorkspaceSkin extends SkinBase<KLWorkspace> {
                 final double desktopHeight = desktopPane.getHeight() > 0 ? desktopPane.getHeight() : desktopPane.getPrefHeight();
                 autoScrollToTopEdge(windowPanel, desktopWidth, desktopHeight);
                 if (windowPanel.getProperties().get(WINDOW_SUPPORT_KEY) instanceof WindowSupport support) {
-                    support.flashOutline();
+                    support.playRevealRipple();
                 }
                 target.requestFocus();
                 return;

@@ -38,6 +38,12 @@ public interface ChapterKlWindow<T extends Node> extends KlJournalWindow {
     void setOnClose(Runnable onClose);
 
     /**
+     * Closes this window as its own close button does: runs what the window does on closing, then the
+     * callback given to {@link #setOnClose(Runnable)}.
+     */
+    void close();
+
+    /**
      * Called when the window is shown to the user. Implementations can use this method
      * to perform initialization that requires the window to be visible, such as
      * focusing on specific elements or performing layout operations.

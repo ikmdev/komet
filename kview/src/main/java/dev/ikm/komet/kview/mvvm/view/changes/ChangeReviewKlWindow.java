@@ -120,11 +120,6 @@ public final class ChangeReviewKlWindow extends AbstractChapterKlWindow<Pane> {
         pane.toFront();
     }
 
-    /** Closes the window: runs the close action the journal gave it when it was added. */
-    public void close() {
-        getOnClose().ifPresent(Runnable::run);
-    }
-
     @Override
     public UUID getWindowTopic() {
         return windowTopic;

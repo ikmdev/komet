@@ -27,6 +27,13 @@ import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
 import javafx.scene.Cursor;
 import javafx.scene.Node;
+import javafx.scene.SnapshotParameters;
+import javafx.scene.effect.BlurType;
+import javafx.scene.effect.DropShadow;
+import javafx.scene.image.ImageView;
+import javafx.scene.image.PixelFormat;
+import javafx.scene.image.WritableImage;
+import javafx.scene.image.WritablePixelFormat;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
@@ -40,6 +47,7 @@ import org.eclipse.collections.api.map.MutableMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.nio.IntBuffer;
 import java.util.Comparator;
 import java.util.function.BiConsumer;
 
@@ -109,6 +117,26 @@ public class WindowSupport {
     private static final double RESIZE_HIT_AREA = 4 * HIGHLIGHT_WIDTH;
     private static final double CORNER_HIT_AREA = 3 * HIGHLIGHT_WIDTH;
 
+    /** Style class of the node {@link #playRevealRipple()} draws under the window while it runs. */
+    public static final String REVEAL_RIPPLE_STYLE_CLASS = "window-reveal-ripple";
+
+    /** The blue of a window's selection border ({@code -Secondary-04}), which the ripple spreads from. */
+    private static final Color RIPPLE_COLOR = Color.web("#5896F6");
+    private static final double RIPPLE_START_OPACITY = 0.9;
+    private static final double RIPPLE_START_RADIUS = 12;
+    private static final double RIPPLE_END_RADIUS = 60;
+    /** The share of the glow's reach that is solid colour; the rest is its soft edge. */
+    private static final double RIPPLE_SPREAD = 0.6;
+    private static final Duration RIPPLE_DURATION = Duration.millis(600);
+    private static final int RIPPLE_COUNT = 2;
+
+    /**
+     * The opacity, of 255, from which a pixel of the window counts as part of its shape. The
+     * window's drop shadow stays under it, so the ripple spreads from the window and not from its
+     * shadow.
+     */
+    private static final int SILHOUETTE_MIN_ALPHA = 128;
+
     /**
      * Represents the current interaction state of the window.
      * <p>     * The window can be in one of three states:
@@ -147,8 +175,11 @@ public class WindowSupport {
     // Visual elements
     private Rectangle outlineRect;
 
-    /** The running {@link #flashOutline()}, or null. */
-    private Timeline flashTimeline;
+    /** What {@link #playRevealRipple()} draws under the window while it runs, or null. */
+    private ImageView rippleView;
+
+    /** The running {@link #playRevealRipple()}, or null. */
+    private Timeline rippleTimeline;
 
     /**
      * Whether the outline highlight (hover and resize feedback) is shown for this window.
@@ -1114,10 +1145,7 @@ public class WindowSupport {
      * Removes all visual elements from the pane.
      */
     private void removeVisualElements() {
-        if (flashTimeline != null) {
-            flashTimeline.stop();
-            flashTimeline = null;
-        }
+        stopRevealRipple();
         pane.getChildren().remove(outlineRect);
 
         // Remove all resize handles
@@ -1229,34 +1257,69 @@ public class WindowSupport {
     }
 
     /**
-     * Flashes the window's outline in the highlight color, three pulses in a little over a
-     * second, so the eye finds a window a gesture has just shown. The outline ends as the pointer
-     * leaves it: lit while the pointer is over the window or a drag or resize is under way, clear
-     * otherwise. A window that opts out of the hover highlight still flashes: the flash answers a
-     * gesture, not the pointer.
+     * Plays the reveal ripple, so the eye finds a window a gesture has just shown: a soft glow in
+     * the blue of the selection border spreads out from the window's outline and fades, twice, in
+     * a little over a second. The glow follows the window's own shape, title tab included, not
+     * its bounding box, and leaves nothing behind when it ends.
+     * <p>
+     * The glow is the shadow of a picture of the window, taken as the ripple starts and drawn
+     * under everything else the window draws, so nothing of the window itself is touched.
      */
-    public void flashOutline() {
-        if (flashTimeline != null) {
-            flashTimeline.stop();
+    public void playRevealRipple() {
+        stopRevealRipple();
+
+        // The picture is of the window alone: not of the highlight outline, should it be lit.
+        boolean outlineVisible = outlineRect.isVisible();
+        outlineRect.setVisible(false);
+        SnapshotParameters parameters = new SnapshotParameters();
+        parameters.setFill(TRANSPARENT);
+        WritableImage silhouette = pane.snapshot(parameters, null);
+        Bounds pictured = pane.getBoundsInLocal();
+        outlineRect.setVisible(outlineVisible);
+
+        // Keep what is solidly the window, drop the rest (its drop shadow).
+        int width = (int) silhouette.getWidth();
+        int height = (int) silhouette.getHeight();
+        int[] pixels = new int[width * height];
+        WritablePixelFormat<IntBuffer> format = PixelFormat.getIntArgbInstance();
+        silhouette.getPixelReader().getPixels(0, 0, width, height, format, pixels, 0, width);
+        for (int i = 0; i < pixels.length; i++) {
+            pixels[i] = (pixels[i] >>> 24) >= SILHOUETTE_MIN_ALPHA ? pixels[i] | 0xFF000000 : 0;
         }
-        outlineRect.toFront();
-        Duration pulse = Duration.millis(200);
-        flashTimeline = new Timeline();
-        for (int i = 0; i < 3; i++) {
-            Duration on = pulse.multiply(2 * i);
-            Duration off = pulse.multiply(2 * i + 1);
-            flashTimeline.getKeyFrames().addAll(
-                    new KeyFrame(on, new KeyValue(outlineRect.strokeProperty(), HIGHLIGHT_COLOR),
-                            new KeyValue(outlineRect.strokeWidthProperty(), 2 * HIGHLIGHT_WIDTH)),
-                    new KeyFrame(off, new KeyValue(outlineRect.strokeProperty(), HIGHLIGHT_COLOR.deriveColor(0, 1, 1, 0.25)),
-                            new KeyValue(outlineRect.strokeWidthProperty(), HIGHLIGHT_WIDTH)));
+        silhouette.getPixelWriter().setPixels(0, 0, width, height, format, pixels, 0, width);
+
+        DropShadow glow = new DropShadow(BlurType.GAUSSIAN, RIPPLE_COLOR, RIPPLE_START_RADIUS, RIPPLE_SPREAD, 0, 0);
+        rippleView = new ImageView(silhouette);
+        rippleView.getStyleClass().add(REVEAL_RIPPLE_STYLE_CLASS);
+        rippleView.setManaged(false);
+        rippleView.setMouseTransparent(true);
+        // Drawn first, so behind the window, without changing the order of the pane's children.
+        rippleView.setViewOrder(1);
+        // A snapshot starts at the whole pixel at or before the node's bounds.
+        rippleView.setLayoutX(Math.floor(pictured.getMinX()));
+        rippleView.setLayoutY(Math.floor(pictured.getMinY()));
+        rippleView.setEffect(glow);
+        pane.getChildren().add(rippleView);
+
+        rippleTimeline = new Timeline(
+                new KeyFrame(Duration.ZERO,
+                        new KeyValue(glow.radiusProperty(), RIPPLE_START_RADIUS),
+                        new KeyValue(glow.colorProperty(), RIPPLE_COLOR.deriveColor(0, 1, 1, RIPPLE_START_OPACITY))),
+                new KeyFrame(RIPPLE_DURATION,
+                        new KeyValue(glow.radiusProperty(), RIPPLE_END_RADIUS),
+                        new KeyValue(glow.colorProperty(), RIPPLE_COLOR.deriveColor(0, 1, 1, 0))));
+        rippleTimeline.setCycleCount(RIPPLE_COUNT);
+        rippleTimeline.setOnFinished(_ -> stopRevealRipple());
+        rippleTimeline.play();
+    }
+
+    /** Ends {@link #playRevealRipple()} where it is and takes what it drew off the window. */
+    private void stopRevealRipple() {
+        if (rippleTimeline != null) {
+            rippleTimeline.stop();
+            rippleTimeline = null;
+            pane.getChildren().remove(rippleView);
+            rippleView = null;
         }
-        flashTimeline.setOnFinished(_ -> {
-            outlineRect.setStrokeWidth(HIGHLIGHT_WIDTH);
-            boolean lit = highlightEnabled && (pane.isHover() || windowState != WindowState.IDLE);
-            outlineRect.setStroke(lit ? HIGHLIGHT_COLOR : TRANSPARENT);
-            flashTimeline = null;
-        });
-        flashTimeline.play();
     }
 }

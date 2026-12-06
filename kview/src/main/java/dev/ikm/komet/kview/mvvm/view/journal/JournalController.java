@@ -136,6 +136,7 @@ import dev.ikm.komet.kview.mvvm.model.JournalNames;
 import dev.ikm.komet.kview.mvvm.view.concept.ConceptNode;
 import dev.ikm.komet.kview.mvvm.view.changes.ChangeReviewKlWindow;
 import dev.ikm.komet.kview.mvvm.view.changes.UnpublishedChangesController;
+import dev.ikm.komet.kview.mvvm.view.genpurpose.GenPurposeWindowView;
 import dev.ikm.komet.kview.mvvm.view.trash.TrashTray;
 import dev.ikm.komet.kview.mvvm.view.navigation.ConceptPatternNavController;
 import dev.ikm.komet.kview.mvvm.view.progress.ProgressController;
@@ -366,6 +367,27 @@ public class JournalController {
     private Pane trashSlideoutTrayPane;
     private TrashTray trashTray;
 
+    /**
+     * The Windows panel's toggle. It is in no toggle group: its panel opens under whichever tray the
+     * sidebar's upper buttons have open, and stays as they change.
+     */
+    @FXML
+    private ToggleButton windowsToggleButton;
+
+    /** The count of this journal's windows on the Windows toggle; shown once there is a window. */
+    @FXML
+    private Label windowsBadge;
+
+    /** The column the trays are in: the upper buttons' tray in its top slot, the Windows panel in its bottom slot. */
+    private JournalTrayColumn trayColumn;
+    private JournalWindowsPanel windowsPanel;
+    /** The window the person last worked in, which the Windows panel marks; null once it is closed. */
+    private ChapterKlWindow<Pane> lastFocusedWindow;
+    /** True from the moment a fresh read of the Windows panel's list is queued until it has run. */
+    private boolean windowItemsRefreshQueued;
+    /** Follows the width of the tray open in the top slot, which the Windows panel under it takes. */
+    private Subscription topTrayWidthSubscription = Subscription.EMPTY;
+
     /** The narrowest a tray can be dragged to. */
     private static final double MIN_TRAY_WIDTH = 240;
     /** The width a tray being dragged wider always leaves to the workspace. */
@@ -576,6 +598,7 @@ public class JournalController {
         progressPopupPane.getStyleClass().add("progress-popup-pane");
 
         createTrayPanes();
+        loadWindowsPanel();
 
         // The assistant sidebar: collapsed, a button over the workspace's top-right corner; expanded, a
         // pane in the window's right slot. Its state lives under this journal's own preferences node.
@@ -597,6 +620,9 @@ public class JournalController {
 
             // the resize grip is there only while a tray is open
             trayResizeGrip.setVisible(newValue != null && getCurrentSideBarSelection(newValue) != null);
+
+            // the Windows panel under the tray is as wide as the tray
+            followTopTrayWidth(newValue);
         });
 
         setupJournalNameEditor();
@@ -2050,6 +2076,209 @@ public class JournalController {
         trashBadge.textProperty().bind(trashTray.countProperty().asString());
         trashBadge.visibleProperty().bind(trashTray.countProperty().greaterThan(0));
         setupSlideOutTrayPane(trashTray.fxObject(), trashSlideoutTrayPane);
+    }
+
+    /**
+     * Adds the Windows panel, tied to the sidebar's Windows toggle: every window open on this journal,
+     * to go to, bring here or close. The trays' container moves into a column that shows the panel
+     * under whichever tray the sidebar's upper buttons have open, or alone over the column's whole
+     * height. The toggle's badge shows how many windows the journal has.
+     */
+    private void loadWindowsPanel() {
+        windowsPanel = new JournalWindowsPanel();
+        windowsPanel.setOnGoTo(item -> findWindow(item).ifPresent(window -> RevealWindowEvent.reveal(window.fxObject())));
+        windowsPanel.setOnBringHere(item -> findWindow(item).ifPresent(this::bringWindowIntoView));
+        windowsPanel.setOnClose(item -> findWindow(item).ifPresent(ChapterKlWindow::close));
+        windowsPanel.setOnCloseOthers(item -> closeWindows(window -> !item.id().equals(window.getWindowTopic())));
+        windowsPanel.setOnCloseKind(item -> closeWindows(window -> describeWindow(window).kind().equals(item.kind())));
+        windowsPanel.setOnCloseAll(() -> closeWindows(window -> true));
+
+        trayColumn = new JournalTrayColumn();
+        BorderPane trayHolder = (BorderPane) trayPaneContainer.getParent();
+        trayHolder.setLeft(trayColumn);
+        trayColumn.setTop(trayPaneContainer);
+        trayColumn.setBottom(windowsPanel);
+
+        windowsToggleButton.selectedProperty().subscribe(open -> {
+            trayColumn.setBottomOpen(open);
+            queueWindowItemsRefresh();
+        });
+
+        // The list is read again whenever what it shows may have changed: a window opened or closed,
+        // the journal scrolled or resized (which windows are in view), or the focus moved (which
+        // window is being worked in, and an edit to a name is usually finished by then).
+        workspace.getWindows().subscribe(this::onJournalWindowsChanged);
+        onJournalWindowsChanged();
+        workspace.viewportHvalueProperty().subscribe(value -> queueWindowItemsRefresh());
+        workspace.viewportVvalueProperty().subscribe(value -> queueWindowItemsRefresh());
+        workspace.widthProperty().subscribe(value -> queueWindowItemsRefresh());
+        workspace.heightProperty().subscribe(value -> queueWindowItemsRefresh());
+        workspace.sceneProperty().flatMap(Scene::focusOwnerProperty).subscribe(this::updateLastFocusedWindow);
+    }
+
+    /** Keeps the Windows toggle's badge and the panel's list in step with the workspace's windows. */
+    private void onJournalWindowsChanged() {
+        int count = workspace.getWindows().size();
+        windowsBadge.setText(Integer.toString(count));
+        windowsBadge.setVisible(count > 0);
+        if (lastFocusedWindow != null && !workspace.getWindows().contains(lastFocusedWindow)) {
+            lastFocusedWindow = null;
+        }
+        queueWindowItemsRefresh();
+    }
+
+    /**
+     * Remembers the window the focus owner is inside, for the Windows panel to mark. Focus anywhere
+     * else changes nothing, so the window the person came from stays marked while they are in the
+     * panel or a tray.
+     */
+    private void updateLastFocusedWindow(Node focusOwner) {
+        for (Node node = focusOwner; node != null; node = node.getParent()) {
+            for (ChapterKlWindow<Pane> window : workspace.getWindows()) {
+                if (window.fxObject() == node) {
+                    lastFocusedWindow = window;
+                }
+            }
+        }
+        queueWindowItemsRefresh();
+    }
+
+    /**
+     * Asks for the Windows panel's list to be read again, once, after what is happening now. Nothing
+     * is read while the panel is closed: opening it asks again.
+     */
+    private void queueWindowItemsRefresh() {
+        if (windowItemsRefreshQueued || !windowsToggleButton.isSelected()) {
+            return;
+        }
+        windowItemsRefreshQueued = true;
+        Platform.runLater(this::refreshWindowItems);
+    }
+
+    private void refreshWindowItems() {
+        windowItemsRefreshQueued = false;
+        List<JournalWindowItem> items = workspace.getWindows().stream().map(this::describeWindow).toList();
+        if (!items.equals(windowsPanel.getItems())) {
+            windowsPanel.getItems().setAll(items);
+        }
+    }
+
+    /**
+     * A window as the Windows panel lists it: what it shows, what kind of window it is, whether any
+     * of it is in the part of the journal on screen, and whether it is the one being worked in.
+     */
+    private JournalWindowItem describeWindow(ChapterKlWindow<Pane> window) {
+        Pane pane = window.fxObject();
+        boolean inView = pane.localToScene(pane.getLayoutBounds())
+                .intersects(workspace.localToScene(workspace.getLayoutBounds()));
+        JournalWindowItem.Builder item = JournalWindowItem.builder(window.getWindowTopic())
+                .inView(inView)
+                .focused(window == lastFocusedWindow);
+        return switch (window) {
+            case GenPurposeKLWindow layout when layout.fxObject() instanceof GenPurposeWindowView view -> {
+                // The standard windows are named by what they frame; a window built in the KL editor
+                // by its layout's title, which is what its title tab shows.
+                String kind = switch (view.getTheme()) {
+                    case CONCEPT -> "Concept";
+                    case PATTERN -> "Pattern";
+                    case SEMANTIC -> "Semantic";
+                    case CUSTOM -> view.getWindowTitle();
+                };
+                JournalWindowItem.Glyph glyph = switch (view.getTheme()) {
+                    case CONCEPT -> JournalWindowItem.Glyph.CONCEPT;
+                    case PATTERN -> JournalWindowItem.Glyph.PATTERN;
+                    case SEMANTIC -> JournalWindowItem.Glyph.SEMANTIC;
+                    case CUSTOM -> JournalWindowItem.Glyph.CUSTOM;
+                };
+                // The banner's name: the component's, or the placeholder of a window still creating one.
+                String name = view.getComponentTitle();
+                yield item.title(name == null || name.isBlank() ? "New " + kind : name)
+                        .kind(kind)
+                        .glyph(glyph)
+                        .creating(view.isCreating())
+                        .unpublished(view.isUnpublishedHintVisible())
+                        .build();
+            }
+            case AbstractEntityChapterKlWindow entity -> {
+                dev.ikm.komet.kview.klwindows.EntityKlWindowType type = entity.getWindowType();
+                String kind = windowKind(type);
+                kind = kind.substring(0, 1).toUpperCase(Locale.ROOT) + kind.substring(1);
+                JournalWindowItem.Glyph glyph = type == EntityKlWindowTypes.CONCEPT ? JournalWindowItem.Glyph.CONCEPT
+                        : type == EntityKlWindowTypes.PATTERN ? JournalWindowItem.Glyph.PATTERN
+                        : type == EntityKlWindowTypes.GEN_EDITING ? JournalWindowItem.Glyph.SEMANTIC
+                        : JournalWindowItem.Glyph.CARD;
+                EntityFacade component = entity.getEntityFacade();
+                String name = component == null
+                        ? "New " + kind
+                        : entity.getViewProperties().calculator().getDescriptionTextOrNid(component.nid());
+                yield item.title(name).kind(kind).glyph(glyph).creating(component == null).build();
+            }
+            case CardKlWindow card ->
+                    item.title(card.card().title()).kind("Card").glyph(JournalWindowItem.Glyph.CARD).build();
+            case ToolCardKlWindow tool ->
+                    item.title(tool.card().title()).kind("Tool").glyph(JournalWindowItem.Glyph.CARD).build();
+            case DynamicCardKlWindow dynamic ->
+                    item.title(dynamic.card().title()).kind("Card").glyph(JournalWindowItem.Glyph.CARD).build();
+            case ChangeReviewKlWindow review ->
+                    item.title("Change review").kind("Review").glyph(JournalWindowItem.Glyph.CARD).build();
+            default -> item.title("Window").kind("Window").glyph(JournalWindowItem.Glyph.CARD).build();
+        };
+    }
+
+    private Optional<ChapterKlWindow<Pane>> findWindow(JournalWindowItem item) {
+        return workspace.getWindows().stream()
+                .filter(window -> item.id().equals(window.getWindowTopic()))
+                .findFirst();
+    }
+
+    /**
+     * Moves a window to the top-left corner of the part of the journal on screen, in front of the
+     * others, and gives it the focus. The journal is not scrolled: the window comes to the person.
+     */
+    private void bringWindowIntoView(ChapterKlWindow<Pane> window) {
+        Pane pane = window.fxObject();
+        Point2D corner = pane.getParent().sceneToLocal(workspace.localToScene(0, 0));
+        pane.relocate(corner.getX() + workspace.getHorizontalGap(), corner.getY() + workspace.getVerticalGap());
+        pane.toFront();
+        pane.requestFocus();
+    }
+
+    /**
+     * Closes the windows a test picks, each as its own close button does. More than one window is
+     * closed only once the person has confirmed it.
+     */
+    private void closeWindows(Predicate<ChapterKlWindow<Pane>> which) {
+        List<ChapterKlWindow<Pane>> closing = workspace.getWindows().stream().filter(which).toList();
+        if (closing.size() > 1) {
+            javafx.scene.control.Alert confirm = new javafx.scene.control.Alert(
+                    javafx.scene.control.Alert.AlertType.CONFIRMATION, "",
+                    javafx.scene.control.ButtonType.OK, javafx.scene.control.ButtonType.CANCEL);
+            confirm.setTitle("Close windows");
+            confirm.setHeaderText("Close " + closing.size() + " windows?");
+            confirm.initOwner(journalRootPane.getScene().getWindow());
+            if (confirm.showAndWait().orElse(javafx.scene.control.ButtonType.CANCEL)
+                    != javafx.scene.control.ButtonType.OK) {
+                return;
+            }
+        }
+        closing.forEach(ChapterKlWindow::close);
+    }
+
+    /**
+     * Has the column's bottom panel follow the width of the tray a sidebar toggle opens in the top
+     * slot, as the tray is resized too; a toggle with no tray, or none, leaves the panel its own width.
+     */
+    private void followTopTrayWidth(Toggle selected) {
+        topTrayWidthSubscription.unsubscribe();
+        topTrayWidthSubscription = Subscription.EMPTY;
+        Pane trayPane = getCurrentSideBarSelection(selected);
+        if (trayPane == null || trayPane.getChildren().isEmpty()) {
+            trayColumn.setTopPanelWidth(0);
+            return;
+        }
+        Region panel = (Region) trayPane.getChildren().getFirst();
+        topTrayWidthSubscription = panel.widthProperty()
+                .subscribe(width -> trayColumn.setTopPanelWidth(width.doubleValue()));
     }
 
     private void loadSearchPanel(PublicIdStringKey<ActivityStream> searchActivityStreamKey,

@@ -40,6 +40,7 @@ import dev.ikm.tinkar.terms.EntityFacade;
 import dev.ikm.tinkar.terms.PatternFacade;
 import dev.ikm.tinkar.terms.State;
 import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.css.PseudoClass;
 import javafx.geometry.HPos;
@@ -349,4 +350,9 @@ final class WindowBanner extends BorderPane {
     public Runnable getOnOpenPattern() { return onOpenPattern.get(); }
     public ObjectProperty<Runnable> onOpenPatternProperty() { return onOpenPattern; }
     public void setOnOpenPattern(Runnable handler) { this.onOpenPattern.set(handler); }
+
+    // -- title text
+    /** The name the banner shows: the component's, or the placeholder of a window still creating one. */
+    public ReadOnlyStringProperty titleTextProperty() { return windowTitleTooltip.textProperty(); }
+    public String getTitleText() { return windowTitleTooltip.getText(); }
 }

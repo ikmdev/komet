@@ -10022,3 +10022,337 @@ Styling a context menu for kview ui/ux controls
     -fx-padding: 2 8 2 8;
     -fx-text-fill: -uc-text;
 }
+
+/*******************************************************************************
+ *                                                                             *
+ * Journal Windows panel                                                       *
+ *                                                                             *
+ ******************************************************************************/
+
+/* The sidebar's Windows toggle: two overlapping windows. */
+.windows-icon {
+    -width-size: 20;
+    -height-size: 20;
+    -fx-min-height: -height-size;
+    -fx-min-width: -width-size;
+    -fx-max-height: -height-size;
+    -fx-max-width: -width-size;
+    -fx-shape: "M3 8h13v12H3V8Zm2 4v6h9v-6H5ZM8 4h13v12h-4v-2h2V6h-9v1H8V4Z";
+}
+
+/* The graphic is the icon's size; the count rides its top-right corner, as on the pencil. */
+.side-bar .toggle-button .windows-graphic {
+    -fx-min-width: 20;
+    -fx-pref-width: 20;
+    -fx-max-width: 20;
+}
+
+/* A count of windows is plain information, so it is in the window blue rather than the orange of
+   what waits to be dealt with (unpublished changes, the Trash). */
+.side-bar .toggle-button .window-count-badge {
+    -fx-background-color: -Secondary-04;
+    -fx-text-fill: -Grey-White;
+}
+
+.side-bar .toggle-button:selected .window-count-badge {
+    -fx-background-color: -Grey-12;
+}
+
+/* The line between the tray of the sidebar's upper buttons and the Windows panel under it; dragged
+   to share the column's height between the two. */
+.journal-tray-column > .tray-split-divider {
+    -fx-background-color: -Grey-4, -Grey-2;
+    -fx-background-insets: 0, 1 0 1 0;
+    -fx-min-height: 7;
+    -fx-pref-height: 7;
+    -fx-max-height: 7;
+}
+
+.journal-tray-column > .tray-split-divider:hover,
+.journal-tray-column > .tray-split-divider:pressed {
+    -fx-background-color: -Grey-4, -Secondary-02;
+}
+
+.journal-windows-panel {
+    -fx-background-color: -Grey-White;
+    -fx-border-color: -Grey-4;
+    -fx-border-width: 0 1 0 0;
+    -fx-font-family: "Noto Sans";
+    -fx-min-width: 240;
+    -fx-pref-width: 320;
+}
+
+.journal-windows-panel > .header {
+    -fx-alignment: center-left;
+    -fx-spacing: 8;
+    -fx-padding: 0 8 0 14;
+    -fx-min-height: 40;
+    -fx-pref-height: 40;
+    -fx-max-height: 40;
+    -fx-border-color: -Grey-3;
+    -fx-border-width: 0 0 1 0;
+}
+
+.journal-windows-panel > .header > .title-label {
+    -fx-font-family: "Noto Sans Bold";
+    -fx-font-size: 0.958333em; /* 11.5px */
+    -fx-text-fill: -Grey-10;
+}
+
+.journal-windows-panel > .header > .count-pill {
+    -fx-background-color: -Grey-3;
+    -fx-background-radius: 9;
+    -fx-padding: 1 7 1 7;
+    -fx-font-family: "Noto Sans Bold";
+    -fx-font-size: 0.875em; /* 10.5px */
+    -fx-text-fill: -Grey-10;
+}
+
+/* The small buttons of the header and of a row: a glyph on a plate that shows under the pointer. */
+.journal-windows-panel .row-button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 4;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+    -fx-min-width: 26;
+    -fx-pref-width: 26;
+    -fx-max-width: 26;
+    -fx-min-height: 26;
+    -fx-pref-height: 26;
+    -fx-max-height: 26;
+}
+
+.journal-windows-panel .row-button:hover {
+    -fx-background-color: -Grey-3;
+}
+
+.journal-windows-panel .row-button:pressed {
+    -fx-background-color: -Grey-4;
+}
+
+.journal-windows-panel .row-button .icon {
+    -fx-background-color: -Grey-9;
+}
+
+.journal-windows-panel .row-button:hover .icon {
+    -fx-background-color: -Grey-12;
+}
+
+/* The panel's glyphs. They are not scoped to the panel: its menus, which are popups, draw them too. */
+.windows-more-icon {
+    -fx-shape: "M5 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Zm7 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Zm7 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Z";
+    -fx-min-width: 14;
+    -fx-pref-width: 14;
+    -fx-max-width: 14;
+    -fx-min-height: 3;
+    -fx-pref-height: 3;
+    -fx-max-height: 3;
+}
+
+.windows-close-icon {
+    -fx-shape: "M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4Z";
+    -fx-min-width: 10;
+    -fx-pref-width: 10;
+    -fx-max-width: 10;
+    -fx-min-height: 10;
+    -fx-pref-height: 10;
+    -fx-max-height: 10;
+}
+
+.windows-goto-icon {
+    -fx-shape: "M4 11h9.2l-3.3-3.3 1.4-1.4L17 12l-5.7 5.7-1.4-1.4 3.3-3.3H4v-2Zm15-6h2v14h-2V5Z";
+}
+
+.windows-bring-icon {
+    -fx-shape: "M20 11h-9.2l3.3-3.3-1.4-1.4L7 12l5.7 5.7 1.4-1.4-3.3-3.3H20v-2ZM3 5h2v14H3V5Z";
+}
+
+.journal-windows-panel .window-scroll {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.journal-windows-panel .window-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+
+.journal-windows-panel .window-list {
+    -fx-padding: 0 0 6 0;
+}
+
+.journal-windows-panel .section-label {
+    -fx-padding: 9 14 3 14;
+    -fx-font-family: "Noto Sans Bold";
+    -fx-font-size: 0.791667em; /* 9.5px */
+    -fx-text-fill: -Grey-8;
+}
+
+.journal-windows-panel .empty-label {
+    -fx-padding: 16 14 16 14;
+    -fx-text-fill: -Grey-8;
+}
+
+/* A window's line. The left border is the accent bar of the window being worked in, kept
+   transparent on the other rows so every title starts at the same place. */
+.journal-windows-panel .window-row {
+    -fx-alignment: center-left;
+    -fx-spacing: 10;
+    -fx-padding: 0 8 0 11;
+    -fx-min-height: 32;
+    -fx-pref-height: 32;
+    -fx-max-height: 32;
+    -fx-border-color: transparent;
+    -fx-border-width: 0 0 0 3;
+}
+
+.journal-windows-panel .window-row:hover {
+    -fx-background-color: -Grey-2;
+}
+
+/* The window being worked in, in the blue the concept navigator marks its concept with. */
+.journal-windows-panel .window-row:focused-window {
+    -fx-background-color: -Secondary-01;
+    -fx-border-color: transparent transparent transparent -Secondary-06;
+}
+
+.journal-windows-panel .window-row > .row-title {
+    -fx-font-size: 1.041667em; /* 12.5px */
+    -fx-text-fill: -Grey-12;
+}
+
+.journal-windows-panel .window-row:focused-window > .row-title {
+    -fx-font-family: "Noto Sans SemiBold";
+}
+
+/* A window still creating its component. */
+.journal-windows-panel .window-row:creating > .row-title {
+    -fx-font-style: italic;
+    -fx-text-fill: -Grey-9;
+}
+
+.journal-windows-panel .window-row:creating > .window-glyph {
+    -fx-opacity: 0.55;
+}
+
+.journal-windows-panel .window-row .row-end {
+    -fx-alignment: center-right;
+}
+
+.journal-windows-panel .window-row .row-kind {
+    -fx-font-size: 0.875em; /* 10.5px */
+    -fx-text-fill: -Grey-8;
+    -fx-padding: 0 6 0 0;
+}
+
+.journal-windows-panel .window-row .row-actions {
+    -fx-alignment: center-right;
+    -fx-spacing: 2;
+}
+
+.journal-windows-panel .window-row > .unpublished-dot {
+    -fx-background-color: -Accent-color-orange;
+    -fx-background-radius: 4;
+    -fx-min-width: 7;
+    -fx-pref-width: 7;
+    -fx-max-width: 7;
+    -fx-min-height: 7;
+    -fx-pref-height: 7;
+    -fx-max-height: 7;
+}
+
+/* The miniature window in front of a title: a title tab over a body whose top band is the
+   window's toolbar. Its two colours are those of the window's chrome. */
+.journal-windows-panel .window-glyph {
+    -glyph-bar: -Grey-9;
+    -glyph-tab: -Grey-10;
+    -fx-alignment: top-left;
+    -fx-min-width: 22;
+    -fx-pref-width: 22;
+    -fx-max-width: 22;
+    -fx-max-height: 19;
+}
+
+.journal-windows-panel .window-glyph > .glyph-tab {
+    -fx-background-color: -glyph-tab;
+    -fx-background-radius: 2 2 0 0;
+    -fx-min-width: 11;
+    -fx-pref-width: 11;
+    -fx-max-width: 11;
+    -fx-min-height: 4;
+    -fx-pref-height: 4;
+    -fx-max-height: 4;
+}
+
+.journal-windows-panel .window-glyph > .glyph-body {
+    -fx-background-color: -glyph-bar, -Grey-White;
+    -fx-background-insets: 0, 5 1 1 1;
+    -fx-background-radius: 0 2 2 2, 0 0 1 1;
+    -fx-min-width: 22;
+    -fx-pref-width: 22;
+    -fx-max-width: 22;
+    -fx-min-height: 15;
+    -fx-pref-height: 15;
+    -fx-max-height: 15;
+}
+
+.journal-windows-panel .window-glyph.concept {
+    -glyph-bar: -Secondary-06;
+    -glyph-tab: derive(-Secondary-06, -25%);
+}
+
+.journal-windows-panel .window-glyph.pattern {
+    -glyph-bar: #636366;
+    -glyph-tab: #4A4A4C;
+}
+
+.journal-windows-panel .window-glyph.semantic {
+    -glyph-bar: #2A6A6F;
+    -glyph-tab: #1F5054;
+}
+
+/* A window built in the KL editor has light chrome: a pale band inside a grey outline. */
+.journal-windows-panel .window-glyph.custom {
+    -glyph-bar: -Grey-6;
+    -glyph-tab: -Grey-5;
+}
+
+.journal-windows-panel .window-glyph.custom > .glyph-body {
+    -fx-background-color: -Grey-6, -Grey-3, -Grey-White;
+    -fx-background-insets: 0, 1, 5 1 1 1;
+    -fx-background-radius: 0 2 2 2, 0 1 1 1, 0 0 1 1;
+}
+
+/* A card or tool window has no title tab: a plain rounded card. */
+.journal-windows-panel .window-glyph.card > .glyph-body {
+    -fx-background-color: -Grey-8, -Grey-2;
+    -fx-background-insets: 0, 1.5;
+    -fx-background-radius: 3, 2;
+    -fx-min-height: 17;
+    -fx-pref-height: 17;
+    -fx-max-height: 17;
+}
+
+/* The list's scroll bar, drawn like the Unpublished Changes tray's: a thumb alone. */
+.journal-windows-panel .window-scroll .scroll-bar {
+    -fx-background-color: transparent;
+}
+
+.journal-windows-panel .window-scroll .scroll-bar:vertical .track {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.journal-windows-panel .window-scroll .scroll-bar:vertical .increment-button,
+.journal-windows-panel .window-scroll .scroll-bar:vertical .decrement-button,
+.journal-windows-panel .window-scroll .scroll-bar:vertical .increment-arrow,
+.journal-windows-panel .window-scroll .scroll-bar:vertical .decrement-arrow {
+    -fx-background-color: transparent;
+    -fx-padding: 0 2 0 2;
+}
+
+.journal-windows-panel .window-scroll .scroll-bar:vertical .thumb {
+    -fx-background-color: -Grey-5;
+    -fx-background-insets: 3px 5px 3px 1px;
+    -fx-background-radius: 16px;
+}

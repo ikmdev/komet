@@ -283,6 +283,30 @@
                   </StackPane>
                </graphic>
             </ToggleButton>
+            <!-- The Windows panel's toggle. It is in no toggle group: its panel opens under whichever tray
+                 the buttons above have open, and stays as they change. -->
+            <ToggleButton fx:id="windowsToggleButton" mnemonicParsing="false" text="ToggleButton">
+               <graphic>
+                  <!-- The windows, with the count of the journal's windows riding the top-right corner. -->
+                  <StackPane styleClass="windows-graphic">
+                     <children>
+                        <Region prefHeight="200.0" prefWidth="200.0">
+                           <styleClass>
+                              <String fx:value="icon" />
+                              <String fx:value="windows-icon" />
+                           </styleClass>
+                        </Region>
+                        <Label fx:id="windowsBadge" text="0" visible="false" StackPane.alignment="TOP_RIGHT">
+                           <styleClass>
+                              <String fx:value="change-count-badge" />
+                              <String fx:value="window-count-badge" />
+                           </styleClass>
+                        </Label>
+                     </children>
+                  </StackPane>
+               </graphic>
+               <tooltip><Tooltip text="Windows" /></tooltip>
+            </ToggleButton>
             <ToggleButton fx:id="settingsToggleButton" mnemonicParsing="false" onAction="#openSettings" text="ToggleButton">
                <graphic>
                   <Region prefHeight="200.0" prefWidth="200.0">

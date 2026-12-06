@@ -16,6 +16,7 @@
 package dev.ikm.komet.kview.mvvm.view.genpurpose.test;
 
 import dev.ikm.komet.kview.mvvm.view.genpurpose.GenPurposeWindowView;
+import dev.ikm.komet.layout_engine.window.WindowSupport;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -23,6 +24,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.effect.DropShadow;
 import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
@@ -42,9 +44,11 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The window view is matched by kview.css through descendant chains of style classes. This
@@ -197,6 +201,38 @@ class GenPurposeWindowViewUTestFX {
         assertEquals(Color.WHITE, capture.getPixelReader().getColor(
                         (int) contentInScene.getMaxX() - 1, (int) contentInScene.getMaxY() - 1),
                 "the corner the content leaves unpainted is white, not the ring's blue");
+    }
+
+    @Test
+    @DisplayName("The reveal ripple spreads from the window's outline: not from its drop shadow, nor from the box around its tab")
+    void revealRippleFollowsTheWindowsOutline() throws Exception {
+        FxRobot robot = new FxRobot();
+        FxToolkit.setupFixture(() -> {
+            view.requestFocus();
+            view.applyCss();
+        });
+
+        robot.interact(() -> {
+            WindowSupport.setupWindowSupport(view).playRevealRipple();
+            FxService.serviceContext().getCaptureSupport().saveImage(view.getParent().snapshot(null, null),
+                    Path.of("target", "gen-purpose-window-reveal-ripple.png"));
+        });
+
+        ImageView ripple = assertInstanceOf(ImageView.class, view.lookup("." + WindowSupport.REVEAL_RIPPLE_STYLE_CLASS));
+        Node tabNode = view.lookup(".lidr-rounded-tab");
+        Bounds tab = view.sceneToLocal(tabNode.localToScene(tabNode.getBoundsInLocal()));
+        assertTrue(view.getWidth() > tab.getMaxX() + 60, "the window is wider than its tab");
+        assertTrue(isSolid(ripple, tab.getCenterX(), tab.getCenterY()), "the title tab is part of the shape");
+        assertTrue(isSolid(ripple, view.getWidth() / 2, view.getHeight() / 2), "the body is part of the shape");
+        assertFalse(isSolid(ripple, tab.getMaxX() + 40, tab.getCenterY()), "beside the tab is outside the shape");
+        assertFalse(isSolid(ripple, view.getWidth() / 2, view.getHeight() + 14), "the drop shadow is outside the shape");
+    }
+
+    /** Whether the reveal ripple's picture of the window is solid at a point in the window's coordinates. */
+    private static boolean isSolid(ImageView ripple, double windowX, double windowY) {
+        int x = (int) Math.floor(windowX - ripple.getLayoutX());
+        int y = (int) Math.floor(windowY - ripple.getLayoutY());
+        return ripple.getImage().getPixelReader().getColor(x, y).getOpacity() > 0.99;
     }
 
     /** The fill of the first background layer of the node the selector finds in the window. */

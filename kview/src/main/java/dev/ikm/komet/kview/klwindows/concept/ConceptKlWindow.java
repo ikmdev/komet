@@ -112,11 +112,14 @@ public class ConceptKlWindow extends AbstractEntityChapterKlWindow {
         listenToEntityChanges();
 
         // Set the onClose callback for the details window.
-        conceptNode.getConceptDetailsViewController().setOnCloseConceptWindow(detailsController -> {
-            ActivityStreams.delete(detailsActivityStreamKey);
-            getOnClose().ifPresent(Runnable::run);
-            // TODO more clean up such as view models and listeners just in case (memory).
-        });
+        conceptNode.getConceptDetailsViewController().setOnCloseConceptWindow(detailsController -> close());
+    }
+
+    @Override
+    public void close() {
+        ActivityStreams.delete(detailsActivityStreamKey);
+        super.close();
+        // TODO more clean up such as view models and listeners just in case (memory).
     }
 
     /**
