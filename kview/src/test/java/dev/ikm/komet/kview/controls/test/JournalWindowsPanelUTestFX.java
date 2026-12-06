@@ -20,6 +20,8 @@ import dev.ikm.komet.kview.mvvm.view.journal.JournalWindowItem;
 import dev.ikm.komet.kview.mvvm.view.journal.JournalWindowItem.Glyph;
 import dev.ikm.komet.kview.mvvm.view.journal.JournalWindowsPanel;
 import javafx.css.PseudoClass;
+import javafx.geometry.BoundingBox;
+import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -50,7 +52,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The journal's Windows panel ({@link JournalWindowsPanel}) in the tray column
  * ({@link JournalTrayColumn}) it shares with the trays of the sidebar's upper buttons: what the panel
- * lists and asks for, and how the column gives its height to the panel alone, to a tray alone, or
+ * lists, draws on its map and asks for, and how the column gives its height to the panel alone, to a tray alone, or
  * to both.
  */
 @ExtendWith(ApplicationExtension.class)
@@ -59,16 +61,25 @@ class JournalWindowsPanelUTestFX {
     private static final double SCENE_HEIGHT = 640;
     private static final double TRAY_WIDTH = 360;
     private static final double TOLERANCE = 1;
+    private static final double JOURNAL_WIDTH = 5184;
+    private static final double JOURNAL_HEIGHT = 3240;
+    private static final double VISIBLE_WIDTH = 1500;
+    private static final double VISIBLE_HEIGHT = 900;
 
     private final JournalWindowItem chronicLungDisease = item("Chronic lung disease", "Concept", Glyph.CONCEPT)
-            .inView(true).focused(true).build();
+            .inView(true).focused(true).bounds(new BoundingBox(24, 24, 672, 1032)).build();
     private final JournalWindowItem descriptionPattern = item("Description Pattern", "Pattern", Glyph.PATTERN)
-            .inView(true).build();
-    private final JournalWindowItem asthma = item("Asthma", "Concept", Glyph.CONCEPT).unpublished(true).build();
-    private final JournalWindowItem assistant = item("Claude Assistant", "Card", Glyph.CARD).build();
-    private final JournalWindowItem labResult = item("Hemoglobin", "Lab Result Layout", Glyph.CUSTOM).build();
-    private final JournalWindowItem semantic = item("Asthma in Description Pattern", "Semantic", Glyph.SEMANTIC).build();
-    private final JournalWindowItem newConcept = item("New Concept", "Concept", Glyph.CONCEPT).creating(true).build();
+            .inView(true).bounds(new BoundingBox(720, 24, 672, 800)).build();
+    private final JournalWindowItem asthma = item("Asthma", "Concept", Glyph.CONCEPT)
+            .unpublished(true).bounds(new BoundingBox(2000, 300, 672, 1032)).build();
+    private final JournalWindowItem assistant = item("Claude Assistant", "Card", Glyph.CARD)
+            .bounds(new BoundingBox(3200, 1400, 500, 700)).build();
+    private final JournalWindowItem labResult = item("Hemoglobin", "Lab Result Layout", Glyph.CUSTOM)
+            .bounds(new BoundingBox(1500, 1800, 672, 600)).build();
+    private final JournalWindowItem semantic = item("Asthma in Description Pattern", "Semantic", Glyph.SEMANTIC)
+            .bounds(new BoundingBox(400, 1900, 672, 500)).build();
+    private final JournalWindowItem newConcept = item("New Concept", "Concept", Glyph.CONCEPT)
+            .creating(true).bounds(new BoundingBox(4300, 200, 672, 1032)).build();
 
     private JournalWindowsPanel panel;
     private JournalTrayColumn column;
@@ -78,6 +89,7 @@ class JournalWindowsPanelUTestFX {
 
     private final List<JournalWindowItem> wentTo = new ArrayList<>();
     private final List<JournalWindowItem> closed = new ArrayList<>();
+    private final List<Point2D> pannedTo = new ArrayList<>();
 
     @BeforeEach
     void showColumn() throws Exception {
@@ -86,6 +98,14 @@ class JournalWindowsPanelUTestFX {
             panel = new JournalWindowsPanel();
             panel.setOnGoTo(wentTo::add);
             panel.setOnClose(closed::add);
+            // As the journal does, the part on screen goes where the map asks.
+            panel.setOnPanTo(corner -> {
+                pannedTo.add(corner);
+                panel.setVisibleJournalBounds(new BoundingBox(corner.getX(), corner.getY(), VISIBLE_WIDTH, VISIBLE_HEIGHT));
+            });
+            panel.setJournalWidth(JOURNAL_WIDTH);
+            panel.setJournalHeight(JOURNAL_HEIGHT);
+            panel.setVisibleJournalBounds(new BoundingBox(0, 0, VISIBLE_WIDTH, VISIBLE_HEIGHT));
             panel.getItems().setAll(chronicLungDisease, descriptionPattern, asthma, assistant, labResult, semantic,
                     newConcept);
 
@@ -160,6 +180,77 @@ class JournalWindowsPanelUTestFX {
     }
 
     @Test
+    void theMapDrawsEachWindowWhereItIsAndAsksToGoAndToPan(FxRobot robot) {
+        robot.interact(() -> column.setBottomOpen(true));
+        WaitForAsyncUtils.waitForFxEvents();
+
+        // The journal keeps its proportions, and a window's block is where the window is on it.
+        Region map = (Region) panel.lookup(".journal-map");
+        Region journal = (Region) map.lookup(".map-journal");
+        double scale = journal.getWidth() / JOURNAL_WIDTH;
+        assertEquals(journal.getWidth() * JOURNAL_HEIGHT / JOURNAL_WIDTH, journal.getHeight(), TOLERANCE);
+        assertEquals(7, map.lookupAll(".map-block").size());
+        Node asthmaBlock = block("Asthma");
+        assertEquals(journal.getLayoutX() + 2000 * scale, asthmaBlock.getLayoutX(), TOLERANCE);
+        assertEquals(journal.getLayoutY() + 300 * scale, asthmaBlock.getLayoutY(), TOLERANCE);
+        assertEquals(672 * scale, asthmaBlock.getLayoutBounds().getWidth(), TOLERANCE);
+        assertEquals(1032 * scale, asthmaBlock.getLayoutBounds().getHeight(), TOLERANCE);
+        assertTrue(block("Chronic lung disease").getPseudoClassStates().contains(PseudoClass.getPseudoClass("focused-window")));
+        assertTrue(block("New Concept").getPseudoClassStates().contains(PseudoClass.getPseudoClass("creating")));
+        Node outline = map.lookup(".map-viewport-outline");
+        assertEquals(journal.getLayoutX(), outline.getLayoutX(), TOLERANCE);
+        assertEquals(VISIBLE_WIDTH * scale, outline.getLayoutBounds().getWidth(), TOLERANCE);
+        assertEquals(VISIBLE_HEIGHT * scale, outline.getLayoutBounds().getHeight(), TOLERANCE);
+
+        // A row and its block point at each other.
+        robot.moveTo(row("Hemoglobin").lookup(".row-title"));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertTrue(block("Hemoglobin").getPseudoClassStates().contains(PseudoClass.getPseudoClass("highlighted")));
+        FxService.serviceContext().getCaptureSupport().saveImage(robot.capture(root).getImage(),
+                Path.of("target", "journal-windows-panel-map.png"));
+        robot.moveTo(asthmaBlock);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertFalse(block("Hemoglobin").getPseudoClassStates().contains(PseudoClass.getPseudoClass("highlighted")));
+        assertTrue(row("Asthma").getPseudoClassStates().contains(PseudoClass.getPseudoClass("map-hover")));
+
+        // A click on a block goes to its window, and moves nothing.
+        robot.clickOn(asthmaBlock, MouseButton.PRIMARY);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals(List.of(asthma), wentTo);
+        assertEquals(List.of(), pannedTo);
+
+        // A press on the journal outside the part on screen brings that part there, by its middle.
+        double journalPixel = 1 / scale;
+        Point2D empty = journal.localToScreen(2600 * scale, 2600 * scale);
+        robot.clickOn(empty, MouseButton.PRIMARY);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals(1, pannedTo.size());
+        assertEquals(2600 - VISIBLE_WIDTH / 2, pannedTo.getLast().getX(), journalPixel);
+        assertEquals(2600 - VISIBLE_HEIGHT / 2, pannedTo.getLast().getY(), journalPixel);
+        assertEquals(journal.getLayoutX() + pannedTo.getLast().getX() * scale, outline.getLayoutX(), TOLERANCE);
+
+        // Dragging the rectangle moves the part on screen as far as the pointer goes.
+        Point2D before = pannedTo.getLast();
+        robot.moveTo(outline).press(MouseButton.PRIMARY).moveBy(-40, -30).release(MouseButton.PRIMARY);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals(before.getX() - 40 / scale, pannedTo.getLast().getX(), journalPixel);
+        assertEquals(before.getY() - 30 / scale, pannedTo.getLast().getY(), journalPixel);
+        assertEquals(List.of(asthma), wentTo, "dragging over the map goes to no window");
+
+        // The arrow folds the map away, leaving its strip, and brings it back.
+        double listHeight = ((Region) panel.lookup(".window-scroll")).getHeight();
+        robot.clickOn("#journalWindowsMapFold", MouseButton.PRIMARY);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertFalse(map.isVisible());
+        assertEquals(listHeight + map.prefHeight(map.getWidth()), ((Region) panel.lookup(".window-scroll")).getHeight(),
+                TOLERANCE, "the list takes the map's room");
+        robot.clickOn("#journalWindowsMapFold", MouseButton.PRIMARY);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertTrue(map.isVisible());
+        assertEquals(listHeight, ((Region) panel.lookup(".window-scroll")).getHeight(), TOLERANCE);
+    }
+
+    @Test
     void theColumnGivesItsHeightToWhatIsOpen(FxRobot robot) {
         assertEquals(0, column.getWidth(), TOLERANCE, "nothing open: the column takes no room");
 
@@ -205,6 +296,14 @@ class JournalWindowsPanelUTestFX {
     private Node row(String title) {
         return panel.lookupAll(".window-row").stream()
                 .filter(row -> title.equals(((Label) row.lookup(".row-title")).getText()))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    /** The block of the window with that title on the panel's map. */
+    private Node block(String title) {
+        return panel.lookupAll(".map-block").stream()
+                .filter(block -> title.equals(block.getAccessibleText()))
                 .findFirst()
                 .orElseThrow();
     }

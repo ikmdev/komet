@@ -15,6 +15,8 @@
  */
 package dev.ikm.komet.kview.mvvm.view.journal;
 
+import javafx.geometry.Bounds;
+
 import java.util.UUID;
 
 /**
@@ -28,21 +30,32 @@ import java.util.UUID;
  * @param focused     whether it is the window the person is working in
  * @param creating    whether the window is still creating its component
  * @param unpublished whether the window's component has unpublished changes
+ * @param bounds      where the window is on the journal, in the journal's own coordinates; null when that
+ *                    is not known, and the journal's map then leaves the window out
  */
 public record JournalWindowItem(UUID id, String title, String kind, Glyph glyph, boolean inView, boolean focused,
-                                boolean creating, boolean unpublished) {
+                                boolean creating, boolean unpublished, Bounds bounds) {
 
     /**
      * Starts an item for a window, to be completed by name:
      * {@code JournalWindowItem.builder(id).title("Asthma").kind("Concept").glyph(Glyph.CONCEPT).build()}.
      * What is not given is false: the window is out of view, not the one being worked in, not
-     * creating its component, and has nothing unpublished.
+     * creating its component, and has nothing unpublished. Without bounds the window is left out of the
+     * journal's map.
      *
      * @param id the window's topic
      * @return a builder for the window's item
      */
     public static Builder builder(UUID id) {
         return new Builder(id);
+    }
+
+    /**
+     * @param bounds where the window is on the journal, or null
+     * @return this item with that place on the journal, and everything else as it is
+     */
+    public JournalWindowItem withBounds(Bounds bounds) {
+        return new JournalWindowItem(id, title, kind, glyph, inView, focused, creating, unpublished, bounds);
     }
 
     /** The miniature window drawn in front of a row's title, in the colours of the window's chrome. */
@@ -56,7 +69,7 @@ public record JournalWindowItem(UUID id, String title, String kind, Glyph glyph,
         /** The light chrome of a window built in the KL editor. */
         CUSTOM("custom"),
         /** A card or tool window, which has no title tab. */
-        CARD("card");
+        CARD("card-window");
 
         private final String styleClass;
 
@@ -81,6 +94,7 @@ public record JournalWindowItem(UUID id, String title, String kind, Glyph glyph,
         private boolean focused;
         private boolean creating;
         private boolean unpublished;
+        private Bounds bounds;
 
         private Builder(UUID id) {
             this.id = id;
@@ -149,9 +163,18 @@ public record JournalWindowItem(UUID id, String title, String kind, Glyph glyph,
             return this;
         }
 
+        /**
+         * @param bounds where the window is on the journal, in the journal's own coordinates
+         * @return this builder
+         */
+        public Builder bounds(Bounds bounds) {
+            this.bounds = bounds;
+            return this;
+        }
+
         /** @return the item, with everything given so far */
         public JournalWindowItem build() {
-            return new JournalWindowItem(id, title, kind, glyph, inView, focused, creating, unpublished);
+            return new JournalWindowItem(id, title, kind, glyph, inView, focused, creating, unpublished, bounds);
         }
     }
 }

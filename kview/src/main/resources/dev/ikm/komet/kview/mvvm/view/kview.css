@@ -10206,7 +10206,9 @@ Styling a context menu for kview ui/ux controls
     -fx-border-width: 0 0 0 3;
 }
 
-.journal-windows-panel .window-row:hover {
+/* Under the pointer, or with the pointer over the window's block on the map. */
+.journal-windows-panel .window-row:hover,
+.journal-windows-panel .window-row:map-hover {
     -fx-background-color: -Grey-2;
 }
 
@@ -10324,13 +10326,113 @@ Styling a context menu for kview ui/ux controls
 }
 
 /* A card or tool window has no title tab: a plain rounded card. */
-.journal-windows-panel .window-glyph.card > .glyph-body {
+.journal-windows-panel .window-glyph.card-window > .glyph-body {
     -fx-background-color: -Grey-8, -Grey-2;
     -fx-background-insets: 0, 1.5;
     -fx-background-radius: 3, 2;
     -fx-min-height: 17;
     -fx-pref-height: 17;
     -fx-max-height: 17;
+}
+
+/* The strip over the journal map: its name and the arrow that folds the map away. */
+.journal-windows-panel > .map-header {
+    -fx-alignment: center-left;
+    -fx-padding: 0 8 0 14;
+    -fx-min-height: 28;
+    -fx-pref-height: 28;
+    -fx-max-height: 28;
+    -fx-border-color: -Grey-3;
+    -fx-border-width: 1 0 0 0;
+}
+
+.journal-windows-panel > .map-header > .map-title {
+    -fx-font-family: "Noto Sans Bold";
+    -fx-font-size: 0.791667em; /* 9.5px */
+    -fx-text-fill: -Grey-8;
+}
+
+.windows-fold-icon {
+    -fx-shape: "M0 1.4 1.4 0 6 4.6 10.6 0 12 1.4 6 7.4Z";
+    -fx-min-width: 10;
+    -fx-pref-width: 10;
+    -fx-max-width: 10;
+    -fx-min-height: 6;
+    -fx-pref-height: 6;
+    -fx-max-height: 6;
+}
+
+/* The map of the journal: the journal in the workspace's own colour, the part of it on screen as a
+   lighter rectangle with a blue outline, and each window as a block in the colour of its chrome. It
+   grows with the panel's width up to the height it has in a panel on its own; in a wider panel the
+   journal is drawn at that height, centred. */
+.journal-windows-panel > .journal-map {
+    -fx-padding: 0 12 12 12;
+    -fx-max-height: 198;
+}
+
+.journal-map > .map-journal {
+    -fx-background-color: #CAD3E2;
+    -fx-background-radius: 6;
+}
+
+.journal-map > .map-viewport-fill {
+    -fx-background-color: rgba(255, 255, 255, 0.6);
+    -fx-background-radius: 2;
+}
+
+.journal-map > .map-viewport-outline {
+    -fx-border-color: -Secondary-05;
+    -fx-border-width: 1.5;
+    -fx-border-radius: 2;
+}
+
+.journal-map > .map-block {
+    -block-fill: -Grey-9;
+    -block-outline: -Grey-White;
+    -fx-background-color: -block-outline, -block-fill;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 2, 1;
+}
+
+.journal-map > .map-block.concept {
+    -block-fill: -Secondary-06;
+}
+
+.journal-map > .map-block.pattern {
+    -block-fill: #636366;
+}
+
+.journal-map > .map-block.semantic {
+    -block-fill: #2A6A6F;
+}
+
+.journal-map > .map-block.custom {
+    -block-fill: -Grey-White;
+    -block-outline: -Grey-7;
+}
+
+.journal-map > .map-block.card-window {
+    -block-fill: -Grey-2;
+    -block-outline: -Grey-8;
+    -fx-background-radius: 3, 2;
+}
+
+/* A window still creating its component. */
+.journal-map > .map-block:creating {
+    -fx-opacity: 0.55;
+}
+
+/* The window being worked in: the blue of its focus ring on the journal. */
+.journal-map > .map-block:focused-window {
+    -fx-background-color: -Secondary-04, -block-fill;
+    -fx-background-insets: -1, 1;
+}
+
+/* The window whose row in the list the pointer is over. */
+.journal-map > .map-block:highlighted {
+    -fx-background-color: -Grey-12, -block-fill;
+    -fx-background-insets: -1, 1;
 }
 
 /* The list's scroll bar, drawn like the Unpublished Changes tray's: a thumb alone. */

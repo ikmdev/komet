@@ -385,6 +385,8 @@ public class JournalController {
     private ChapterKlWindow<Pane> lastFocusedWindow;
     /** True from the moment a fresh read of the Windows panel's list is queued until it has run. */
     private boolean windowItemsRefreshQueued;
+    /** For each window of the journal, what follows it being moved or resized, for the Windows panel's map. */
+    private final Map<ChapterKlWindow<Pane>, Subscription> windowPlaceSubscriptions = new HashMap<>();
     /** Follows the width of the tray open in the top slot, which the Windows panel under it takes. */
     private Subscription topTrayWidthSubscription = Subscription.EMPTY;
 
@@ -2092,6 +2094,7 @@ public class JournalController {
         windowsPanel.setOnCloseOthers(item -> closeWindows(window -> !item.id().equals(window.getWindowTopic())));
         windowsPanel.setOnCloseKind(item -> closeWindows(window -> describeWindow(window).kind().equals(item.kind())));
         windowsPanel.setOnCloseAll(() -> closeWindows(window -> true));
+        windowsPanel.setOnPanTo(this::panJournalTo);
 
         trayColumn = new JournalTrayColumn();
         BorderPane trayHolder = (BorderPane) trayPaneContainer.getParent();
@@ -2104,9 +2107,10 @@ public class JournalController {
             queueWindowItemsRefresh();
         });
 
-        // The list is read again whenever what it shows may have changed: a window opened or closed,
-        // the journal scrolled or resized (which windows are in view), or the focus moved (which
-        // window is being worked in, and an edit to a name is usually finished by then).
+        // The panel is read again whenever what it shows may have changed: a window opened or closed,
+        // moved or resized (its block on the map), the journal scrolled or resized (which windows are
+        // in view), or the focus moved (which window is being worked in, and an edit to a name is
+        // usually finished by then).
         workspace.getWindows().subscribe(this::onJournalWindowsChanged);
         onJournalWindowsChanged();
         workspace.viewportHvalueProperty().subscribe(value -> queueWindowItemsRefresh());
@@ -2124,7 +2128,25 @@ public class JournalController {
         if (lastFocusedWindow != null && !workspace.getWindows().contains(lastFocusedWindow)) {
             lastFocusedWindow = null;
         }
+        windowPlaceSubscriptions.entrySet().removeIf(entry -> {
+            boolean closed = !workspace.getWindows().contains(entry.getKey());
+            if (closed) {
+                entry.getValue().unsubscribe();
+            }
+            return closed;
+        });
+        workspace.getWindows().forEach(window -> windowPlaceSubscriptions.computeIfAbsent(window, this::watchWindowPlace));
         queueWindowItemsRefresh();
+    }
+
+    /** Asks for the Windows panel to be read again whenever a window is moved or resized. */
+    private Subscription watchWindowPlace(ChapterKlWindow<Pane> window) {
+        Pane pane = window.fxObject();
+        return Subscription.combine(
+                pane.layoutXProperty().subscribe(this::queueWindowItemsRefresh),
+                pane.layoutYProperty().subscribe(this::queueWindowItemsRefresh),
+                pane.widthProperty().subscribe(this::queueWindowItemsRefresh),
+                pane.heightProperty().subscribe(this::queueWindowItemsRefresh));
     }
 
     /**
@@ -2161,11 +2183,40 @@ public class JournalController {
         if (!items.equals(windowsPanel.getItems())) {
             windowsPanel.getItems().setAll(items);
         }
+        Region desktop = getJournalDesktop();
+        windowsPanel.setJournalWidth(desktop.getWidth());
+        windowsPanel.setJournalHeight(desktop.getHeight());
+        windowsPanel.setVisibleJournalBounds(getVisibleJournalBounds());
+    }
+
+    /** The pane the journal's windows are on: the whole journal, of which the workspace shows a part. */
+    private Region getJournalDesktop() {
+        return (Region) workspace.lookup("." + KLWorkspace.DESKTOP_PANE_STYLE_CLASS);
+    }
+
+    /** The part of the journal on screen, in the coordinates of the pane its windows are on. */
+    private Bounds getVisibleJournalBounds() {
+        Node viewport = workspace.lookup(".viewport");
+        return getJournalDesktop().sceneToLocal(viewport.localToScene(viewport.getLayoutBounds()));
     }
 
     /**
-     * A window as the Windows panel lists it: what it shows, what kind of window it is, whether any
-     * of it is in the part of the journal on screen, and whether it is the one being worked in.
+     * Scrolls the journal so that a point of it is at the top-left corner of the part on screen, as
+     * the Windows panel's map asks while its rectangle is dragged.
+     */
+    private void panJournalTo(Point2D corner) {
+        Region desktop = getJournalDesktop();
+        Bounds visible = getVisibleJournalBounds();
+        double maxX = desktop.getWidth() - visible.getWidth();
+        double maxY = desktop.getHeight() - visible.getHeight();
+        workspace.setViewportHvalue(maxX > 0 ? Math.clamp(corner.getX() / maxX, 0, 1) : 0);
+        workspace.setViewportVvalue(maxY > 0 ? Math.clamp(corner.getY() / maxY, 0, 1) : 0);
+    }
+
+    /**
+     * A window as the Windows panel shows it: what it shows, what kind of window it is, where it is
+     * on the journal, whether any of it is in the part of the journal on screen, and whether it is
+     * the one being worked in.
      */
     private JournalWindowItem describeWindow(ChapterKlWindow<Pane> window) {
         Pane pane = window.fxObject();
@@ -2173,7 +2224,8 @@ public class JournalController {
                 .intersects(workspace.localToScene(workspace.getLayoutBounds()));
         JournalWindowItem.Builder item = JournalWindowItem.builder(window.getWindowTopic())
                 .inView(inView)
-                .focused(window == lastFocusedWindow);
+                .focused(window == lastFocusedWindow)
+                .bounds(pane.localToParent(pane.getLayoutBounds()));
         return switch (window) {
             case GenPurposeKLWindow layout when layout.fxObject() instanceof GenPurposeWindowView view -> {
                 // The standard windows are named by what they frame; a window built in the KL editor

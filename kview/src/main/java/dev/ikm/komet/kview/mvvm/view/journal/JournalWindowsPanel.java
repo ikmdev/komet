@@ -16,11 +16,17 @@
 package dev.ikm.komet.kview.mvvm.view.journal;
 
 import javafx.beans.binding.Bindings;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.DoubleProperty;
 import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.property.SimpleDoubleProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.css.PseudoClass;
+import javafx.geometry.Bounds;
+import javafx.geometry.Point2D;
 import javafx.geometry.Side;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -39,24 +45,32 @@ import javafx.scene.layout.VBox;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
  * The journal's Windows panel: every window open on the journal, the ones in the part of the journal
- * on screen first, then the ones scrolled out of view. Pressing a row asks to go to its window; a
- * row's buttons and menu ask to bring the window here or to close it, alone or with others.
+ * on screen first, then the ones scrolled out of view, over a {@link JournalMap map} of the journal
+ * docked at the bottom, which an arrow folds away. Pressing a row asks to go to its window; a row's
+ * buttons and menu ask to bring the window here or to close it, alone or with others. A row and its
+ * block on the map point at each other: the pointer over one marks the other.
  * <p>
- * The panel knows nothing of the journal: it lists the {@link #getItems() items} it is given and
- * reports what the person asks for through its handlers.
+ * The panel knows nothing of the journal: it lists the {@link #getItems() items} it is given, draws
+ * the journal's size and the part of it on screen as it is told them, and reports what the person
+ * asks for through its handlers.
  */
 public class JournalWindowsPanel extends VBox {
 
     private static final PseudoClass FOCUSED_WINDOW = PseudoClass.getPseudoClass("focused-window");
     private static final PseudoClass CREATING = PseudoClass.getPseudoClass("creating");
+    private static final PseudoClass MAP_HOVER = PseudoClass.getPseudoClass("map-hover");
 
     private final Label countLabel = new Label("0");
     private final VBox list = new VBox();
     private final Label emptyLabel = new Label("No windows are open on this journal.");
+    private final JournalMap map = new JournalMap();
+    /** The items as the list last showed them: where a window is on the journal is the map's business. */
+    private List<JournalWindowItem> listed;
 
     /*=*************************************************************************
      *                                                                         *
@@ -98,10 +112,36 @@ public class JournalWindowsPanel extends VBox {
         scrollPane.getStyleClass().add("window-scroll");
         scrollPane.setFitToWidth(true);
         scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        // The list asks for no height of its own and takes what the header and the map leave, so in
+        // too little room it is the list that gives way, and the map only once the list is gone.
+        // What the list would like is added to the panel's own preferred height instead.
         scrollPane.setMinHeight(0);
+        scrollPane.setPrefHeight(0);
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
 
-        getChildren().addAll(header, scrollPane);
+        Label mapTitle = new Label("JOURNAL MAP");
+        mapTitle.getStyleClass().add("map-title");
+        Region mapSpacer = new Region();
+        HBox.setHgrow(mapSpacer, Priority.ALWAYS);
+        Button fold = iconButton("windows-fold-icon", "Hide the map");
+        fold.setId("journalWindowsMapFold");
+        fold.setOnAction(actionEvent -> setMapOpen(!isMapOpen()));
+        fold.getTooltip().textProperty().bind(mapOpen.map(open -> open ? "Hide the map" : "Show the map"));
+        // The arrow points the way the map will go: down to fold it away, up to bring it back.
+        fold.getGraphic().rotateProperty().bind(mapOpen.map(open -> open ? 0 : 180));
+        HBox mapHeader = new HBox(mapTitle, mapSpacer, fold);
+        mapHeader.getStyleClass().add("map-header");
+
+        map.visibleProperty().bind(mapOpen);
+        map.managedProperty().bind(mapOpen);
+        map.journalWidthProperty().bind(journalWidth);
+        map.journalHeightProperty().bind(journalHeight);
+        map.visibleJournalBoundsProperty().bind(visibleJournalBounds);
+        map.onGoToProperty().bind(onGoTo);
+        map.onPanToProperty().bind(onPanTo);
+        map.hoveredIdProperty().subscribe(this::showMapHover);
+
+        getChildren().addAll(header, scrollPane, mapHeader, map);
 
         items.subscribe(this::showItems);
         showItems();
@@ -113,8 +153,19 @@ public class JournalWindowsPanel extends VBox {
      *                                                                         *
      ************************************************************************=*/
 
-    /** Lists the items again: the windows in view under their heading, then the rest under theirs. */
+    /**
+     * Shows the items again: on the map, and in the list the windows in view under their heading, then
+     * the rest under theirs. The rows are left alone when only places on the journal changed, as they
+     * do all the while a window is dragged.
+     */
     private void showItems() {
+        map.getItems().setAll(items);
+        List<JournalWindowItem> listing = items.stream().map(item -> item.withBounds(null)).toList();
+        if (listing.equals(listed)) {
+            return;
+        }
+        listed = listing;
+        map.setHighlightedId(null);
         countLabel.setText(Integer.toString(items.size()));
         List<Node> rows = new ArrayList<>();
         addSection(rows, "IN VIEW", items.stream().filter(JournalWindowItem::inView).toList());
@@ -123,6 +174,22 @@ public class JournalWindowsPanel extends VBox {
             rows.add(emptyLabel);
         }
         list.getChildren().setAll(rows);
+        showMapHover();
+    }
+
+    @Override
+    protected double computePrefHeight(double width) {
+        return super.computePrefHeight(width) + list.prefHeight(-1);
+    }
+
+    /** Marks the row of the window whose block on the map the pointer is over. */
+    private void showMapHover() {
+        UUID hovered = map.getHoveredId();
+        for (Node node : list.getChildren()) {
+            if (node instanceof WindowRow row) {
+                row.pseudoClassStateChanged(MAP_HOVER, row.item.id().equals(hovered));
+            }
+        }
     }
 
     private void addSection(List<Node> rows, String name, List<JournalWindowItem> section) {
@@ -194,7 +261,10 @@ public class JournalWindowsPanel extends VBox {
     public ObservableList<JournalWindowItem> getItems() { return items; }
 
     // -- on go to
-    /** Called with a window's item when its row is pressed: scroll the journal to the window and focus it. */
+    /**
+     * Called with a window's item when its row or its block on the map is pressed: scroll the journal
+     * to the window and focus it.
+     */
     private final ObjectProperty<Consumer<JournalWindowItem>> onGoTo = new SimpleObjectProperty<>(this, "onGoTo");
     public ObjectProperty<Consumer<JournalWindowItem>> onGoToProperty() { return onGoTo; }
     public Consumer<JournalWindowItem> getOnGoTo() { return onGoTo.get(); }
@@ -235,6 +305,45 @@ public class JournalWindowsPanel extends VBox {
     public Runnable getOnCloseAll() { return onCloseAll.get(); }
     public void setOnCloseAll(Runnable value) { onCloseAll.set(value); }
 
+    // -- on pan to
+    /**
+     * Called with the point of the journal that the top-left corner of the part on screen is asked to
+     * move to, as the map's rectangle is dragged or the map is pressed outside it.
+     */
+    private final ObjectProperty<Consumer<Point2D>> onPanTo = new SimpleObjectProperty<>(this, "onPanTo");
+    public ObjectProperty<Consumer<Point2D>> onPanToProperty() { return onPanTo; }
+    public Consumer<Point2D> getOnPanTo() { return onPanTo.get(); }
+    public void setOnPanTo(Consumer<Point2D> value) { onPanTo.set(value); }
+
+    // -- journal width
+    /** The width of the whole journal, in its own coordinates, for the map. */
+    private final DoubleProperty journalWidth = new SimpleDoubleProperty(this, "journalWidth", 0);
+    public DoubleProperty journalWidthProperty() { return journalWidth; }
+    public double getJournalWidth() { return journalWidth.get(); }
+    public void setJournalWidth(double value) { journalWidth.set(value); }
+
+    // -- journal height
+    /** The height of the whole journal, in its own coordinates, for the map. */
+    private final DoubleProperty journalHeight = new SimpleDoubleProperty(this, "journalHeight", 0);
+    public DoubleProperty journalHeightProperty() { return journalHeight; }
+    public double getJournalHeight() { return journalHeight.get(); }
+    public void setJournalHeight(double value) { journalHeight.set(value); }
+
+    // -- visible journal bounds
+    /** The part of the journal on screen, in the journal's coordinates: the rectangle outlined on the map. */
+    private final ObjectProperty<Bounds> visibleJournalBounds =
+            new SimpleObjectProperty<>(this, "visibleJournalBounds");
+    public ObjectProperty<Bounds> visibleJournalBoundsProperty() { return visibleJournalBounds; }
+    public Bounds getVisibleJournalBounds() { return visibleJournalBounds.get(); }
+    public void setVisibleJournalBounds(Bounds value) { visibleJournalBounds.set(value); }
+
+    // -- map open
+    /** Whether the map is shown under the list; folded away, only its strip with the arrow is left. */
+    private final BooleanProperty mapOpen = new SimpleBooleanProperty(this, "mapOpen", true);
+    public BooleanProperty mapOpenProperty() { return mapOpen; }
+    public boolean isMapOpen() { return mapOpen.get(); }
+    public void setMapOpen(boolean value) { mapOpen.set(value); }
+
     /*=*************************************************************************
      *                                                                         *
      * Supporting Classes                                                      *
@@ -247,7 +356,10 @@ public class JournalWindowsPanel extends VBox {
      */
     private final class WindowRow extends HBox {
 
+        private final JournalWindowItem item;
+
         WindowRow(JournalWindowItem item) {
+            this.item = item;
             getStyleClass().add("window-row");
             pseudoClassStateChanged(FOCUSED_WINDOW, item.focused());
             pseudoClassStateChanged(CREATING, item.creating());
@@ -296,6 +408,15 @@ public class JournalWindowsPanel extends VBox {
             end.setMinWidth(Region.USE_PREF_SIZE);
 
             getChildren().addAll(createGlyph(item.glyph()), title, unpublishedDot, spacer, end);
+
+            // The pointer over the row outlines the window's block on the map.
+            hoverProperty().subscribe(hovered -> {
+                if (hovered) {
+                    map.setHighlightedId(item.id());
+                } else if (item.id().equals(map.getHighlightedId())) {
+                    map.setHighlightedId(null);
+                }
+            });
 
             setOnMouseClicked(mouseEvent -> {
                 if (mouseEvent.getButton() == MouseButton.PRIMARY && mouseEvent.isStillSincePress()) {
