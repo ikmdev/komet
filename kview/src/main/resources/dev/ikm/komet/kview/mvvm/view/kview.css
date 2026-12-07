@@ -831,6 +831,20 @@
     -fx-position-shape: true;
 }
 
+/* The journal's bar of icons alone draws each icon at the size its path was drawn at, in the middle
+   of its 20px box. Stretched to fill the box instead, an icon that is not square (the bin, the
+   document, the bell) comes out fat or tall. */
+.journal-side-bar > .button .icon,
+.journal-side-bar > .toggle-button .icon {
+    -fx-scale-shape: false;
+}
+
+/* The reasoner's path is drawn at 16.67px; brought up to the 18px of the other outlines beside it. */
+.journal-side-bar > .toggle-button .reasoner-icon {
+    -fx-scale-x: 1.08;
+    -fx-scale-y: 1.08;
+}
+
 
 /*
 https://www.figma.com/file/IUfZJec7JPjJdqfdPqG44t/IKM-Wireframes---Deloitte?node-id=1511%3A26712&mode=dev

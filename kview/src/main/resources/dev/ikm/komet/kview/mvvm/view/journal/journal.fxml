@@ -166,7 +166,11 @@
       </BorderPane>
    </center>
    <left>
-      <VBox fx:id="sidebarVBox" maxHeight="1.7976931348623157E308" maxWidth="-Infinity" minWidth="-Infinity" styleClass="side-bar" BorderPane.alignment="CENTER">
+      <VBox fx:id="sidebarVBox" maxHeight="1.7976931348623157E308" maxWidth="-Infinity" minWidth="-Infinity" BorderPane.alignment="CENTER">
+         <styleClass>
+            <String fx:value="side-bar" />
+            <String fx:value="journal-side-bar" />
+         </styleClass>
          <children>
             <Button mnemonicParsing="false" styleClass="home-button" text="Button">
                <graphic>
