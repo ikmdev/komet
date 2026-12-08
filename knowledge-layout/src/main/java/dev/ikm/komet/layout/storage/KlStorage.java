@@ -20,7 +20,7 @@ import dev.ikm.tinkar.common.service.PluggableService;
 import dev.ikm.tinkar.common.service.PrimitiveData;
 import dev.ikm.tinkar.entity.EntityHandle;
 import dev.ikm.tinkar.entity.SemanticEntity;
-import dev.ikm.tinkar.entity.boundary.DataKind;
+import dev.ikm.tinkar.entity.boundary.Reach;
 import dev.ikm.tinkar.entity.boundary.EntityBoundaries;
 import dev.ikm.tinkar.entity.scope.DataInventory;
 import dev.ikm.tinkar.entity.scope.Scope;
@@ -122,7 +122,7 @@ public final class KlStorage {
             }
         }
         long root = leftover.roots().getFirst();
-        return new KlStoredGroup(null, PrimitiveData.publicId(root), leftover.kind(), name(root), "", false, List.of());
+        return new KlStoredGroup(null, PrimitiveData.publicId(root), leftover.residence(), name(root), "", false, List.of());
     }
 
     /**
@@ -137,8 +137,8 @@ public final class KlStorage {
     }
 
     /**
-     * The root a component's group is resolved from: the pattern of a semantic written as the same
-     * kind of data, as a document's own pattern is, and otherwise the component itself.
+     * The root a component's group is resolved from: the pattern of a semantic when that pattern is
+     * shared or local, as a document's own pattern is, and otherwise the component itself.
      *
      * @param component a component of shared or local data
      * @return the root
@@ -146,7 +146,7 @@ public final class KlStorage {
     public static PublicId rootOf(PublicId component) {
         long nid = PrimitiveData.nid(component);
         if (EntityHandle.get(nid).entity().orElse(null) instanceof SemanticEntity<?> semantic
-                && EntityBoundaries.kindOf(semantic.patternNid()) != DataKind.KNOWLEDGE) {
+                && EntityBoundaries.reachOf(semantic.patternNid()) != Reach.UBIQUITOUS) {
             return PrimitiveData.publicId(semantic.patternNid());
         }
         return component;

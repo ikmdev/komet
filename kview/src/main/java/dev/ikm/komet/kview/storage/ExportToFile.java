@@ -27,7 +27,7 @@ import dev.ikm.tinkar.coordinate.edit.EditCoordinate;
 import dev.ikm.tinkar.coordinate.view.calculator.ViewCalculator;
 import dev.ikm.tinkar.entity.EntityHandle;
 import dev.ikm.tinkar.entity.EntityVersion;
-import dev.ikm.tinkar.entity.boundary.DataKind;
+import dev.ikm.tinkar.entity.boundary.Residence;
 import dev.ikm.tinkar.entity.boundary.EntityBoundaries;
 import dev.ikm.tinkar.entity.scope.Scope;
 import dev.ikm.tinkar.entity.scope.ScopeOperations;
@@ -83,13 +83,14 @@ public final class ExportToFile implements KometAction {
             return KometActionResult.refused(input, "It is not in the knowledge base.");
         }
         PublicId root = KlStorage.rootOf(subject);
-        DataKind kind = EntityBoundaries.kindOf(PrimitiveData.nid(root));
-        Optional<String> refusal = switch (kind) {
-            case LOCAL -> Optional.empty();
-            case FILE -> Optional.of("It is saved in a file, which is its record. Copy the file instead.");
-            case SHARED -> Optional.of("It is shared, so others get it when the knowledge base is synced.");
-            case KNOWLEDGE -> Optional.of("It is knowledge. File › Export Dataset… exports knowledge.");
-        };
+        Residence residence = EntityBoundaries.residenceOf(PrimitiveData.nid(root));
+        Optional<String> refusal = residence.savedInFile()
+                ? Optional.of("It is saved in a file, which is its record. Copy the file instead.")
+                : switch (residence.reach()) {
+                    case LOCAL -> Optional.empty();
+                    case SHARED -> Optional.of("It is shared, so others get it when the knowledge base is synced.");
+                    case UBIQUITOUS -> Optional.of("It is in every copy of this knowledge base. File › Export Dataset… exports it.");
+                };
         if (refusal.isPresent()) {
             return KometActionResult.refused(input, refusal.get());
         }

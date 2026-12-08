@@ -28,7 +28,6 @@ import dev.ikm.tinkar.common.service.EntityCountSummary;
 import dev.ikm.tinkar.common.service.PrimitiveData;
 import dev.ikm.tinkar.coordinate.Calculators;
 import dev.ikm.tinkar.coordinate.edit.EditCoordinate;
-import dev.ikm.tinkar.entity.boundary.DataKind;
 import dev.ikm.tinkar.entity.scope.Scope;
 import dev.ikm.tinkar.entity.scope.ScopeOperations;
 import javafx.application.Platform;
@@ -175,7 +174,7 @@ public final class StorageGestures {
      */
     public static void delete(Node from, KlStoredGroup group, Runnable done) {
         ButtonType yes = new ButtonType(DELETE, ButtonBar.ButtonData.OK_DONE);
-        Alert ask = new Alert(Alert.AlertType.WARNING, group.kind() == DataKind.FILE
+        Alert ask = new Alert(Alert.AlertType.WARNING, group.residence().savedInFile()
                 ? "It was read in from a file." : "Nothing else contains it.", yes, ButtonType.CANCEL);
         ask.initOwner(window(from));
         ask.setTitle(DELETE);

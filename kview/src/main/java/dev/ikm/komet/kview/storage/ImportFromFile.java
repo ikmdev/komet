@@ -24,7 +24,8 @@ import dev.ikm.komet.terms.KometConcept;
 import dev.ikm.tinkar.common.id.PublicIds;
 import dev.ikm.tinkar.coordinate.edit.EditCoordinate;
 import dev.ikm.tinkar.coordinate.view.calculator.ViewCalculator;
-import dev.ikm.tinkar.entity.boundary.DataKind;
+import dev.ikm.tinkar.entity.boundary.Residence;
+import dev.ikm.tinkar.entity.boundary.Reach;
 import dev.ikm.tinkar.entity.scope.ScopeOperations;
 import dev.ikm.tinkar.events.EvtBusFactory;
 import dev.ikm.tinkar.terms.ConceptFacade;
@@ -80,17 +81,18 @@ public final class ImportFromFile implements KometAction {
      */
     static ScopeOperations.Manifest check(File file) {
         ScopeOperations.Manifest manifest = ScopeOperations.manifest(file);
-        if (manifest.kind() != null && manifest.kind() != DataKind.KNOWLEDGE && manifest.kind() != DataKind.LOCAL) {
-            throw new NotLocal(manifest.kind());
+        Residence residence = manifest.residence();
+        if (residence != null && residence.reach() != Reach.UBIQUITOUS && !residence.equals(Residence.LOCAL)) {
+            throw new NotLocal(residence);
         }
         ScopeOperations.check(manifest);
         return manifest;
     }
 
-    /** The file has data of another kind than the one these gestures are for. */
+    /** The file has shared data, or data saved in a file, which these gestures are not for. */
     private static final class NotLocal extends IllegalArgumentException {
-        NotLocal(DataKind kind) {
-            super(kind == DataKind.SHARED ? "It has shared data, which comes with a sync of the knowledge base."
+        NotLocal(Residence residence) {
+            super(residence.reach() == Reach.SHARED ? "It has shared data, which comes with a sync of the knowledge base."
                     : "It has data saved in a file. Open the file instead.");
         }
     }
