@@ -449,12 +449,12 @@ public enum KometConcept implements ConceptEnumerationFacade<KometConcept> {
     DELETE_DOCUMENT("Delete document (IkeFoundation)", "f9804fe7-3176-5a5e-ab25-3e58c02a16e9"),
 
     /**
-     * Writes a group of local data that is not saved in a file to one file, so another knowledge base can import it. A conversation with the assistant is an example. The file records the concepts, patterns and modules the data needs, and the data's kind. Nothing in the knowledge base changes.
+     * Writes a group of local data that is not saved in a file to one file, so another knowledge base can import it. A conversation with the assistant is an example. The file records the concepts, patterns and modules the data needs, and the data's reach. Nothing in the knowledge base changes.
      */
     EXPORT_TO_FILE("Export to file (IkeFoundation)", "3c90d8da-8eb0-55e7-ab35-f4c0d42a9b0a"),
 
     /**
-     * Reads a file written by Export to file into this knowledge base. Before anything is read in, three things are checked. Every concept, pattern and module the file needs must be here. The kind of data recorded in the file must match the kind of its modules here. The data must not be here already, unless the run replaces it. When a check fails, nothing is read in. The data is kept with the knowledge base's own records, so a rebuild of the knowledge base keeps it.
+     * Reads a file written by Export to file into this knowledge base. Before anything is read in, three things are checked. Every concept, pattern and module the file needs must be here. The reach of the data recorded in the file must match the reach of its modules here. The data must not be here already, unless the run replaces it. When a check fails, nothing is read in. The data is kept with the knowledge base's own records, so a rebuild of the knowledge base keeps it.
      */
     IMPORT_FROM_FILE("Import from file (IkeFoundation)", "f789e6f8-227e-5b6e-85de-3b747a64b8d7");
 
