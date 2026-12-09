@@ -1,7 +1,7 @@
 @import "../mvvm/view/kview.css";
 
 .workspace > .scroll-pane {
-    -fx-background-color: #CAD3E2;
+    -fx-background-color: #E6EBF3;
     -fx-background-insets: 0;
     -fx-padding: 0 -12 -12 0;
 }

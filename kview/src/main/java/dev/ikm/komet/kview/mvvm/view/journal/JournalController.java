@@ -202,13 +202,14 @@ import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
-import javafx.scene.control.ComboBox;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Menu;
+import javafx.scene.control.MenuBar;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.TextField;
 import javafx.scene.control.Toggle;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
@@ -223,7 +224,11 @@ import javafx.scene.input.TransferMode;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.HeaderBar;
+import javafx.scene.layout.HeaderDragType;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
@@ -261,6 +266,9 @@ import java.util.prefs.*;
 public class JournalController {
     private static final Logger LOG = LoggerFactory.getLogger(JournalController.class);
 
+    /** The height of the journal header, and of the window buttons at its end when it is the title bar. */
+    private static final double JOURNAL_HEADER_HEIGHT = 40;
+
     @FXML
     private SeparatorMenuItem addContextMenuSeparator;
 
@@ -287,14 +295,39 @@ public class JournalController {
     @FXML
     private MenuItem newConceptMenuItem;
 
+    /** The journal's header: the window's title bar where the stage is of the extended style. */
     @FXML
-    private HBox projectBarHBox;
+    private HeaderBar journalHeaderBar;
+
+    /** The header's leading group: the application icon, the menu bar, then New. */
+    @FXML
+    private HBox headerLeftBox;
+
+    /** The application icon at the start of the header; shown only when the header is the title bar. */
+    @FXML
+    private ImageView appIconView;
+
+    /** The rule between the menu bar and New; there only while a menu bar is drawn in the header. */
+    @FXML
+    private Region headerNewDivider;
+
+    /** The header's centre: the journal's name, then the partner control of a journal with a body. */
+    @FXML
+    private HBox journalNameBox;
+
+    /** The header's trailing group: the coordinate button, then the rule before the window's buttons. */
+    @FXML
+    private HBox headerRightBox;
+
+    /** The rule that sets the coordinate button apart from the window's own buttons after it. */
+    @FXML
+    private Region headerWindowButtonsDivider;
 
     @FXML
     private VBox sidebarVBox;
 
     @FXML
-    private ComboBox<String> journalComboBox;
+    private TextField journalNameField;
 
     /** Keeps the header's name in step with the journal's live name; released at shutdown. */
     private Subscription journalNameSubscription;
@@ -576,8 +609,15 @@ public class JournalController {
                 coordinatesMenuButton,
                 vp -> new GraphFilterOptionsNavigator(new ViewNavigator(vp.nodeView())),
                 popup -> {
-                    Bounds buttonBounds = coordinatesMenuButton.localToScreen(coordinatesMenuButton.getLayoutBounds());
-                    popup.show(coordinatesMenuButton, buttonBounds.getMinX(), buttonBounds.getMaxY() + 2);
+                    // Under the button's plate. The button is at the header's end, so the popup opens
+                    // from there and is moved to end where the plate does once its width is known.
+                    Node plate = coordinatesMenuButton.getParent();
+                    Bounds plateBounds = plate.localToScreen(plate.getLayoutBounds());
+                    popup.show(coordinatesMenuButton, plateBounds.getMinX(), plateBounds.getMaxY() + 2);
+                    if (popup.getWidth() > 0) {
+                        popup.setX(Math.max(journalRootPane.localToScreen(0, 0).getX(),
+                                plateBounds.getMaxX() - popup.getWidth()));
+                    }
                 },
                 () -> { /* journal windows re-render reactively on the nodeView change */ });
         // FIXME remove the menu option for parent view coordinate
@@ -628,6 +668,7 @@ public class JournalController {
             followTopTrayWidth(newValue);
         });
 
+        setupJournalHeader();
         setupJournalNameEditor();
         journalWindows.addListener((ListChangeListener<ChapterKlWindow<Pane>>) change -> {
             while (change.next()) {
@@ -1171,33 +1212,100 @@ public class JournalController {
      */
     private void setupJournalNameEditor() {
         final JournalNames journalNames = JournalNames.get();
-        journalComboBox.setEditable(true);
-        // The editor's text is set as well as the value: set before the combo box has its skin, a value
-        // alone never reaches the editor, and the header shows only the prompt text.
-        journalNameSubscription = journalNames.nameProperty(journalTopic).subscribe(name -> {
-            journalComboBox.setValue(name);
-            journalComboBox.getEditor().setText(name);
-        });
-        // The combo box commits its editor's text as its value on Enter and on losing focus.
-        journalComboBox.valueProperty().addListener((observable, oldValue, newValue) -> {
-            final String currentName = journalNames.name(journalTopic);
-            if (newValue == null || newValue.equals(currentName)) {
-                return;
-            }
-            if (journalNames.rename(journalTopic, newValue).isEmpty()) {
-                // Rejected: show the name the journal keeps.
-                Platform.runLater(() -> journalComboBox.setValue(journalNames.name(journalTopic)));
+        journalNameSubscription = journalNames.nameProperty(journalTopic).subscribe(journalNameField::setText);
+        // Enter commits by giving the focus up; the name is then stored where focus is lost, once.
+        journalNameField.setOnAction(_ -> journalRootPane.requestFocus());
+        journalNameField.focusedProperty().subscribe((_, focused) -> {
+            if (focused) {
+                // Arriving by the keyboard or a click alike, the whole name is ready to be typed over.
+                Platform.runLater(journalNameField::selectAll);
+            } else {
+                commitJournalName();
             }
         });
-        // On the combo box, not its editor: an editable combo box holds the focus and handles Escape
-        // itself, so the key never reaches a filter on the editor.
-        journalComboBox.addEventFilter(KeyEvent.KEY_PRESSED, keyEvent -> {
+        journalNameField.addEventFilter(KeyEvent.KEY_PRESSED, keyEvent -> {
             if (keyEvent.getCode() == KeyCode.ESCAPE) {
                 keyEvent.consume();
-                journalComboBox.getEditor().setText(journalNames.name(journalTopic));
+                journalNameField.setText(journalNames.name(journalTopic));
                 journalRootPane.requestFocus();
             }
         });
+    }
+
+    /** Renames the journal to the header's text; a rejected (blank) name puts the current one back. */
+    private void commitJournalName() {
+        final JournalNames journalNames = JournalNames.get();
+        final String currentName = journalNames.name(journalTopic);
+        final String edited = journalNameField.getText();
+        if (edited != null && edited.equals(currentName)) {
+            return;
+        }
+        // The name as stored (trimmed) when accepted, the name the journal keeps when not.
+        journalNameField.setText(journalNames.rename(journalTopic, edited).orElse(currentName));
+        journalNameField.deselect();
+    }
+
+    /**
+     * Puts the window's menu bar in the journal's header, after the application icon. Where the platform
+     * shows the menu bar outside the window (a system menu bar), it takes no room here and the rule
+     * after it is left out.
+     *
+     * @param menuBar the journal window's menu bar
+     */
+    public void setMenuBar(MenuBar menuBar) {
+        Objects.requireNonNull(menuBar, "menuBar cannot be null");
+        headerLeftBox.getChildren().removeIf(MenuBar.class::isInstance);
+        menuBar.getStyleClass().add("journal-menu-bar");
+        // A menu bar flush with the window's top edge: its clicks are its own, not the title bar's.
+        HeaderBar.setDragType(menuBar, HeaderDragType.NONE);
+        headerLeftBox.getChildren().add(headerLeftBox.getChildren().indexOf(headerNewDivider), menuBar);
+        // A menu bar the platform shows outside the window is laid out with no width here.
+        // Nor is the rule there without New after it (a journal with a body has none).
+        final var inWindow = javafx.beans.binding.Bindings.createBooleanBinding(
+                () -> menuBar.getWidth() > 0 && addButton.isVisible(), menuBar.widthProperty(), addButton.visibleProperty());
+        headerNewDivider.visibleProperty().bind(inWindow);
+        headerNewDivider.managedProperty().bind(inWindow);
+    }
+
+    /**
+     * Makes the journal's header the title bar of its window. Call it for a stage of the
+     * {@link javafx.stage.StageStyle#EXTENDED} style, before the stage is shown: the header then carries
+     * the application icon, and the window's own buttons are as tall as the header and set apart from
+     * the journal's controls by a rule.
+     *
+     * @param stage   the journal's stage
+     * @param appIcon the application icon to show at the start of the header; may be {@code null}
+     */
+    public void useHeaderAsTitleBar(Stage stage, Image appIcon) {
+        Objects.requireNonNull(stage, "stage cannot be null");
+        journalHeaderBar.getStyleClass().add("journal-title-bar");
+        HeaderBar.setSystemButtonHeight(stage, JOURNAL_HEADER_HEIGHT);
+        // The icon goes where a title bar has it, which is not at an end the window's buttons are on.
+        final var leftInset = HeaderBar.leftSystemInsetProperty(stage);
+        final var rightInset = HeaderBar.rightSystemInsetProperty(stage);
+        if (appIcon != null) {
+            appIconView.setImage(appIcon);
+            final var iconShown = leftInset.map(inset -> inset.getWidth() <= 0).orElse(true);
+            appIconView.visibleProperty().bind(iconShown);
+            appIconView.managedProperty().bind(iconShown);
+        }
+        final var buttonsAtEnd = rightInset.map(inset -> inset.getWidth() > 0).orElse(false);
+        headerWindowButtonsDivider.visibleProperty().bind(buttonsAtEnd);
+        headerWindowButtonsDivider.managedProperty().bind(buttonsAtEnd);
+    }
+
+    /** Sets the header up as a bar under a title bar; {@link #useHeaderAsTitleBar} makes it the title bar. */
+    private void setupJournalHeader() {
+        // The gaps between the header's controls move the window, as a title bar's blank parts do; the
+        // controls themselves do not.
+        HeaderBar.setDragType(headerLeftBox, HeaderDragType.DRAGGABLE);
+        HeaderBar.setDragType(appIconView, HeaderDragType.DRAGGABLE);
+        HeaderBar.setDragType(journalNameBox, HeaderDragType.DRAGGABLE);
+        HeaderBar.setDragType(headerRightBox, HeaderDragType.DRAGGABLE);
+        appIconView.setVisible(false);
+        appIconView.setManaged(false);
+        headerWindowButtonsDivider.setVisible(false);
+        headerWindowButtonsDivider.setManaged(false);
     }
 
     /**
@@ -3069,7 +3177,7 @@ public class JournalController {
     private void popupAddContextMenu(ActionEvent actionEvent) {
         LOG.info("popupAddContextMenu: " + addButton.getScene().getRoot().getStyleClass().toString());
         rebuildTilesMenu();
-        MenuHelper.fireContextMenuEvent(actionEvent, Side.BOTTOM, -50, 0);
+        MenuHelper.fireContextMenuEvent(actionEvent, Side.BOTTOM, 0, 2);
     }
 
     /**
@@ -3526,7 +3634,7 @@ public class JournalController {
         partnerMenuButton.setTooltip(new javafx.scene.control.Tooltip(
                 "The journal where concepts and cards opened from here are placed"));
         partnerMenuButton.setOnShowing(e -> fillPartnerMenu());
-        projectBarHBox.getChildren().add(projectBarHBox.getChildren().indexOf(journalComboBox) + 1, partnerMenuButton);
+        journalNameBox.getChildren().add(journalNameBox.getChildren().indexOf(journalNameField) + 1, partnerMenuButton);
         refreshPartnerMenu();
     }
 

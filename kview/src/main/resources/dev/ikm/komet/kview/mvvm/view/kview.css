@@ -1016,10 +1016,6 @@ selected(active) - dark black
     -icon-paint: #3b3d3c;
 }
 
-.project-bar > .button > .comment{
-    -icon-paint: -Grey-2;
-}
-
 .kl-editor{
     -fx-scale-shape: false;
     -fx-background-color: Green;
@@ -1058,49 +1054,6 @@ selected(active) - dark black
     -fx-max-height: -height-size;
     -fx-max-width: -width-size;
     -fx-shape: "M10 0C4.48 0 0 4.48 0 10C0 15.52 4.48 20 10 20C15.52 20 20 15.52 20 10C20 4.48 15.52 0 10 0ZM16.36 14.83C14.93 13.09 11.46 12.5 10 12.5C8.54 12.5 5.07 13.09 3.64 14.83C2.62 13.49 2 11.82 2 10C2 5.59 5.59 2 10 2C14.41 2 18 5.59 18 10C18 11.82 17.38 13.49 16.36 14.83ZM6.5 7.5C6.5 5.56 8.06 4 10 4C11.94 4 13.5 5.56 13.5 7.5C13.5 9.44 11.94 11 10 11C8.06 11 6.5 9.44 6.5 7.5Z";
-}
-
-/* Top project bar area */
-.project-bar {
-    -icon-paint: -Grey-10;
-
-    -default-width: 48px;
-    -default-height: 40px;
-    -fx-spacing: 4;
-    -fx-alignment: center;
-    -fx-background-insets: 0;
-    -fx-background-color: #304971;
-    -fx-border-insets: 0 -1 0 -1;
-    -fx-border-style: solid;
-    -fx-border-width: 1.5;
-    -fx-border-color: -Grey-11;
-
-    -fx-min-height: -default-height;
-    -fx-pref-height: -default-height;
-    -fx-max-height: -default-height;
-
-    -fx-min-width: -default-width;
-    -fx-pref-width: -1;
-    -fx-max-width: 5000;
-}
-
-.project-bar > .button  {
-    -fx-background-color: transparent;
-    -fx-min-height: -default-height;
-    -fx-pref-height: -default-height;
-    -fx-max-height: -default-height;
-    -fx-content-display: graphic-only;
-    -fx-min-width: -default-width;
-    -fx-pref-width: -default-width;
-    -fx-max-width: -default-width;
-}
-.project-bar > .button:hover {
-    -fx-background-color: #FFFFFF1A;
-}
-
-/* all sidebar button regions are transparent */
-.project-bar > .button .icon {
-    -fx-background-color: -icon-paint;
 }
 
 /*
@@ -1162,68 +1115,6 @@ selected(active) - dark black
     -fx-stroke-width: 0;
     -fx-padding: 2px,0px,0px,2px
 }
-
-/* The partner control of a journal that shows one thing: its partner's name and a drop arrow, in the bar's own colours. */
-.project-bar > .partner-journal-menu {
-    -fx-background-color: transparent;
-    -fx-background-insets: 0;
-    -fx-padding: 0 4 0 4;
-}
-.project-bar > .partner-journal-menu:hover,
-.project-bar > .partner-journal-menu:showing {
-    -fx-background-color: #FFFFFF1A;
-}
-.project-bar > .partner-journal-menu > .label {
-    -fx-text-fill: white;
-}
-.project-bar > .partner-journal-menu > .arrow-button > .arrow {
-    -fx-background-color: -Grey-White;
-}
-
-/* Editable Combo box Journal #1  */
-.project-bar > .combo-box-base,
-.project-bar > .combo-box-base:focused {
-    -fx-background-color: #304971, #304971, #304971, #304971, #304971;
-    -fx-background-insets: -0.2, 1, 2, -1.4, 2.6;
-    -fx-background-radius: 3, 2, 1, 4, 1;
-}
-
-.project-bar > .combo-box:focused > .list-cell,
-.project-bar > .combo-box > .list-cell {
-    -fx-background: #304971;
-    -fx-background-color: #304971;
-    -fx-text-fill: white;
-    -fx-padding: 0.333333em 0.666667em 0.333333em 0.666667em; /* 4 8 4 8 */
-}
-.project-bar > .combo-box-base > .arrow-button {
-    -fx-background-radius: 0 3 3 0, 0 2 2 0, 0 1 1 0;
-    -fx-padding: 0.5em 0.667em 0.5em 0.833333em; /* 6 8 6 10 */
-    -fx-background-color: #304971;
-}
-
-.project-bar > .combo-box-base > .arrow-button > .arrow {
-    -fx-background-color: -Grey-White;
-    -fx-shape: "M0.792893 0.292893C1.18342 -0.097631 1.81658 -0.097631 2.20711 0.292893L5.5 3.58579L8.79289 0.292893C9.18342 -0.0976311 9.81658 -0.0976311 10.2071 0.292893C10.5976 0.683417 10.5976 1.31658 10.2071 1.70711L6.20711 5.70711C5.81658 6.09763 5.18342 6.09763 4.79289 5.70711L0.792893 1.70711C0.402369 1.31658 0.402369 0.683418 0.792893 0.292893Z";
-}
-.project-bar > .combo-box-base:editable > .arrow-button {
-    -fx-background-color: #304971;
-    -fx-text-fill: -fx-text-base-color;
-    -fx-alignment: CENTER;
-    -fx-content-display: LEFT;
-}
-/* TODO: ComboBoxThe is not editable yet. The following will be revisited */
-/*.project-bar .combo-box-base:editable > .text-field,*/
-/*.project-bar .combo-box-base:editable > .text-field:focused,*/
-/*.project-bar .combo-box-base:editable:focused > .text-field {*/
-/*    !*-fx-background-color: #white, #304971, #304971, #304971, #304971;*!*/
-/*    !*-fx-background-insets: 3, 1, 2, -1.4, 2.6;*!*/
-/*    !*-fx-background-radius: 8, 2, 1, 4, 1;*!*/
-
-/*    !*-fx-background-color: blue;*!*/
-/*    -fx-prompt-text-fill: -Grey-White;*/
-/*    !*-fx-background-insets: -10;*!*/
-/*    !*-fx-background-radius: 5;*!*/
-/*}*/
 
 .chapter-header-bar {
     -icon-paint: -Grey-10;
@@ -1710,9 +1601,12 @@ selected(active) - dark black
     -fx-background-color: transparent;
 }
 
-/* The strip across the journal's open left tray's right edge; dragging it resizes the tray. */
+/* The strip across the journal's open left tray's right edge; dragging it resizes the tray. It is 8px wide,
+   half over the tray and half over the workspace, and draws the tray's edge down its middle: a hairline,
+   whatever the tray's own surface. It does not change under the pointer; the resize cursor says enough. */
 .tray-resize-grip {
-    -fx-background-color: transparent;
+    -fx-background-color: -Grey-4;
+    -fx-background-insets: 0 4 0 3;
 }
 
 .property-toggle-text {
@@ -2683,8 +2577,9 @@ Timeline Year line segment (will overlay change circles)
     -fx-spacing: 0;
 }
 
+/* A white panel, as the journal's other trays are, so it stands off the workspace beside it. */
 .concept-pattern-container.grey-vertical-scroll-area {
-    -fx-background-color: #E7EBF1;
+    -fx-background-color: -Grey-White;
 }
 
 .concept-pattern-header {
@@ -10544,4 +10439,287 @@ Styling a context menu for kview ui/ux controls
     -fx-background-color: -Grey-5;
     -fx-background-insets: 3px 5px 3px 1px;
     -fx-background-radius: 16px;
+}
+
+/*********************************************************************************
+ *                                                                               *
+ * The journal window's chrome: one light header (the window's title bar where   *
+ * the stage is of the EXTENDED style) and a light bar of icons at its side.     *
+ * These rules come after every other sidebar rule, and count on it.             *
+ *                                                                               *
+ *********************************************************************************/
+
+/* The header: the application icon, the menu bar and New; the journal's name; the coordinates. */
+.journal-header {
+    -fx-background-color: -Grey-1;
+    -fx-border-color: transparent transparent -Grey-4 transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-min-height: 40;
+    -fx-pref-height: 40;
+    -fx-max-height: 40;
+}
+
+.journal-header-left {
+    -fx-alignment: center-left;
+    -fx-spacing: 2;
+    -fx-padding: 0 0 0 10;
+}
+
+.journal-header-center {
+    -fx-alignment: center;
+    -fx-spacing: 6;
+}
+
+.journal-header-right {
+    -fx-alignment: center-right;
+    -fx-spacing: 6;
+    -fx-padding: 0 8 0 0;
+}
+
+/* A hairline between groups of the header's controls. */
+.journal-header-divider {
+    -fx-background-color: -Grey-4;
+    -fx-min-width: 1;
+    -fx-pref-width: 1;
+    -fx-max-width: 1;
+    -fx-min-height: 20;
+    -fx-pref-height: 20;
+    -fx-max-height: 20;
+}
+
+/* The menu bar, flat in the header: no bar of its own, a soft plate under the menu the pointer is on. */
+.journal-menu-bar {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-border-width: 0;
+    -fx-padding: 0;
+    -fx-spacing: 2;
+    -fx-min-height: 28;
+    -fx-pref-height: 28;
+    -fx-max-height: 28;
+}
+
+.journal-menu-bar > .container > .menu-button {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 4;
+    -fx-padding: 0;
+}
+
+.journal-menu-bar > .container > .menu-button:hover,
+.journal-menu-bar > .container > .menu-button:focused,
+.journal-menu-bar > .container > .menu-button:showing {
+    -fx-background: -Grey-3;
+    -fx-background-color: -Grey-3;
+}
+
+.journal-menu-bar > .container > .menu-button > .label {
+    -fx-text-fill: -Grey-11;
+    -fx-font-family: "Noto Sans";
+    -fx-font-size: 13px;
+    -fx-padding: 5 8 5 8; /* with the 18px line of its text, the 28px of the bar */
+}
+
+/* New: what is used most in a journal, so the one filled button of the header. */
+.journal-header .journal-new-button {
+    -fx-background-color: -Secondary-05;
+    -fx-background-insets: 0;
+    -fx-background-radius: 5;
+    -fx-text-fill: -Grey-White;
+    -fx-font-family: "Noto Sans SemiBold";
+    -fx-font-size: 13px;
+    -fx-content-display: left;
+    -fx-graphic-text-gap: 6;
+    -fx-padding: 0 12 0 10;
+    -fx-min-height: 28;
+    -fx-pref-height: 28;
+    -fx-max-height: 28;
+}
+
+.journal-header .journal-new-button:hover {
+    -fx-background-color: -Secondary-04;
+}
+
+.journal-header .journal-new-button:armed {
+    -fx-background-color: -Secondary-06;
+}
+
+.journal-header .journal-new-button:focus-visible {
+    -fx-background-color: #8AB4F8, -Grey-White, -Secondary-05;
+    -fx-background-insets: -3, -1, 0;
+    -fx-background-radius: 8, 6, 5;
+}
+
+.journal-header .journal-new-button .plus-symbol {
+    -fx-background-color: -Grey-White;
+    -fx-min-width: 11;
+    -fx-pref-width: 11;
+    -fx-max-width: 11;
+    -fx-min-height: 11;
+    -fx-pref-height: 11;
+    -fx-max-height: 11;
+}
+
+/* The journal's name: plain text until the pointer or the keyboard is on it, then a field. */
+.journal-header .journal-name-field {
+    -fx-background-color: transparent, transparent;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 5, 4;
+    -fx-border-width: 0;
+    -fx-text-fill: -Grey-12;
+    -fx-prompt-text-fill: -Grey-7;
+    -fx-highlight-fill: -Secondary-02;
+    -fx-highlight-text-fill: -Grey-12;
+    -fx-font-family: "Noto Sans SemiBold";
+    -fx-font-size: 14px;
+    -fx-alignment: center;
+    -fx-padding: 0 8 0 8;
+    -fx-min-width: 120;
+    -fx-pref-width: 220;
+    -fx-max-width: 220;
+    -fx-min-height: 28;
+    -fx-pref-height: 28;
+    -fx-max-height: 28;
+}
+
+.journal-header .journal-name-field:hover {
+    -fx-background-color: -Grey-5, -Grey-White;
+}
+
+.journal-header .journal-name-field:focused {
+    -fx-background-color: #8AB4F8, -Grey-White;
+    -fx-background-insets: 0, 2;
+    -fx-background-radius: 5, 3;
+}
+
+/* The partner control of a journal that shows one thing: its partner's name and a drop arrow, after the journal's name. */
+.journal-header .partner-journal-menu {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 5;
+    -fx-padding: 0 4 0 4;
+    -fx-min-height: 28;
+    -fx-pref-height: 28;
+    -fx-max-height: 28;
+}
+
+.journal-header .partner-journal-menu:hover,
+.journal-header .partner-journal-menu:showing {
+    -fx-background-color: -Grey-3;
+}
+
+.journal-header .partner-journal-menu > .label {
+    -fx-text-fill: -Grey-10;
+    -fx-font-family: "Noto Sans";
+    -fx-font-size: 13px;
+}
+
+.journal-header .partner-journal-menu > .arrow-button > .arrow {
+    -fx-background-color: -Grey-9;
+}
+
+/* The coordinates of the whole journal: the plate takes the hover, the button is its own glyph. */
+.journal-header .coordinate-plate {
+    -fx-background-color: transparent;
+    -fx-background-radius: 5;
+    -fx-min-width: 28;
+    -fx-pref-width: 28;
+    -fx-max-width: 28;
+    -fx-min-height: 28;
+    -fx-pref-height: 28;
+    -fx-max-height: 28;
+}
+
+.journal-header .coordinate-plate:hover {
+    -fx-background-color: -Grey-3;
+}
+
+.journal-header .coordinate.menu-button,
+.journal-header .coordinate.menu-button:filter-showing,
+.journal-header .coordinate.menu-button:armed,
+.journal-header .coordinate.menu-button:showing {
+    -fx-background-color: -Grey-10;
+}
+
+.journal-header .coordinate.menu-button:filter-set,
+.journal-header .coordinate.override.menu-button {
+    -fx-background-color: #ff9100;
+}
+
+/* The bar of icons: a light rail of 40px plates, the open tray's plate tinted in the window blue. */
+.journal-side-bar {
+    -fx-background-color: -Grey-2;
+    -fx-border-color: transparent -Grey-4 transparent transparent;
+    -fx-border-width: 0 1 0 0;
+    -fx-alignment: top-center;
+    -fx-spacing: 4;
+    -fx-padding: 8 7 8 8; /* with the rule at its edge, 56px across */
+}
+
+.journal-side-bar > .button,
+.journal-side-bar > .toggle-button,
+.journal-side-bar > .button.home-button {
+    -fx-background-radius: 8;
+    -fx-padding: 0;
+    -fx-min-width: 40;
+    -fx-pref-width: 40;
+    -fx-max-width: 40;
+    -fx-min-height: 40;
+    -fx-pref-height: 40;
+    -fx-max-height: 40;
+}
+
+.journal-side-bar .toggle-button:hover,
+.journal-side-bar .button:hover {
+    -fx-background-color: -Grey-3;
+}
+
+.journal-side-bar .toggle-button:selected,
+.journal-side-bar .button:selected {
+    -fx-background-color: -Secondary-01;
+}
+
+.journal-side-bar .toggle-button:selected:hover,
+.journal-side-bar .button:selected:hover {
+    -fx-background-color: -Secondary-02;
+}
+
+.journal-side-bar .toggle-button:focus-visible,
+.journal-side-bar .button:focus-visible {
+    -fx-border-color: #8AB4F8;
+    -fx-border-width: 2;
+    -fx-border-radius: 8;
+}
+
+.journal-side-bar .toggle-button .icon,
+.journal-side-bar .button .icon,
+.journal-side-bar .toggle-button:hover .icon,
+.journal-side-bar .button:hover .icon {
+    -fx-background-color: -Grey-10;
+}
+
+.journal-side-bar .toggle-button:selected .icon,
+.journal-side-bar .button:selected .icon {
+    -fx-background-color: -Secondary-06;
+}
+
+/* The rules between the bar's groups: short, in the middle of the bar. */
+.journal-side-bar > .divider {
+    -fx-background-color: -Grey-4;
+    -fx-min-width: 28;
+    -fx-pref-width: 28;
+    -fx-max-width: 28;
+}
+
+/* The counts riding the icons, in the window blue on the light bar, whether or not their tray is open. */
+.journal-side-bar .toggle-button .change-count-badge,
+.journal-side-bar .toggle-button .window-count-badge,
+.journal-side-bar .toggle-button:selected .window-count-badge {
+    -fx-background-color: -Secondary-06;
+    -fx-text-fill: -Grey-White;
+}
+
+/* The track of the progress ring, drawn for a dark bar in the FXML. */
+.journal-side-bar .progress-graphic Circle {
+    -fx-stroke: -Grey-4;
 }

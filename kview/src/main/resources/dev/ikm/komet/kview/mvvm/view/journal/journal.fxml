@@ -6,41 +6,49 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.Group?>
 <?import javafx.scene.control.Button?>
-<?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.ContextMenu?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.Menu?>
 <?import javafx.scene.control.MenuButton?>
 <?import javafx.scene.control.MenuItem?>
+<?import javafx.scene.control.TextField?>
 <?import javafx.scene.control.ToggleButton?>
 <?import javafx.scene.control.ToggleGroup?>
 <?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.image.ImageView?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.HeaderBar?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.shape.Arc?>
 <?import javafx.scene.shape.Circle?>
-<?import javafx.scene.shape.Rectangle?>
 <?import javafx.scene.shape.SVGPath?>
 
 <?import javafx.scene.control.SeparatorMenuItem?>
 <BorderPane fx:id="journalRootPane" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" xmlns="http://javafx.com/javafx/24.0.1" xmlns:fx="http://javafx.com/fxml/1" fx:controller="dev.ikm.komet.kview.mvvm.view.journal.JournalController">
-   <center>
-      <BorderPane prefHeight="485.0" prefWidth="544.0" BorderPane.alignment="CENTER">
-         <top>
-            <HBox fx:id="projectBarHBox" prefHeight="100.0" prefWidth="200.0" styleClass="project-bar" BorderPane.alignment="CENTER">
+   <top>
+      <!-- The journal's header. Where the platform lets a window draw into its own title bar (a stage of
+           the EXTENDED style), this is the title bar, and the window's buttons sit at its end; elsewhere
+           it is a bar under the title bar. The controller's setMenuBar puts the menu bar after the icon. -->
+      <HeaderBar fx:id="journalHeaderBar" styleClass="journal-header" BorderPane.alignment="CENTER">
+         <left>
+            <HBox fx:id="headerLeftBox" styleClass="journal-header-left">
                <children>
-                  <MenuButton fx:id="coordinatesMenuButton" contentDisplay="GRAPHIC_ONLY" styleClass="coordinate">
-                     <items>
-                        <Menu fx:id="windowCoordinates" mnemonicParsing="false" text="Coordinates" />
-                     </items>
-                     <tooltip><Tooltip text="Coordinates" /></tooltip>
-                  </MenuButton>
-                  <Button fx:id="addButton" mnemonicParsing="false" onAction="#popupAddContextMenu" text="Button">
+                  <ImageView fx:id="appIconView" fitHeight="18.0" fitWidth="18.0" pickOnBounds="true" preserveRatio="true" smooth="true">
+                     <HBox.margin>
+                        <Insets right="6.0" />
+                     </HBox.margin>
+                  </ImageView>
+                  <Region fx:id="headerNewDivider" styleClass="journal-header-divider">
+                     <HBox.margin>
+                        <Insets left="8.0" right="10.0" />
+                     </HBox.margin>
+                  </Region>
+                  <Button fx:id="addButton" mnemonicParsing="false" onAction="#popupAddContextMenu" styleClass="journal-new-button" text="New">
                      <graphic>
-                        <Region focusTraversable="true">
+                        <Region>
                            <styleClass>
                               <String fx:value="plus-symbol" />
                               <String fx:value="icon" />
@@ -111,38 +119,47 @@
                         </ContextMenu>
                      </contextMenu>
                   </Button>
-                  <Rectangle fill="DODGERBLUE" height="32.0" stroke="BLACK" strokeType="INSIDE" styleClass="vertical-divider" width="1.0" />
-                  <ComboBox fx:id="journalComboBox" prefWidth="200.0" promptText="Journal name" styleClass="combo-box-drop">
-                     <opaqueInsets>
-                        <Insets />
-                     </opaqueInsets>
-                  </ComboBox>
-                  <Rectangle fill="DODGERBLUE" height="32.0" stroke="BLACK" strokeType="INSIDE" styleClass="vertical-divider" width="1.0" />
-                  <Button mnemonicParsing="false" text="Button">
-                     <graphic>
-                        <Region prefHeight="200.0" prefWidth="200.0">
-                           <styleClass>
-                              <String fx:value="notepad-symbol" />
-                              <String fx:value="icon" />
-                           </styleClass>
-                        </Region>
-                     </graphic>
-                     <tooltip><Tooltip text="Journal Notes" /></tooltip>
-                  </Button>
-                  <Button mnemonicParsing="false" text="Button">
-                     <graphic>
-                        <Region prefHeight="200.0" prefWidth="200.0">
-                           <styleClass>
-                              <String fx:value="icon" />
-                              <String fx:value="comment" />
-                           </styleClass>
-                        </Region>
-                     </graphic>
-                     <tooltip><Tooltip text="Journal Comments" /></tooltip>
-                  </Button>
                </children>
             </HBox>
-         </top>
+         </left>
+         <center>
+            <!-- No wider than its content, so the header centres it on the whole window rather than on
+                 the space the two sides leave. The partner control of a journal with a body goes after
+                 the name. -->
+            <HBox fx:id="journalNameBox" maxWidth="-Infinity" styleClass="journal-header-center">
+               <children>
+                  <TextField fx:id="journalNameField" promptText="Journal name" styleClass="journal-name-field" />
+               </children>
+            </HBox>
+         </center>
+         <right>
+            <HBox fx:id="headerRightBox" styleClass="journal-header-right">
+               <children>
+                  <!-- The coordinate button is shaped as its own glyph, so the hover plate is this wrapper. -->
+                  <StackPane styleClass="coordinate-plate">
+                     <children>
+                        <MenuButton fx:id="coordinatesMenuButton" contentDisplay="GRAPHIC_ONLY" styleClass="coordinate">
+                           <items>
+                              <Menu fx:id="windowCoordinates" mnemonicParsing="false" text="Coordinates" />
+                           </items>
+                           <tooltip><Tooltip text="Coordinates" /></tooltip>
+                        </MenuButton>
+                     </children>
+                  </StackPane>
+                  <!-- Sets the journal's own control apart from the window's buttons after it; shown only
+                       where the window has buttons at this end of the header. -->
+                  <Region fx:id="headerWindowButtonsDivider" styleClass="journal-header-divider">
+                     <HBox.margin>
+                        <Insets left="12.0" right="2.0" />
+                     </HBox.margin>
+                  </Region>
+               </children>
+            </HBox>
+         </right>
+      </HeaderBar>
+   </top>
+   <center>
+      <BorderPane prefHeight="485.0" prefWidth="544.0" BorderPane.alignment="CENTER">
          <center>
             <BorderPane BorderPane.alignment="CENTER">
                <center>
