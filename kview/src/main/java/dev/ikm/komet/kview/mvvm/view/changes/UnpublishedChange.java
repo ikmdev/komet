@@ -331,7 +331,7 @@ public record UnpublishedChange(long nid, Entity<?> entity, long rootNid, Type t
      * invalidated only by writes to that nid, so a description added to a concept after the
      * concept was first looked up (the usual order in a new-concept window) never reaches it. A
      * description whose only version was discarded stays in the store with no versions and is
-     * passed over, since the calculator refuses it ({@code No versions for: SemanticRecord}).
+     * passed over: it has no text.
      */
     static String text(long nid, String fallback, ViewCalculator calculator) {
         MutableList<SemanticEntity> descriptions = Lists.mutable.empty();
