@@ -9054,7 +9054,8 @@ Styling a context menu for kview ui/ux controls
     -fx-text-fill: -uc-text-muted;
 }
 
-/* ---- The tree: component headings and, indented under them, their changes ---- */
+/* ---- The tree: a section for each reach, the modules written in under it, a module's component
+        headings and, indented under them, their changes ---- */
 
 .unpublished-changes-container .changes-tree-view {
     -fx-background-color: -uc-surface;
@@ -9062,10 +9063,14 @@ Styling a context menu for kview ui/ux controls
     -fx-padding: 4 0 4 0;
 }
 
+/* The tree steps no level in: a section, a module and a component heading all start at the tray's
+   left edge and are told apart by how they are drawn, and a change's row steps itself in under its
+   component (UnpublishedChangesController.NESTING_INDENT). Stepping the three headings in as well
+   would take a fifth of the tray's width from the names. */
 .unpublished-changes-container .changes-tree-view .tree-cell {
     -fx-background-color: transparent;
     -fx-padding: 0;
-    -fx-indent: 14;
+    -fx-indent: 0;
 }
 
 /* Only rows with content get the hairline under them; empty cells fill the rest of the tree. */
@@ -9076,6 +9081,21 @@ Styling a context menu for kview ui/ux controls
 
 .unpublished-changes-container .changes-tree-view .tree-cell:change-row {
     -fx-background-color: -uc-surface-row;
+}
+
+/* A section, one for each reach: a band across the tray, the heaviest row in the list. */
+.unpublished-changes-container .changes-tree-view .tree-cell:section-row {
+    -fx-background-color: -uc-surface-tint;
+    -fx-border-color: -uc-line;
+    -fx-border-width: 0 0 1 0;
+}
+
+/* A module under its section: lighter than the band, with a rule under it that its component
+   headings sit below. */
+.unpublished-changes-container .changes-tree-view .tree-cell:module-row {
+    -fx-background-color: -uc-surface;
+    -fx-border-color: -uc-line;
+    -fx-border-width: 0 0 1 0;
 }
 
 .unpublished-changes-container .changes-tree-view .tree-cell:filled:hover {
@@ -9124,6 +9144,44 @@ Styling a context menu for kview ui/ux controls
    badge lines up. */
 .tree-cell:group-row .unpublished-row {
     -fx-padding: 8 8 8 0;
+}
+
+/* A section and a module have the same gutter and fold arrow as a component heading. */
+.tree-cell:section-row .unpublished-row {
+    -fx-padding: 7 8 7 0;
+}
+
+.tree-cell:module-row .unpublished-row {
+    -fx-padding: 6 8 6 0;
+}
+
+/* The reach, over who gets the section's changes once they are published. A heading wraps onto a
+   second line when the tray is too narrow for it at a larger text size. */
+.unpublished-row .heading-text {
+    -fx-spacing: 1;
+}
+
+.tree-cell:section-row .unpublished-row .heading-title {
+    -fx-font-size: 1.083333em; /* 13px */
+    -fx-font-weight: 700;
+    -fx-text-fill: -uc-text;
+    -fx-text-overrun: ellipsis;
+}
+
+.unpublished-row .heading-says {
+    -fx-font-size: 0.916667em; /* 11px */
+    -fx-text-fill: -uc-text-muted;
+    -fx-text-overrun: ellipsis;
+}
+
+/* The module's name: where the changes under it are published. For shared and local changes it is
+   a document's own. A name with no space to wrap at, as a file's path is, gives way in the middle,
+   where its folders are, and keeps its end, where the document's name is. */
+.tree-cell:module-row .unpublished-row .heading-title {
+    -fx-font-size: 1em; /* 12px */
+    -fx-font-weight: 600;
+    -fx-text-fill: -uc-text-pattern;
+    -fx-text-overrun: center-ellipsis;
 }
 
 /* The fold arrow's click target: the old 10 px padding plus the 7 px triangle, with the triangle
@@ -9335,36 +9393,18 @@ Styling a context menu for kview ui/ux controls
     -fx-background-color: -uc-surface;
 }
 
-/* Two lines above the note. "Written in <module>": the module the listed changes are written in,
-   or how many modules, which is where each is published; shown while anything is listed. Then
-   "Publish to <path>": the path, a quiet combo box that reads as text until hovered. One line
-   could not show a module's name and a path's in full at the tray's width. */
-.unpublished-changes-container .publish-to-lines {
-    -fx-spacing: 2;
-}
-
+/* One line above the note, "Publish to <path>": the path, a quiet combo box that reads as text
+   until hovered. The module is not chosen here: each change is published in the module the list
+   shows it under. */
 .unpublished-changes-container .publish-to-line {
     -fx-alignment: center-left;
     -fx-spacing: 2;
 }
 
-/* The two lines' labels are one width, so the module and the path start at the same place. */
 .unpublished-changes-container .publish-to-label {
     -fx-font-size: 1em; /* 12px */
     -fx-text-fill: -uc-text-muted;
     -fx-padding: 0 4 0 0;
-    -fx-min-width: 5.5em; /* 66px */
-    -fx-pref-width: 5.5em;
-}
-
-/* The module's name, in the weight and place of the path's: the left padding is the combo box's
-   border and its cell's padding. */
-.unpublished-changes-container .publish-to-modules {
-    -fx-padding: 2 4 2 6;
-    -fx-text-fill: -uc-text;
-    -fx-font-size: 1em; /* 12px */
-    -fx-font-weight: 600;
-    -fx-text-overrun: ellipsis;
 }
 
 .unpublished-changes-container .quiet-combo-box {

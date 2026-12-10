@@ -40,6 +40,7 @@ import dev.ikm.tinkar.entity.EntityVersion;
 import dev.ikm.tinkar.entity.PatternVersionRecord;
 import dev.ikm.tinkar.entity.SemanticVersionRecord;
 import dev.ikm.tinkar.entity.StampEntity;
+import dev.ikm.tinkar.entity.boundary.Reach;
 import dev.ikm.tinkar.entity.transaction.CancelTransactionTask;
 import dev.ikm.tinkar.entity.transaction.CancelVersionTask;
 import dev.ikm.tinkar.entity.transaction.CommitTransactionTask;
@@ -51,7 +52,6 @@ import dev.ikm.tinkar.events.EvtBusFactory;
 import dev.ikm.tinkar.events.FrameworkTopics;
 import dev.ikm.tinkar.events.Subscriber;
 import dev.ikm.tinkar.terms.ConceptFacade;
-import dev.ikm.tinkar.terms.EntityFacade;
 import dev.ikm.tinkar.terms.KernelPattern;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
@@ -62,12 +62,15 @@ import javafx.beans.property.ReadOnlyIntegerWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
+import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
+import javafx.scene.Node;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
@@ -92,6 +95,8 @@ import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -104,15 +109,18 @@ import java.util.function.Consumer;
 
 /**
  * The journal sidebar's unpublished-changes tray: every component with a version saved in an
- * open {@link Transaction}, grouped under the component it is on (a concept or a pattern), and
- * nested under the listed change it is on in turn (a dialect under its description), with a
- * footer that names the modules the changes are written in, which is where each is published
- * ({@link PublishStamps}), and the path to publish on, and publishes (commits) or discards
- * (cancels) them all. Every row leads with the component's {@link KonceptBadge}: its identicon
- * tells two components of the same name apart. A group's or a row's menu publishes or discards
- * just that, or opens the component in its window; a double-click on a row opens the review
- * window ({@link ChangeReviewKlWindow}) on the row's component, which steps through the
- * components in the tray's order.
+ * open {@link Transaction}, in sections by reach ({@link UnpublishedSection}): ubiquitous, shared
+ * and local, each saying who gets its changes once they are published. Under a section are the
+ * modules its changes are written in ({@link UnpublishedModule}), which is where each is published
+ * ({@link PublishStamps}); for shared and local changes a module is a document's own. Under a
+ * module the changes are grouped under the component each is on (a concept or a pattern), and
+ * nested under the listed change it is on in turn (a dialect under its description). The footer
+ * has the path to publish on, and publishes (commits) or discards (cancels) everything listed.
+ * Every component's row leads with its {@link KonceptBadge}: its identicon tells two components
+ * of the same name apart. The menu of a section, a module, a group or a row publishes or discards
+ * just that, and a group's or a row's opens the component in its window; a double-click on a
+ * component's row opens the review window ({@link ChangeReviewKlWindow}) on it, which steps
+ * through the components in the tray's order.
  * <p>
  * The tree follows the store: it is rebuilt when any entity is written and when any transaction
  * commits, and again each time the tray slides out ({@link #refresh()}).
@@ -121,8 +129,17 @@ public class UnpublishedChangesController {
 
     private static final Logger LOG = LoggerFactory.getLogger(UnpublishedChangesController.class);
 
+    private static final PseudoClass SECTION_ROW = PseudoClass.getPseudoClass("section-row");
+    private static final PseudoClass MODULE_ROW = PseudoClass.getPseudoClass("module-row");
     private static final PseudoClass GROUP_ROW = PseudoClass.getPseudoClass("group-row");
     private static final PseudoClass CHANGE_ROW = PseudoClass.getPseudoClass("change-row");
+
+    /**
+     * How far a change's row steps in under the row it is on. The headings above it (section,
+     * module, component) all start at the tray's left edge and are told apart by how they are
+     * drawn: stepping each of them in as well would take a fifth of the tray's width from the names.
+     */
+    private static final double NESTING_INDENT = 14;
 
     @FXML
     private Label countLabel;
@@ -132,14 +149,6 @@ public class UnpublishedChangesController {
 
     @FXML
     private VBox emptyStateBox;
-
-    /** The module the changes are written in, or how many modules when they are in more than one. */
-    @FXML
-    private Label modulesLabel;
-
-    /** The "Written in" line the modules are on; it is not shown when nothing is listed. */
-    @FXML
-    private HBox modulesLine;
 
     @FXML
     private ComboBox<ConceptEntity> pathComboBox;
@@ -175,21 +184,34 @@ public class UnpublishedChangesController {
 
     private final Subscriber<CommitEvent> commitSubscriber = _ -> scheduleRefresh();
 
-    /** The changes shown, flat; the tree groups them. */
+    /** The changes shown, flat; the tree sections and groups them. */
     private List<UnpublishedChange> changes = List.of();
 
-    /** The groups shown, in the tree's order; the review window steps through them. */
-    private List<UnpublishedGroup> groups = List.of();
+    /**
+     * The component headings shown, in the tree's order through every section; the review window
+     * steps through them.
+     */
+    private List<Heading> headings = List.of();
+
+    /** Each heading's tree item, which the review window selects. */
+    private final Map<Heading.Key, TreeItem<UnpublishedRow>> headingItems = new HashMap<>();
 
     /** The review window while it is open. */
     private ChangeReviewKlWindow reviewWindow;
 
-    /** The component on the review page, and where it was among the groups when shown. */
-    private long reviewedNid;
+    /** The heading on the review page, and where it was among the headings when shown. */
+    private Heading.Key reviewedKey;
     private int reviewedIndex;
 
+    /**
+     * Sections and modules the user folded; a rebuilt tree folds them again. They start unfolded,
+     * so every reach with changes shows what is written in it.
+     */
+    private final Set<Reach> foldedSections = EnumSet.noneOf(Reach.class);
+    private final Set<Long> foldedModules = new HashSet<>();
+
     /** Groups the user unfolded; a rebuilt tree unfolds them again. Groups start folded. */
-    private final Set<Long> expandedGroups = new HashSet<>();
+    private final Set<Heading.Key> expandedGroups = new HashSet<>();
 
     /**
      * Rows under a heading the user folded; a rebuilt tree folds them again. They start
@@ -198,9 +220,6 @@ public class UnpublishedChangesController {
     private final Set<Long> foldedRows = new HashSet<>();
 
     private final TreeItem<UnpublishedRow> treeRoot = new TreeItem<>();
-
-    /** Says where each change is published; its text follows the changes listed. */
-    private final Tooltip modulesTooltip = new Tooltip();
 
     /**
      * @param viewProperties the journal's view, on which the rows' description texts are read
@@ -265,7 +284,7 @@ public class UnpublishedChangesController {
      * The "Publish to" line's path: the leaf paths of the view, in a quiet combo box that starts on
      * the journal's edit coordinate (its default path). The path chosen applies to everything listed
      * when it is published. The module is not chosen here: each change is published in the module it
-     * is written in, which the "Written in" line above it names ({@link #showModules}).
+     * is written in, which the tree names above it ({@link UnpublishedModule}).
      */
     private void setupPublishTo() {
         StringConverter<ConceptEntity> byDescription = new StringConverter<>() {
@@ -288,8 +307,6 @@ public class UnpublishedChangesController {
             }
         });
         pathComboBox.setTooltip(new Tooltip("Change the path to publish on"));
-        modulesLabel.setTooltip(modulesTooltip);
-        showModules(List.of());
 
         ObservableEditCoordinate editCoordinate = viewProperties.nodeView().editCoordinate();
         ConceptFacade defaultPath = editCoordinate.defaultPathProperty().get();
@@ -303,30 +320,6 @@ public class UnpublishedChangesController {
                 select(pathComboBox, defaultPath);
             });
         });
-    }
-
-    /**
-     * Says in the "Written in" line where the listed changes are published: the name of the module
-     * they are written in, or how many modules when they are in more than one, with each module and
-     * its count of changes in the tooltip. With nothing listed the line is not shown.
-     *
-     * @param modules the modules the listed changes are written in
-     */
-    private void showModules(List<PublishStamps.Module> modules) {
-        boolean any = !modules.isEmpty();
-        modulesLine.setVisible(any);
-        modulesLine.setManaged(any);
-        modulesLabel.setText(PublishStamps.line(modules));
-        modulesTooltip.setText(PublishStamps.detail(modules));
-    }
-
-    /** The modules the changes are written in, by name; read off the FX thread with the changes. */
-    private List<PublishStamps.Module> writtenIn(List<UnpublishedChange> collected) {
-        List<PublishStamps.Module> modules = new ArrayList<>();
-        PublishStamps.modulesOf(collected.stream().map(UnpublishedChange::entity).toList()).forEach((module, changes) ->
-                modules.add(new PublishStamps.Module(UnpublishedChange.text(module, "Unnamed", viewProperties.calculator()), changes)));
-        modules.sort(Comparator.comparing(PublishStamps.Module::name, String.CASE_INSENSITIVE_ORDER));
-        return modules;
     }
 
     private List<ConceptEntity> sortedByName(Collection<ConceptEntity> concepts) {
@@ -366,11 +359,11 @@ public class UnpublishedChangesController {
         long request = refreshes.next();
         TinkExecutor.threadPool().execute(() -> {
             List<UnpublishedChange> collected = collect();
-            List<UnpublishedGroup> groups = UnpublishedGroup.groupsOf(collected, viewProperties.calculator());
-            List<PublishStamps.Module> modules = writtenIn(collected);
+            // Each module's reach is read from the store, so the sections are worked out here too.
+            List<UnpublishedSection> sections = UnpublishedSection.sectionsOf(collected, viewProperties.calculator());
             Platform.runLater(() -> {
                 if (refreshes.accept(request)) {
-                    show(collected, groups, modules);
+                    show(collected, sections);
                 }
             });
         });
@@ -407,29 +400,37 @@ public class UnpublishedChangesController {
         return new ArrayList<>(byNid.values());
     }
 
-    private void show(List<UnpublishedChange> collected, List<UnpublishedGroup> groups, List<PublishStamps.Module> modules) {
+    private void show(List<UnpublishedChange> collected, List<UnpublishedSection> sections) {
         changes = collected;
-        this.groups = groups;
-        showModules(modules);
+        List<Heading> shown = new ArrayList<>();
+        headingItems.clear();
         List<TreeItem<UnpublishedRow>> items = new ArrayList<>();
-        for (UnpublishedGroup group : groups) {
-            TreeItem<UnpublishedRow> item = new RowItem(group);
-            for (UnpublishedChange row : group.rows()) {
-                item.getChildren().add(itemOf(row));
-            }
-            item.setExpanded(expandedGroups.contains(group.nid()));
-            item.expandedProperty().subscribe(expanded -> {
-                if (expanded) {
-                    expandedGroups.add(group.nid());
-                } else {
-                    expandedGroups.remove(group.nid());
+        for (UnpublishedSection section : sections) {
+            TreeItem<UnpublishedRow> sectionItem = new RowItem(section);
+            for (UnpublishedModule module : section.modules()) {
+                TreeItem<UnpublishedRow> moduleItem = new RowItem(module);
+                for (UnpublishedGroup group : module.groups()) {
+                    Heading heading = new Heading(module, group);
+                    TreeItem<UnpublishedRow> groupItem = new RowItem(group);
+                    for (UnpublishedChange row : group.rows()) {
+                        groupItem.getChildren().add(itemOf(row));
+                    }
+                    keepFold(groupItem, heading.key(), expandedGroups, true);
+                    moduleItem.getChildren().add(groupItem);
+                    headingItems.put(heading.key(), groupItem);
+                    shown.add(heading);
                 }
-            });
-            items.add(item);
+                keepFold(moduleItem, module.nid(), foldedModules, false);
+                sectionItem.getChildren().add(moduleItem);
+            }
+            keepFold(sectionItem, section.reach(), foldedSections, false);
+            items.add(sectionItem);
         }
         treeRoot.getChildren().setAll(items);
+        headings = List.copyOf(shown);
         changeCount.set(collected.size());
-        groupCount.set(groups.size());
+        // A component with changes written in two modules has two headings, and is one component.
+        groupCount.set((int) shown.stream().mapToLong(heading -> heading.group().nid()).distinct().count());
         followReview();
     }
 
@@ -440,28 +441,42 @@ public class UnpublishedChangesController {
             item.getChildren().add(itemOf(child));
         }
         if (!row.children().isEmpty()) {
-            item.setExpanded(!foldedRows.contains(row.nid()));
-            item.expandedProperty().subscribe(expanded -> {
-                if (expanded) {
-                    foldedRows.remove(row.nid());
-                } else {
-                    foldedRows.add(row.nid());
-                }
-            });
+            // Unfolded to start with, so an unfolded group shows everything on its component at once.
+            keepFold(item, row.nid(), foldedRows, false);
         }
         return item;
+    }
+
+    /**
+     * Folds or unfolds an item as the user last left it, and from then on keeps what they do to it.
+     *
+     * @param item         the item
+     * @param key          what the item is, from one rebuilt tree to the next
+     * @param changed      the keys of the items the user changed from how they start
+     * @param startsFolded true for an item that starts folded, false for one that starts unfolded
+     */
+    private static <K> void keepFold(TreeItem<UnpublishedRow> item, K key, Set<K> changed, boolean startsFolded) {
+        item.setExpanded(changed.contains(key) == startsFolded);
+        item.expandedProperty().subscribe(expanded -> {
+            if (expanded == startsFolded) {
+                changed.add(key);
+            } else {
+                changed.remove(key);
+            }
+        });
     }
 
     // ---- Review window ------------------------------------------------------------------------
 
     /**
      * Opens the review window, or fronts it, on the row's component: a group itself, or the
-     * group a change is under.
+     * group a change is under. A section and a module are not components, and have no page.
      */
     private void review(UnpublishedRow row) {
         int index = switch (row) {
-            case UnpublishedGroup group -> indexOfGroup(group.nid());
-            case UnpublishedChange change -> indexOfGroupContaining(change.nid());
+            case UnpublishedGroup group -> indexOfHeading(group);
+            case UnpublishedChange change -> indexOfHeadingContaining(change.nid());
+            case UnpublishedSection _, UnpublishedModule _ -> -1;
         };
         if (index < 0) {
             return;
@@ -483,20 +498,21 @@ public class UnpublishedChangesController {
      * built here rather than off it.
      */
     private void showInReview(int index) {
-        UnpublishedGroup group = groups.get(index);
-        int total = groups.size();
+        Heading heading = headings.get(index);
+        UnpublishedGroup group = heading.group();
+        int total = headings.size();
         int changeTotal = changes.size();
-        reviewedNid = group.nid();
+        reviewedKey = heading.key();
         reviewedIndex = index;
         ViewCalculator calculator = viewProperties.calculator();
         List<ChangeDiff> diffs = group.changes().stream().map(change -> ChangeDiff.of(change, calculator)).toList();
         String author = diffs.isEmpty() ? "" : calculator.getDescriptionTextOrNid(diffs.getFirst().after().authorNid());
         reviewWindow.show(new ChangeReviewKlWindow.Page(group, diffs, index, total, changeTotal, author));
-        selectGroupRow(group.nid());
+        selectHeadingRow(heading.key());
     }
 
     /**
-     * Keeps the open review window on the rebuilt tree: the same component when it is still
+     * Keeps the open review window on the rebuilt tree: the same heading when it is still
      * listed (its changes may differ), else the one now at its place, or the last; nothing left
      * closes the window.
      */
@@ -504,27 +520,40 @@ public class UnpublishedChangesController {
         if (reviewWindow == null) {
             return;
         }
-        if (groups.isEmpty()) {
+        if (headings.isEmpty()) {
             closeReview();
             return;
         }
-        int index = indexOfGroup(reviewedNid);
-        showInReview(index < 0 ? Math.min(reviewedIndex, groups.size() - 1) : index);
+        int index = indexOfHeading(reviewedKey);
+        showInReview(index < 0 ? Math.min(reviewedIndex, headings.size() - 1) : index);
     }
 
-    private int indexOfGroup(long nid) {
-        for (int i = 0; i < groups.size(); i++) {
-            if (groups.get(i).nid() == nid) {
+    private int indexOfHeading(Heading.Key key) {
+        for (int i = 0; i < headings.size(); i++) {
+            if (headings.get(i).key().equals(key)) {
                 return i;
             }
         }
         return -1;
     }
 
-    /** The group listing the change with the nid, at any depth under its heading. */
-    private int indexOfGroupContaining(long nid) {
-        for (int i = 0; i < groups.size(); i++) {
-            for (UnpublishedChange change : groups.get(i).changes()) {
+    /**
+     * The heading a row shows. The row's group is the one the heading was built with, so it is
+     * found as that object: a component with changes written in two modules has two groups.
+     */
+    private int indexOfHeading(UnpublishedGroup group) {
+        for (int i = 0; i < headings.size(); i++) {
+            if (headings.get(i).group() == group) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** The heading listing the change with the nid, at any depth under it; a change is under one. */
+    private int indexOfHeadingContaining(long nid) {
+        for (int i = 0; i < headings.size(); i++) {
+            for (UnpublishedChange change : headings.get(i).group().changes()) {
                 if (change.nid() == nid) {
                     return i;
                 }
@@ -533,14 +562,17 @@ public class UnpublishedChangesController {
         return -1;
     }
 
-    private void selectGroupRow(long nid) {
-        for (TreeItem<UnpublishedRow> item : treeRoot.getChildren()) {
-            if (item.getValue().nid() == nid) {
-                changesTreeView.getSelectionModel().select(item);
-                changesTreeView.scrollTo(changesTreeView.getRow(item));
-                return;
-            }
+    /** Selects the heading's row, unfolding the module and the section above it so it shows. */
+    private void selectHeadingRow(Heading.Key key) {
+        TreeItem<UnpublishedRow> item = headingItems.get(key);
+        if (item == null) {
+            return;
         }
+        for (TreeItem<UnpublishedRow> above = item.getParent(); above != null && above != treeRoot; above = above.getParent()) {
+            above.setExpanded(true);
+        }
+        changesTreeView.getSelectionModel().select(item);
+        changesTreeView.scrollTo(changesTreeView.getRow(item));
     }
 
     private void closeReview() {
@@ -559,7 +591,7 @@ public class UnpublishedChangesController {
 
         @Override
         public void next() {
-            if (reviewedIndex < groups.size() - 1) {
+            if (reviewedIndex < headings.size() - 1) {
                 showInReview(reviewedIndex + 1);
             }
         }
@@ -603,15 +635,7 @@ public class UnpublishedChangesController {
 
     @FXML
     private void discardAll() {
-        int count = changes.size();
-        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
-                "Discard " + count + (count == 1 ? " unpublished change" : " unpublished changes")
-                        + "? The edits are lost and cannot be recovered.",
-                ButtonType.CANCEL, ButtonType.OK);
-        confirm.setTitle("Discard all changes");
-        confirm.setHeaderText(null);
-        confirm.initOwner(changesTreeView.getScene().getWindow());
-        if (confirm.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) {
+        if (!confirmDiscard("Discard all changes", counted(changes.size(), "unpublished change"))) {
             return;
         }
         List<Callable<?>> tasks = new ArrayList<>();
@@ -619,6 +643,28 @@ public class UnpublishedChangesController {
             tasks.add(new CancelTransactionTask(transaction));
         }
         runTasks(tasks);
+    }
+
+    /**
+     * Asks before changes that are not all in view are discarded.
+     *
+     * @param title the dialog's title
+     * @param what  the changes, counted: "12 unpublished changes"
+     * @return true when the person said to discard them
+     */
+    private boolean confirmDiscard(String title, String what) {
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
+                "Discard " + what + "? The edits are lost and cannot be recovered.",
+                ButtonType.CANCEL, ButtonType.OK);
+        confirm.setTitle(title);
+        confirm.setHeaderText(null);
+        confirm.initOwner(changesTreeView.getScene().getWindow());
+        return confirm.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK;
+    }
+
+    /** A count with its noun: "1 unpublished change", "12 unpublished changes". */
+    private static String counted(int count, String one) {
+        return count + " " + one + (count == 1 ? "" : "s");
     }
 
     private static Set<Long> nidsOf(Collection<UnpublishedChange> changes) {
@@ -759,19 +805,40 @@ public class UnpublishedChangesController {
         runTasks(createDiscardTasks(selection));
     }
 
-    private void open(UnpublishedRow row) {
-        EntityFacade component = switch (row) {
+    /**
+     * Discards a row's changes. A section's or a module's are many and not all in view, so the
+     * person is asked first, as Discard all asks; a component's or a change's are discarded as they
+     * are named in the menu.
+     */
+    private void discardRow(UnpublishedRow row) {
+        List<UnpublishedChange> selection = row.changes();
+        boolean confirmed = switch (row) {
+            case UnpublishedSection section -> confirmDiscard("Discard " + section.reach().word() + " changes",
+                    counted(selection.size(), "unpublished " + section.reach().word() + " change"));
+            case UnpublishedModule module -> confirmDiscard("Discard a module’s changes",
+                    counted(selection.size(), "unpublished change") + " written in " + module.title());
+            case UnpublishedGroup _, UnpublishedChange _ -> true;
+        };
+        if (confirmed) {
+            discard(selection);
+        }
+    }
+
+    /** The component a row opens: a change's own, or a heading's. A section and a module open nothing. */
+    private static Entity<?> componentOf(UnpublishedRow row) {
+        return switch (row) {
             case UnpublishedChange change -> change.entity();
             case UnpublishedGroup group -> group.component();
+            case UnpublishedSection _, UnpublishedModule _ -> null;
         };
+    }
+
+    private void open(UnpublishedRow row) {
+        Entity<?> component = componentOf(row);
         if (component == null) {
             return;
         }
-        UnpublishedChange.Type type = switch (row) {
-            case UnpublishedChange change -> change.type();
-            case UnpublishedGroup group -> group.type();
-        };
-        switch (type) {
+        switch (UnpublishedChange.Type.of(component)) {
             case CONCEPT -> eventBus.publish(journalTopic, new MakeKLWindowEvent(this,
                     MakeKLWindowEvent.OPEN_STANDARD_WINDOW, component, StandardEditorWindows.CONCEPT_WINDOW));
             case PATTERN -> eventBus.publish(journalTopic, new MakeKLWindowEvent(this,
@@ -786,10 +853,7 @@ public class UnpublishedChangesController {
      * with the classic Concept, Pattern or Semantic window.
      */
     private void openClassic(UnpublishedRow row) {
-        EntityFacade component = switch (row) {
-            case UnpublishedChange change -> change.entity();
-            case UnpublishedGroup group -> group.component();
-        };
+        Entity<?> component = componentOf(row);
         if (component == null) {
             return;
         }
@@ -797,18 +861,29 @@ public class UnpublishedChangesController {
                 MakeConceptWindowEvent.OPEN_ENTITY_COMPONENT, component));
     }
 
-    private static List<UnpublishedChange> changesOf(UnpublishedRow row) {
-        return switch (row) {
-            case UnpublishedChange change -> List.of(change);
-            case UnpublishedGroup group -> group.changes();
-        };
-    }
-
     /***************************************************************************
      *                                                                         *
      * Supporting Classes                                                      *
      *                                                                         *
      **************************************************************************/
+
+    /**
+     * A component heading in its place in the tree. A component with changes written in two modules
+     * heads a group under each, so a heading is told apart by its module and its component.
+     *
+     * @param module the module the heading is under
+     * @param group  the component's changes written in that module
+     */
+    private record Heading(UnpublishedModule module, UnpublishedGroup group) {
+
+        /** What a heading is, from one rebuilt tree to the next. */
+        record Key(long moduleNid, long nid) {
+        }
+
+        Key key() {
+            return new Key(module.nid(), group.nid());
+        }
+    }
 
     /**
      * A row's tree item, which is never a leaf, even with nothing under it. The tree cell skin
@@ -829,13 +904,15 @@ public class UnpublishedChangesController {
     }
 
     /**
-     * A tree row. A group: the component's badge, its kind tag (Edited when only semantics on
-     * it changed), the count of semantic changes under it (none for a component changed on its
-     * own), and the menu. A change: the badge over what the component is, the kind tag, and the
-     * menu. The badge is a {@link KonceptBadge} named by the row's title: identicon, kind sigil
-     * and name, so two components of one name are told apart by their identicons, and the row
-     * drags, copies and pops out like a badge anywhere else. Every row keeps the fold gutter so
-     * the badges of one level line up; a row with something under it shows the arrow.
+     * A tree row. A section: the reach over who gets its changes, the count of its changes, and
+     * the menu. A module: its name, the count of the changes written in it, and the menu. A group:
+     * the component's badge, its kind tag (Edited when only semantics on it changed), the count of
+     * semantic changes under it (none for a component changed on its own), and the menu. A change:
+     * the badge over what the component is, the kind tag, and the menu. The badge is a
+     * {@link KonceptBadge} named by the row's title: identicon, kind sigil and name, so two
+     * components of one name are told apart by their identicons, and the row drags, copies and
+     * pops out like a badge anywhere else. Every row keeps the fold gutter so the rows of one
+     * level line up; a row with something under it shows the arrow.
      */
     private final class UnpublishedRowCell extends TreeCell<UnpublishedRow> {
 
@@ -849,6 +926,12 @@ public class UnpublishedChangesController {
         private final StackPane caretHitArea = new StackPane(caret);
         /** The badge over the subtitle; the badge is rebuilt when the row's component changes. */
         private final VBox text = new VBox();
+        /** A section's or a module's heading, in the badge's place: its name, over what a section says. */
+        private final VBox headingText = new VBox();
+        private final Label headingTitle = new Label();
+        private final Label headingSays = new Label();
+        /** What the heading means, in full; its text follows the row. */
+        private final Tooltip headingTooltip = new Tooltip();
         private KonceptBadge badge;
         private long badgeNid = Long.MIN_VALUE;
         private final Label subtitle = new Label();
@@ -857,6 +940,7 @@ public class UnpublishedChangesController {
         private final Button menuButton = new Button();
         private final ContextMenu menu = new ContextMenu();
         private final MenuItem openItem = new MenuItem("Open");
+        private final SeparatorMenuItem openSeparator = new SeparatorMenuItem();
         private final MenuItem publishItem = new MenuItem();
         private final MenuItem discardItem = new MenuItem();
 
@@ -864,6 +948,11 @@ public class UnpublishedChangesController {
             // A cell of no preferred width never widens the tree past its tray: the row takes the
             // tree's width and the labels ellipsize within it.
             setPrefWidth(0);
+            // The cell has no text beside its row. Said so, the cell asks the row how tall it is
+            // at the cell's own width, which a heading that wraps onto a second line needs; left
+            // as it starts, the cell first takes the row's preferred width off the width it asks
+            // with, as if text were to follow the row.
+            setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             // The skin's disclosure node sits at the top of a tall row; an empty, invisible one
             // takes no space, and the row draws its own fold arrow, centred with the rest of it.
             Region noDisclosure = new Region();
@@ -900,6 +989,23 @@ public class UnpublishedChangesController {
             subtitle.setMinWidth(0);
             subtitle.setMaxWidth(Double.MAX_VALUE);
 
+            headingText.getStyleClass().add("heading-text");
+            headingText.setAlignment(Pos.CENTER_LEFT);
+            headingTitle.getStyleClass().add("heading-title");
+            headingSays.getStyleClass().add("heading-says");
+            headingText.getChildren().addAll(headingTitle, headingSays);
+            HBox.setHgrow(headingText, Priority.ALWAYS);
+            // As the text of a component's row: only the heading gives way when the row is narrow.
+            headingText.setMinWidth(0);
+            for (Label line : List.of(headingTitle, headingSays)) {
+                line.setMinWidth(0);
+                line.setMaxWidth(Double.MAX_VALUE);
+                // A heading too long for the tray at a larger text size goes onto a second line
+                // rather than being cut short; only a name with no space to break at gives way.
+                line.setWrapText(true);
+            }
+            Tooltip.install(headingText, headingTooltip);
+
             Region kebab = new Region();
             kebab.getStyleClass().addAll("icon", "kebab-icon");
             menuButton.setGraphic(kebab);
@@ -908,14 +1014,16 @@ public class UnpublishedChangesController {
             menuButton.setOnAction(_ -> menu.show(menuButton, Side.BOTTOM, 0, 0));
 
             menu.getStyleClass().add("klcontext-menu");
-            menu.getItems().addAll(openItem, new SeparatorMenuItem(), publishItem, discardItem);
+            menu.getItems().addAll(openItem, openSeparator, publishItem, discardItem);
             openItem.setOnAction(_ -> open(getItem()));
-            publishItem.setOnAction(_ -> publish(changesOf(getItem())));
-            discardItem.setOnAction(_ -> discard(changesOf(getItem())));
+            publishItem.setOnAction(_ -> publish(getItem().changes()));
+            discardItem.setOnAction(_ -> discardRow(getItem()));
 
-            row.getChildren().addAll(caretHitArea, text, kindTag, count, menuButton);
+            row.getChildren().addAll(caretHitArea, headingText, text, kindTag, count, menuButton);
             row.setOnMouseClicked(event -> {
-                if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2 && getItem() != null) {
+                // A double-click on a section or a module only folds it, which the tree does itself.
+                boolean component = getItem() instanceof UnpublishedGroup || getItem() instanceof UnpublishedChange;
+                if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2 && component) {
                     // Alt + double-click opens the component in its classic window instead
                     if (event.isAltDown()) {
                         openClassic(getItem());
@@ -930,24 +1038,50 @@ public class UnpublishedChangesController {
         @Override
         protected void updateItem(UnpublishedRow item, boolean empty) {
             super.updateItem(item, empty);
+            pseudoClassStateChanged(SECTION_ROW, !empty && item instanceof UnpublishedSection);
+            pseudoClassStateChanged(MODULE_ROW, !empty && item instanceof UnpublishedModule);
             pseudoClassStateChanged(GROUP_ROW, !empty && item instanceof UnpublishedGroup);
             pseudoClassStateChanged(CHANGE_ROW, !empty && item instanceof UnpublishedChange);
             if (empty || item == null) {
                 setGraphic(null);
                 return;
             }
-            // Every row keeps the gutter so the badges of a level line up; only one with something
+            // Every row keeps the gutter so the rows of a level line up; only one with something
             // to fold shows the arrow and takes clicks there.
             boolean folds = switch (item) {
+                case UnpublishedSection _, UnpublishedModule _ -> true;
                 case UnpublishedGroup group -> !group.rows().isEmpty();
                 case UnpublishedChange change -> !change.children().isEmpty();
             };
             caretHitArea.setVisible(folds);
+            HBox.setMargin(caretHitArea, new Insets(0, 0, 0, NESTING_INDENT * depthUnderItsComponent()));
+            boolean heading = item instanceof UnpublishedSection || item instanceof UnpublishedModule;
+            show(headingText, heading);
+            show(text, !heading);
+            show(kindTag, !heading);
+            openItem.setVisible(!heading);
+            openSeparator.setVisible(!heading);
             switch (item) {
+                case UnpublishedSection section -> {
+                    headingTitle.setText(section.title());
+                    headingSays.setText(section.says());
+                    show(headingSays, true);
+                    headingTooltip.setText(section.explanation());
+                    showCount(section.changes().size());
+                    publishItem.setText("Publish the " + section.reach().word() + " changes");
+                    discardItem.setText("Discard the " + section.reach().word() + " changes…");
+                }
+                case UnpublishedModule module -> {
+                    headingTitle.setText(module.title());
+                    show(headingSays, false);
+                    headingTooltip.setText(module.explanation());
+                    showCount(module.changes().size());
+                    publishItem.setText("Publish this module’s changes");
+                    discardItem.setText("Discard this module’s changes…");
+                }
                 case UnpublishedGroup group -> {
                     showBadge(group.nid(), group.title(), group.untitled());
-                    subtitle.setVisible(false);
-                    subtitle.setManaged(false);
+                    show(subtitle, false);
                     showTag(group.headingKind().label(), group.headingKind().name().toLowerCase());
                     int n = group.semanticChanges().size();
                     count.setText(Integer.toString(n));
@@ -960,8 +1094,7 @@ public class UnpublishedChangesController {
                 case UnpublishedChange change -> {
                     showBadge(change.nid(), change.title(), change.untitled());
                     subtitle.setText(change.subtitle());
-                    subtitle.setVisible(change.showsSubtitle());
-                    subtitle.setManaged(change.showsSubtitle());
+                    show(subtitle, change.showsSubtitle());
                     // A subtitle dropped as a repeat takes its height with it; an untitled change
                     // keeps its two-line neighbours' height, centred.
                     text.getStyleClass().remove("one-line");
@@ -969,8 +1102,7 @@ public class UnpublishedChangesController {
                         text.getStyleClass().add("one-line");
                     }
                     showTag(change.kind().label(), change.kind().name().toLowerCase());
-                    count.setVisible(false);
-                    count.setManaged(false);
+                    show(count, false);
                     publishItem.setText("Publish this change");
                     discardItem.setText("Discard this change");
                 }
@@ -978,6 +1110,31 @@ public class UnpublishedChangesController {
             publishItem.setDisable(busy.get());
             discardItem.setDisable(busy.get());
             setGraphic(row);
+        }
+
+        /** Shows a part of the row, or takes it and its room out of the row. */
+        private static void show(Node part, boolean shown) {
+            part.setVisible(shown);
+            part.setManaged(shown);
+        }
+
+        /** A section's or a module's count: how many changes are under it. */
+        private void showCount(int changes) {
+            count.setText(Integer.toString(changes));
+            show(count, true);
+        }
+
+        /**
+         * How many rows deep the cell's change is under its component's heading: 1 for a row right
+         * under the heading, 0 for the heading itself and for a section or a module.
+         */
+        private int depthUnderItsComponent() {
+            int depth = 0;
+            for (TreeItem<UnpublishedRow> at = getTreeItem();
+                 at != null && at.getValue() instanceof UnpublishedChange; at = at.getParent()) {
+                depth++;
+            }
+            return depth;
         }
 
         /**

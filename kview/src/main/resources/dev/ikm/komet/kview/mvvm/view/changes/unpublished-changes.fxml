@@ -48,25 +48,15 @@
         </StackPane>
         <VBox styleClass="footer">
             <children>
-                <!-- "Written in <module>": the module the changes are written in, which is where each is
-                     published, or how many modules; shown while anything is listed. Then "Publish to
-                     <path>": the path, a quiet combo box that reads as text until hovered. -->
-                <VBox styleClass="publish-to-lines">
+                <!-- "Publish to <path>": the path, a quiet combo box that reads as text until hovered.
+                     The module is not chosen here: each change is published in the module the list
+                     shows it under. -->
+                <HBox styleClass="publish-to-line">
                     <children>
-                        <HBox fx:id="modulesLine" styleClass="publish-to-line">
-                            <children>
-                                <Label minWidth="-Infinity" styleClass="publish-to-label" text="Written in" />
-                                <Label fx:id="modulesLabel" styleClass="publish-to-modules" />
-                            </children>
-                        </HBox>
-                        <HBox styleClass="publish-to-line">
-                            <children>
-                                <Label minWidth="-Infinity" styleClass="publish-to-label" text="Publish to" />
-                                <ComboBox fx:id="pathComboBox" styleClass="quiet-combo-box" />
-                            </children>
-                        </HBox>
+                        <Label minWidth="-Infinity" styleClass="publish-to-label" text="Publish to" />
+                        <ComboBox fx:id="pathComboBox" styleClass="quiet-combo-box" />
                     </children>
-                </VBox>
+                </HBox>
                 <TextField fx:id="noteTextField" promptText="Describe these changes (optional)" styleClass="note-text-field" />
                 <HBox styleClass="footer-buttons">
                     <children>

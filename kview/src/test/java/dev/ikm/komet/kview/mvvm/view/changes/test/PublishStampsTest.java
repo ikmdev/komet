@@ -37,8 +37,6 @@ import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.nio.file.Files;
-import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -132,46 +130,5 @@ class PublishStampsTest {
         PublishStamps.moveToPath(concept, PUBLISHED_ON.nid());
         assertNotEquals(stamp, onlyVersion(concept).stampNid());
         transaction.cancel();
-    }
-
-    @Test
-    @DisplayName("The modules of unpublished changes are counted from their uncommitted versions")
-    void modulesAreCountedFromUncommittedVersions() {
-        Transaction published = new Transaction("published before");
-        long before = newConcept(published, ANOTHER_MODULE);
-        published.commit();
-
-        Transaction transaction = new Transaction("modules are counted");
-        long first = newConcept(transaction, ONE_MODULE);
-        long second = newConcept(transaction, ONE_MODULE);
-        long third = newConcept(transaction, ANOTHER_MODULE);
-
-        Map<Long, Integer> modules = PublishStamps.modulesOf(List.of(
-                EntityHandle.get(first).expectEntity(), EntityHandle.get(second).expectEntity(),
-                EntityHandle.get(third).expectEntity(), EntityHandle.get(before).expectEntity()));
-
-        assertEquals(Map.of(ONE_MODULE.nid(), 2, ANOTHER_MODULE.nid(), 1), modules,
-                "the published concept's module is not one that anything is waiting to be published in");
-        transaction.cancel();
-    }
-
-    @Test
-    @DisplayName("The tray names the one module, or says how many, and lists them in its tooltip")
-    void theTraySaysWhereChangesArePublished() {
-        PublishStamps.Module overlay = new PublishStamps.Module("SOLOR overlay module", 12);
-        PublishStamps.Module document = new PublishStamps.Module("adoc/diagnostics/dupilumab.adoc", 1);
-
-        assertEquals("", PublishStamps.line(List.of()));
-        assertEquals("SOLOR overlay module", PublishStamps.line(List.of(overlay)));
-        assertEquals("2 modules", PublishStamps.line(List.of(document, overlay)));
-
-        assertEquals("Each change is published in the module it is written in", PublishStamps.detail(List.of()));
-        assertEquals("Each change is published in the module it is written in: SOLOR overlay module",
-                PublishStamps.detail(List.of(overlay)));
-        assertEquals("""
-                        Each change is published in the module it is written in:
-                        adoc/diagnostics/dupilumab.adoc: 1 change
-                        SOLOR overlay module: 12 changes""",
-                PublishStamps.detail(List.of(document, overlay)));
     }
 }

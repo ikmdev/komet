@@ -86,6 +86,15 @@ public record UnpublishedChange(long nid, Entity<?> entity, long rootNid, Type t
     }
 
     /**
+     * This change alone: the changes nested under its row ({@link #children}) are published and
+     * discarded by their own rows.
+     */
+    @Override
+    public List<UnpublishedChange> changes() {
+        return List.of(this);
+    }
+
+    /**
      * Whether the row shows its subtitle. A row nested under the component its subtitle names has
      * that component right above it, so the line would only repeat it; the review window, which
      * lists changes flat, still shows it.

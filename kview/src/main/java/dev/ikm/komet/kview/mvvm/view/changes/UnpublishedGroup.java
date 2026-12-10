@@ -34,6 +34,9 @@ import java.util.Set;
  * changes to the semantics on the component, and on those semantics in turn. The component is
  * a concept, a pattern, or a semantic whose own component is absent. The component's own
  * change, when it has one, is shown on the heading itself (its kind tag), not as a row under it.
+ * In the tray a heading is under the module its changes are written in ({@link UnpublishedModule}),
+ * and stands for the component's changes written there: a component with changes written in two
+ * modules heads a group under each.
  *
  * @param nid       the component's nid
  * @param component the component as read when the group was built; null when it is absent

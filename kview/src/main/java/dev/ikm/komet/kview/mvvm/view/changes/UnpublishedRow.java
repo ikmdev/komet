@@ -15,15 +15,26 @@
  */
 package dev.ikm.komet.kview.mvvm.view.changes;
 
-/**
- * A row of the unpublished-changes tree: a {@link UnpublishedGroup component heading} or one
- * {@link UnpublishedChange change} under it.
- */
-public sealed interface UnpublishedRow permits UnpublishedGroup, UnpublishedChange {
+import java.util.List;
 
-    /** The nid of the component the row stands for. */
-    long nid();
+/**
+ * A row of the unpublished-changes tree. From the top: a {@link UnpublishedSection section} for a
+ * reach, a {@link UnpublishedModule module} whose changes have that reach, a
+ * {@link UnpublishedGroup component heading} for a component with changes written in that module,
+ * and one {@link UnpublishedChange change} under it.
+ */
+public sealed interface UnpublishedRow
+        permits UnpublishedSection, UnpublishedModule, UnpublishedGroup, UnpublishedChange {
 
     /** The row's main text. */
     String title();
+
+    /**
+     * Every change the row stands for, in the tree's order: the changes listed under a section, a
+     * module or a component heading, or the one change itself. A row's Publish and Discard act on
+     * these.
+     *
+     * @return the changes
+     */
+    List<UnpublishedChange> changes();
 }

@@ -18,6 +18,10 @@ package dev.ikm.komet.kview.mvvm.view.changes.test;
 import dev.ikm.komet.framework.view.ObservableViewNoOverride;
 import dev.ikm.komet.framework.view.ViewProperties;
 import dev.ikm.komet.kview.mvvm.view.changes.UnpublishedChangesController;
+import dev.ikm.komet.kview.mvvm.view.changes.UnpublishedGroup;
+import dev.ikm.komet.kview.mvvm.view.changes.UnpublishedModule;
+import dev.ikm.komet.kview.mvvm.view.changes.UnpublishedRow;
+import dev.ikm.komet.kview.mvvm.view.changes.UnpublishedSection;
 import dev.ikm.tinkar.common.service.CachingService;
 import dev.ikm.tinkar.common.service.PrimitiveData;
 import dev.ikm.tinkar.common.service.ServiceKeys;
@@ -29,19 +33,29 @@ import dev.ikm.tinkar.entity.Entity;
 import dev.ikm.tinkar.entity.EntityHandle;
 import dev.ikm.tinkar.entity.EntityVersion;
 import dev.ikm.tinkar.entity.StampEntity;
+import dev.ikm.tinkar.entity.boundary.ModuleResidence;
+import dev.ikm.tinkar.entity.boundary.Reach;
 import dev.ikm.tinkar.entity.load.LoadEntitiesFromProtobufFile;
 import dev.ikm.tinkar.entity.transaction.Transaction;
 import dev.ikm.tinkar.terms.ConceptFacade;
 import dev.ikm.tinkar.terms.KernelConcept;
 import dev.ikm.tinkar.terms.State;
+import javafx.application.Platform;
+import javafx.css.PseudoClass;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
-import javafx.scene.control.Label;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.DialogPane;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.TreeCell;
+import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeView;
 import javafx.scene.layout.Pane;
 import javafx.stage.Stage;
+import javafx.stage.Window;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -55,9 +69,14 @@ import org.testfx.util.WaitForAsyncUtils;
 
 import java.io.File;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -83,6 +102,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * ({@code No versions for: ConceptRecord}), and the failure came out of the list's layout, until
  * the calculator answered that such a concept has no latest version
  * (IKE-Network/ike-issues#1444). This test needs that answer.
+ *
+ * <p>The tray lists each change under its reach and the module it is written in, and a section's
+ * or a module's menu ends just the changes under it. The shared and local modules are a document's
+ * own, written as a document writes its module ({@link TrayTestModules}).
  */
 @ExtendWith(ApplicationExtension.class)
 class UnpublishedChangesTrayUTestFX {
@@ -92,6 +115,15 @@ class UnpublishedChangesTrayUTestFX {
     private static final ConceptFacade ONE_MODULE = KernelConcept.SOLOR_OVERLAY_MODULE;
     private static final ConceptFacade ANOTHER_MODULE = KernelConcept.PRIMORDIAL_MODULE;
     private static final int WAIT_SECONDS = 30;
+
+    /** A shared document's module, and the module of a document kept only in the knowledge base. */
+    private static ConceptFacade sharedDocument;
+    private static ConceptFacade keptHereDocument;
+    /** The module of a document opened from a file, which is local too. */
+    private static ConceptFacade fileDocument;
+
+    /** The transactions a test opened; what is left in them is discarded when it ends. */
+    private final List<Transaction> transactions = new ArrayList<>();
 
     private Stage stage;
     private Pane tray;
@@ -106,6 +138,11 @@ class UnpublishedChangesTrayUTestFX {
         PrimitiveData.selectControllerByName("Load Memory-Only 64-bit Store");
         PrimitiveData.start();
         assertTrue(new LoadEntitiesFromProtobufFile(STARTER_DATA).compute().getTotalCount() > 0);
+        ModuleResidence.clear();
+        assertTrue(ModuleResidence.parentsPresent(), "the starter set has the Shared module and the Local module");
+        sharedDocument = TrayTestModules.write("Team glossary", KernelConcept.SHARED_MODULE);
+        keptHereDocument = TrayTestModules.write("Draft findings", KernelConcept.LOCAL_MODULE);
+        fileDocument = TrayTestModules.write("notes/dupilumab.adoc", KernelConcept.FILE_MODULE);
     }
 
     @AfterAll
@@ -140,6 +177,16 @@ class UnpublishedChangesTrayUTestFX {
             controller.shutdown();
             stage.close();
         });
+        // Nothing a test wrote is left unpublished for the next.
+        List<Transaction> open = new ArrayList<>();
+        Transaction.activeTransactions().forEach(open::add);
+        open.stream().filter(transactions::contains).forEach(Transaction::cancel);
+    }
+
+    private Transaction transaction(String name) {
+        Transaction transaction = new Transaction(name);
+        transactions.add(transaction);
+        return transaction;
     }
 
     private static <T> T onFx(Callable<T> read) throws Exception {
@@ -151,12 +198,101 @@ class UnpublishedChangesTrayUTestFX {
             WaitForAsyncUtils.waitFor(WAIT_SECONDS, TimeUnit.SECONDS, () -> onFx(reached));
         } catch (java.util.concurrent.TimeoutException e) {
             throw new AssertionError("Waited " + WAIT_SECONDS + " s for " + what + "; the tray lists "
-                    + onFx(() -> controller.changeCountProperty().get() + " and says \"" + modules().getText() + "\""), e);
+                    + onFx(() -> controller.changeCountProperty().get() + " under " + headings()), e);
         }
     }
 
-    private Label modules() {
-        return (Label) tray.lookup(".publish-to-modules");
+    @SuppressWarnings("unchecked")
+    private TreeView<UnpublishedRow> list() {
+        return (TreeView<UnpublishedRow>) tray.lookup(".changes-tree-view");
+    }
+
+    /** The sections listed, top down. */
+    private List<TreeItem<UnpublishedRow>> sections() {
+        return list().getRoot().getChildren();
+    }
+
+    private TreeItem<UnpublishedRow> section(Reach reach) {
+        return sections().stream()
+                .filter(item -> ((UnpublishedSection) item.getValue()).reach() == reach)
+                .findFirst().orElseThrow(() -> new AssertionError("No " + reach + " section under " + headings()));
+    }
+
+    /** The module headings listed, top down through every section. */
+    private List<TreeItem<UnpublishedRow>> modules() {
+        return sections().stream().flatMap(section -> section.getChildren().stream()).toList();
+    }
+
+    private Set<Long> moduleNids() {
+        Set<Long> nids = new HashSet<>();
+        modules().forEach(item -> nids.add(((UnpublishedModule) item.getValue()).nid()));
+        return nids;
+    }
+
+    /** The component a module's one group is headed by. */
+    private static long onlyComponent(TreeItem<UnpublishedRow> module) {
+        assertEquals(1, module.getChildren().size(), module.getValue().title());
+        return ((UnpublishedGroup) module.getChildren().getFirst().getValue()).nid();
+    }
+
+    /** What the tree's headings say, each section over its modules. */
+    private List<String> headings() {
+        List<String> said = new ArrayList<>();
+        for (TreeItem<UnpublishedRow> section : sections()) {
+            said.add(section.getValue().title());
+            section.getChildren().forEach(module -> said.add("  " + module.getValue().title()));
+        }
+        return said;
+    }
+
+    /** How many rows the tree draws as one kind: {@code section-row}, {@code module-row}, {@code group-row}. */
+    private long rowsDrawnAs(String kind) {
+        tray.applyCss();
+        tray.layout();
+        return tray.lookupAll(".tree-cell").stream()
+                .filter(cell -> cell.getPseudoClassStates().contains(PseudoClass.getPseudoClass(kind)))
+                .count();
+    }
+
+    /**
+     * Fires an item of a row's menu, as a click on the row's menu button and then on the item does.
+     * The item is fired in a turn of its own: Discard asks first, and its question waits there for
+     * an answer.
+     *
+     * @param row  which row: a section, or a module
+     * @param item what the item's text starts with
+     */
+    private void fireMenuItem(Predicate<UnpublishedRow> row, String item) throws Exception {
+        FxToolkit.setupFixture(() -> {
+            tray.applyCss();
+            tray.layout();
+            TreeCell<?> cell = tray.lookupAll(".tree-cell").stream().map(node -> (TreeCell<?>) node)
+                    .filter(drawn -> drawn.getItem() instanceof UnpublishedRow shown && row.test(shown))
+                    .findFirst().orElseThrow(() -> new AssertionError("No such row is drawn under " + headings()));
+            ((Button) cell.lookup(".row-menu-button")).fire();
+        });
+        WaitForAsyncUtils.waitForFxEvents();
+        MenuItem found = onFx(() -> {
+            ContextMenu menu = Window.getWindows().stream()
+                    .filter(ContextMenu.class::isInstance).map(ContextMenu.class::cast)
+                    .findFirst().orElseThrow(() -> new AssertionError("The row's menu did not open"));
+            MenuItem wanted = menu.getItems().stream()
+                    .filter(each -> each.isVisible() && each.getText() != null && each.getText().startsWith(item))
+                    .findFirst().orElseThrow(() -> new AssertionError("No \"" + item + "\" among "
+                            + menu.getItems().stream().map(MenuItem::getText).toList()));
+            menu.hide();
+            return wanted;
+        });
+        Platform.runLater(found::fire);
+    }
+
+    /** The question a Discard asks, while it waits for an answer. */
+    private static DialogPane question() {
+        return Window.getWindows().stream()
+                .filter(window -> window.isShowing() && window.getScene() != null
+                        && window.getScene().getRoot() instanceof DialogPane)
+                .map(window -> (DialogPane) window.getScene().getRoot())
+                .findFirst().orElse(null);
     }
 
     @SuppressWarnings("unchecked")
@@ -186,15 +322,16 @@ class UnpublishedChangesTrayUTestFX {
         long publishedOn = onFx(() -> path().getValue().nid());
         ConceptFacade writtenOn = publishedOn == KernelConcept.MASTER_PATH.nid()
                 ? KernelConcept.DEVELOPMENT_PATH : KernelConcept.MASTER_PATH;
-        assertFalse(onFx(() -> modules().getParent().isVisible()), "with nothing listed no module is named");
+        assertTrue(onFx(() -> sections().isEmpty()), "with nothing listed there is no section");
 
-        Transaction transaction = new Transaction("two changes in two modules");
+        Transaction transaction = transaction("two changes in two modules");
         long one = newConcept(transaction, ONE_MODULE, writtenOn);
         long another = newConcept(transaction, ANOTHER_MODULE, writtenOn);
 
-        await("both changes to be listed", () -> controller.changeCountProperty().get() == 2
-                && "2 modules".equals(modules().getText()));
-        assertTrue(onFx(() -> modules().getParent().isVisible()), "the line that names the modules");
+        await("both changes to be listed, each under its module", () -> controller.changeCountProperty().get() == 2
+                && moduleNids().equals(Set.of(ONE_MODULE.nid(), ANOTHER_MODULE.nid())));
+        assertEquals(List.of("Ubiquitous"), onFx(() -> sections().stream().map(item -> item.getValue().title()).toList()),
+                "both modules are in every copy of the knowledge base");
 
         FxToolkit.setupFixture(() -> ((Button) tray.lookup(".publish-all-button")).fire());
         await("the tray to be empty again", () -> controller.changeCountProperty().get() == 0);
@@ -211,7 +348,7 @@ class UnpublishedChangesTrayUTestFX {
     @DisplayName("The row of a change discarded a moment before is drawn, and then leaves the list")
     void theRowOfAChangeJustDiscardedIsDrawn() throws Exception {
         await("the tray's path", () -> path().getValue() != null);
-        Transaction transaction = new Transaction("a change to discard");
+        Transaction transaction = transaction("a change to discard");
         long discarded = newConcept(transaction, ONE_MODULE, KernelConcept.DEVELOPMENT_PATH);
         await("the change to be listed", () -> controller.changeCountProperty().get() == 1);
 
@@ -228,5 +365,100 @@ class UnpublishedChangesTrayUTestFX {
         assertTrue(EntityHandle.get(discarded).expectEntity().versions().isEmpty(),
                 "the row was drawn for a concept with no versions left");
         await("the tray to be empty again", () -> controller.changeCountProperty().get() == 0);
+    }
+
+    @Test
+    @DisplayName("Each change is listed under its reach and the module it is written in, a document's module by the document's name")
+    void changesAreListedUnderTheirReachAndModule() throws Exception {
+        await("the tray's path", () -> path().getValue() != null);
+        Transaction transaction = transaction("changes of three reaches");
+        long ubiquitous = newConcept(transaction, ONE_MODULE, KernelConcept.DEVELOPMENT_PATH);
+        long shared = newConcept(transaction, sharedDocument, KernelConcept.DEVELOPMENT_PATH);
+        long local = newConcept(transaction, keptHereDocument, KernelConcept.DEVELOPMENT_PATH);
+        await("the three changes to be listed", () -> controller.changeCountProperty().get() == 3);
+
+        List<String> said = onFx(this::headings);
+        assertEquals(6, said.size(), said.toString());
+        assertEquals("Ubiquitous", said.get(0));
+        assertEquals(List.of("Shared", "  Team glossary", "Local", "  Draft findings"), said.subList(2, 6));
+        assertEquals(ONE_MODULE.nid(), onFx(() -> ((UnpublishedModule) modules().getFirst().getValue()).nid()));
+        assertEquals(List.of(ubiquitous, shared, local),
+                onFx(() -> modules().stream().map(UnpublishedChangesTrayUTestFX::onlyComponent).toList()));
+
+        // Every reach shows what is written in it; a component's own rows wait to be unfolded.
+        assertTrue(onFx(() -> sections().stream().allMatch(TreeItem::isExpanded)));
+        assertTrue(onFx(() -> modules().stream().allMatch(TreeItem::isExpanded)));
+        assertTrue(onFx(() -> modules().stream().noneMatch(module -> module.getChildren().getFirst().isExpanded())));
+        assertEquals(3, onFx(() -> rowsDrawnAs("section-row")));
+        assertEquals(3, onFx(() -> rowsDrawnAs("module-row")));
+        assertEquals(3, onFx(() -> rowsDrawnAs("group-row")));
+    }
+
+    @Test
+    @DisplayName("A section's Publish publishes the changes of its reach, each in its module, and leaves the others")
+    void aSectionsPublishPublishesItsChangesOnly() throws Exception {
+        await("the tray's path", () -> path().getValue() != null);
+        long publishedOn = onFx(() -> path().getValue().nid());
+        long inKnowledgeBase = newConcept(transaction("a window's change"), ONE_MODULE, KernelConcept.DEVELOPMENT_PATH);
+        Transaction document = transaction("two documents' changes");
+        long one = newConcept(document, keptHereDocument, KernelConcept.DEVELOPMENT_PATH);
+        long another = newConcept(document, fileDocument, KernelConcept.DEVELOPMENT_PATH);
+        await("the three changes to be listed", () -> controller.changeCountProperty().get() == 3);
+
+        fireMenuItem(row -> row instanceof UnpublishedSection section && section.reach() == Reach.LOCAL, "Publish the local changes");
+        await("the local changes to leave the list", () -> controller.changeCountProperty().get() == 1);
+
+        assertEquals(List.of("Ubiquitous"), onFx(() -> sections().stream().map(item -> item.getValue().title()).toList()));
+        for (long nid : new long[]{one, another}) {
+            assertFalse(onlyVersion(nid).uncommitted(), "published");
+            assertEquals(publishedOn, onlyVersion(nid).stamp().pathNid(), "on the tray's path");
+        }
+        assertEquals(keptHereDocument.nid(), onlyVersion(one).stamp().moduleNid());
+        assertEquals(fileDocument.nid(), onlyVersion(another).stamp().moduleNid());
+        assertTrue(onlyVersion(inKnowledgeBase).uncommitted(), "what goes to every copy is still waiting");
+    }
+
+    @Test
+    @DisplayName("A module's Discard asks first, naming the module and how many changes, and discards those alone")
+    void aModulesDiscardAsksFirst() throws Exception {
+        await("the tray's path", () -> path().getValue() != null);
+        Transaction document = transaction("one document's changes");
+        long one = newConcept(document, keptHereDocument, KernelConcept.DEVELOPMENT_PATH);
+        long another = newConcept(document, keptHereDocument, KernelConcept.DEVELOPMENT_PATH);
+        long kept = newConcept(transaction("another document's change"), fileDocument, KernelConcept.DEVELOPMENT_PATH);
+        await("the three changes to be listed", () -> controller.changeCountProperty().get() == 3);
+
+        fireMenuItem(row -> row instanceof UnpublishedModule module && module.nid() == keptHereDocument.nid(),
+                "Discard this module");
+        await("the question", () -> question() != null);
+        assertEquals("Discard 2 unpublished changes written in Draft findings? The edits are lost and cannot be recovered.",
+                onFx(() -> question().getContentText()));
+        assertEquals(3, onFx(() -> controller.changeCountProperty().get()), "nothing is discarded before the answer");
+
+        FxToolkit.setupFixture(() -> ((Button) question().lookupButton(ButtonType.OK)).fire());
+        await("the module's changes to leave the list", () -> controller.changeCountProperty().get() == 1);
+
+        assertEquals(List.of("Local", "  notes/dupilumab.adoc"), onFx(this::headings));
+        assertTrue(EntityHandle.get(one).expectEntity().versions().isEmpty(), "discarded");
+        assertTrue(EntityHandle.get(another).expectEntity().versions().isEmpty(), "discarded");
+        assertTrue(onlyVersion(kept).uncommitted(), "the other document's change is still waiting");
+    }
+
+    @Test
+    @DisplayName("A folded section stays folded when the list is rebuilt, and the others stay as they were")
+    void aFoldedSectionStaysFolded() throws Exception {
+        await("the tray's path", () -> path().getValue() != null);
+        Transaction transaction = transaction("changes of two reaches");
+        newConcept(transaction, ONE_MODULE, KernelConcept.DEVELOPMENT_PATH);
+        newConcept(transaction, keptHereDocument, KernelConcept.DEVELOPMENT_PATH);
+        await("the two changes to be listed", () -> controller.changeCountProperty().get() == 2);
+
+        FxToolkit.setupFixture(() -> section(Reach.LOCAL).setExpanded(false));
+        newConcept(transaction, keptHereDocument, KernelConcept.DEVELOPMENT_PATH);
+        await("the third change to be listed", () -> controller.changeCountProperty().get() == 3);
+
+        assertFalse(onFx(() -> section(Reach.LOCAL).isExpanded()), "folded by the person, and still folded");
+        assertTrue(onFx(() -> section(Reach.UBIQUITOUS).isExpanded()));
+        assertEquals(2, onFx(() -> section(Reach.LOCAL).getValue().changes().size()), "the folded section has the new change");
     }
 }

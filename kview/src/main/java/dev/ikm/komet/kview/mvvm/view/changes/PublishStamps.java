@@ -24,14 +24,10 @@ import dev.ikm.tinkar.entity.SemanticVersionRecord;
 import dev.ikm.tinkar.entity.StampEntity;
 import dev.ikm.tinkar.entity.transaction.Transaction;
 
-import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-
 /**
  * The STAMP a version saved in an open transaction is published under: the module it is written in,
- * on the path chosen at publish; and what the unpublished-changes tray says of the modules.
+ * on the path chosen at publish. The unpublished-changes tray lists each change under that module,
+ * and the module under its reach ({@link UnpublishedSection}).
  * <p>
  * A version's module says where its data is kept and how far it reaches: a document's own module is
  * local or shared, and a module of the knowledge base's own content is in every copy of the knowledge
@@ -86,68 +82,5 @@ public final class PublishStamps {
             };
             Entity.provider().putEntityReplacingVersion(analogue, stamp.nid());
         }
-    }
-
-    /**
-     * The modules the uncommitted versions of some components are written in, which are the modules
-     * they are published in.
-     *
-     * @param components the components
-     * @return each module's nid with how many of the components have an uncommitted version in it, in
-     *         the order the modules are met; a component with uncommitted versions in two modules
-     *         counts in both
-     */
-    public static Map<Long, Integer> modulesOf(Collection<? extends Entity<?>> components) {
-        Map<Long, Integer> modules = new LinkedHashMap<>();
-        for (Entity<?> component : components) {
-            component.versions().stream()
-                    .filter(EntityVersion::uncommitted)
-                    .map(version -> version.stamp().moduleNid())
-                    .distinct()
-                    .forEach(module -> modules.merge(module, 1, Integer::sum));
-        }
-        return modules;
-    }
-
-    /**
-     * A module some unpublished changes are written in, as the tray names it.
-     *
-     * @param name    the module's name
-     * @param changes how many of the changes have an unpublished version in it
-     */
-    public record Module(String name, int changes) {
-    }
-
-    /**
-     * @param modules the modules the listed changes are written in
-     * @return what the tray's "Written in" line says of them: the one module's name, or how many
-     *         there are; nothing when no change is listed
-     */
-    public static String line(List<Module> modules) {
-        return switch (modules.size()) {
-            case 0 -> "";
-            case 1 -> modules.getFirst().name();
-            default -> modules.size() + " modules";
-        };
-    }
-
-    /**
-     * @param modules the modules the listed changes are written in
-     * @return what the tooltip of the tray's "Written in" line says: that a change is published where
-     *         it is written, with the module's name in full, or with each module and its count of
-     *         changes when there is more than one
-     */
-    public static String detail(List<Module> modules) {
-        StringBuilder says = new StringBuilder("Each change is published in the module it is written in");
-        if (modules.size() == 1) {
-            says.append(": ").append(modules.getFirst().name());
-        } else if (modules.size() > 1) {
-            says.append(':');
-            for (Module module : modules) {
-                says.append('\n').append(module.name()).append(": ").append(module.changes())
-                        .append(module.changes() == 1 ? " change" : " changes");
-            }
-        }
-        return says.toString();
     }
 }
