@@ -675,6 +675,10 @@ public class KLWorkspaceSkin extends SkinBase<KLWorkspace> {
      *     <li>If the window has a saved position that fits within the desktop and does not overlap
      *         existing windows, use that saved position.</li>
      *     <li>Otherwise, fall back on the three-row placement strategy from the top-left.</li>
+     *     <li>When neither the drop region nor the three rows have room, the window is put in front, at the
+     *     top-left of the part of the desktop on screen, over the windows already there. Every window in the
+     *     workspace's list is on the desktop, so the person sees it, and the journal can go to it or bring it
+     *     here.</li>
      * </ol>
      * <p>     * Note: We only manipulate {@code desktopPane.getChildren()} here, not {@code workspace.getWindows()}.
      *
@@ -767,8 +771,9 @@ public class KLWorkspaceSkin extends SkinBase<KLWorkspace> {
 
                         // Auto-scroll the workspace to reveal the newly dropped window
                         autoScrollToTopEdge(windowPanel, desktopWidth, desktopHeight);
+                        return;
                     }
-                    return;
+                    // No room in the box: the window is placed as one opened without a drop is.
                 }
 
                 case LINE -> {
@@ -853,23 +858,55 @@ public class KLWorkspaceSkin extends SkinBase<KLWorkspace> {
                     workspace.getHorizontalGap(), workspace.getVerticalGap());
         }
 
-        if (placement != null) {
-            windowPanel.setLayoutX(placement.getX());
-            windowPanel.setLayoutY(placement.getY());
-            windowPanel.setPrefWidth(windowWidth);
-            desktopPane.getChildren().add(windowPanel);
+        // No free place in the three rows: the window goes in front, over the others, where the person
+        // is looking. A window left off the desktop would be in the journal's list all the same, unseen,
+        // and the journal could neither go to it nor bring it here.
+        final boolean overOthers = placement == null;
+        if (overOthers) {
+            placement = visibleTopLeft(windowWidth, windowHeight, desktopWidth, desktopHeight);
+            LOG.info("No free place in the journal for a {} window; it is put over the others, where the journal is shown",
+                    window.getWindowType());
+        }
 
-            if (firstTime) {
-                // Skip auto-scrolling during the initial setup
-                return;
-            }
+        windowPanel.setLayoutX(placement.getX());
+        windowPanel.setLayoutY(placement.getY());
+        windowPanel.setPrefWidth(windowWidth);
+        desktopPane.getChildren().add(windowPanel);
 
+        if (firstTime) {
+            // Skip auto-scrolling during the initial setup
+            return;
+        }
+
+        if (!overOthers) {
             // Auto-scroll the workspace to reveal the newly placed window
             autoScrollToTopEdge(windowPanel, desktopWidth, desktopHeight);
         }
 
         // Save the window's position and size
         window.save();
+    }
+
+    /**
+     * The top-left corner, in the desktop, of the part of it on screen, inset by the workspace's gaps and
+     * kept far enough from the desktop's right and bottom edges for a window of the given size. The part
+     * on screen is read from the scroll position, as {@link #autoScrollToTopEdge} sets it.
+     *
+     * @param windowWidth   the width of the window to place
+     * @param windowHeight  the height of the window to place
+     * @param desktopWidth  the total width of the desktop pane
+     * @param desktopHeight the total height of the desktop pane
+     * @return where the window's top-left corner goes
+     */
+    private Point2D visibleTopLeft(double windowWidth, double windowHeight,
+                                   double desktopWidth, double desktopHeight) {
+        final KLWorkspace workspace = getSkinnable();
+        final Bounds viewportBounds = desktopScrollPane.getViewportBounds();
+        final double left = desktopScrollPane.getHvalue() * Math.max(0, desktopWidth - viewportBounds.getWidth());
+        final double top = desktopScrollPane.getVvalue() * Math.max(0, desktopHeight - viewportBounds.getHeight());
+        return new Point2D(
+                Math.min(left + workspace.getHorizontalGap(), Math.max(0, desktopWidth - windowWidth)),
+                Math.min(top + workspace.getVerticalGap(), Math.max(0, desktopHeight - windowHeight)));
     }
 
     /**
