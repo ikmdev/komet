@@ -10317,9 +10317,12 @@ Styling a context menu for kview ui/ux controls
     -fx-max-height: 17;
 }
 
-/* The strip over the journal map: its name and the arrow that folds the map away. */
+/* The strip over the journal map: its name, the button that moves the map between the panel and the
+   journal, and the arrow that folds the map away. While the map is on the journal the strip is all
+   that is left of it here, and says where the map is. */
 .journal-windows-panel > .map-header {
     -fx-alignment: center-left;
+    -fx-spacing: 2;
     -fx-padding: 0 8 0 14;
     -fx-min-height: 28;
     -fx-pref-height: 28;
@@ -10332,6 +10335,37 @@ Styling a context menu for kview ui/ux controls
     -fx-font-family: "Noto Sans Bold";
     -fx-font-size: 0.791667em; /* 9.5px */
     -fx-text-fill: -Grey-8;
+}
+
+.journal-windows-panel > .map-header > .map-place {
+    -fx-padding: 0 0 0 6;
+    -fx-font-size: 0.875em; /* 10.5px */
+    -fx-text-fill: -Grey-9;
+}
+
+/* The button's plate is lit while the map is on the journal. */
+.journal-windows-panel .row-button:on-journal {
+    -fx-background-color: -Secondary-01;
+}
+
+.journal-windows-panel .row-button:on-journal:hover {
+    -fx-background-color: -Secondary-02;
+}
+
+.journal-windows-panel .row-button:on-journal .icon,
+.journal-windows-panel .row-button:on-journal:hover .icon {
+    -fx-background-color: -Secondary-06;
+}
+
+/* A frame with a block in its bottom-right corner: the map on the journal. */
+.windows-map-place-icon {
+    -fx-shape: "M2 0h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2ZM1.5 2v9a.5.5 0 0 0 .5.5h12a.5.5 0 0 0 .5-.5V2a.5.5 0 0 0-.5-.5H2a.5.5 0 0 0-.5.5ZM8 6h5.5v4.5H8Z";
+    -fx-min-width: 16;
+    -fx-pref-width: 16;
+    -fx-max-width: 16;
+    -fx-min-height: 13;
+    -fx-pref-height: 13;
+    -fx-max-height: 13;
 }
 
 .windows-fold-icon {
@@ -10415,6 +10449,47 @@ Styling a context menu for kview ui/ux controls
 .journal-map > .map-block:highlighted {
     -fx-background-color: -Grey-12, -block-fill;
     -fx-background-insets: -1, 1;
+}
+
+/* The map as a card over the journal's bottom-right corner. Its fading at rest, its colours and its
+   shadow are the card's own doing (JournalMapCard); here are its plate and the button at its corner,
+   which stands half outside the card. */
+.journal-map-card {
+    -fx-background-color: -Grey-4, -Grey-White;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 10, 9;
+    -fx-padding: 6;
+    -fx-min-width: 228;
+    -fx-pref-width: 228;
+}
+
+.journal-map-card > .map-card-close {
+    -fx-background-color: -Grey-4, -Grey-White;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 11, 10;
+    -fx-padding: 0;
+    -fx-min-width: 22;
+    -fx-pref-width: 22;
+    -fx-max-width: 22;
+    -fx-min-height: 22;
+    -fx-pref-height: 22;
+    -fx-max-height: 22;
+    -fx-translate-x: 15;
+    -fx-translate-y: -15;
+}
+
+.journal-map-card > .map-card-close:hover {
+    -fx-background-color: -Grey-4, -Grey-3;
+}
+
+.journal-map-card > .map-card-close .icon {
+    -fx-background-color: -Grey-10;
+    -fx-min-width: 8;
+    -fx-pref-width: 8;
+    -fx-max-width: 8;
+    -fx-min-height: 8;
+    -fx-pref-height: 8;
+    -fx-max-height: 8;
 }
 
 /* The list's scroll bar, drawn like the Unpublished Changes tray's: a thumb alone. */
@@ -10700,6 +10775,18 @@ Styling a context menu for kview ui/ux controls
 
 .journal-side-bar .toggle-button:selected .icon,
 .journal-side-bar .button:selected .icon {
+    -fx-background-color: -Secondary-06;
+}
+
+/* The Windows toggle for a moment after the journal's map left the journal: ringed, as where it went. */
+.journal-side-bar .toggle-button:map-moved,
+.journal-side-bar .toggle-button:map-moved:hover {
+    -fx-background-color: -Secondary-04, -Secondary-01;
+    -fx-background-insets: 0, 2;
+    -fx-background-radius: 8, 6;
+}
+
+.journal-side-bar .toggle-button:map-moved .icon {
     -fx-background-color: -Secondary-06;
 }
 

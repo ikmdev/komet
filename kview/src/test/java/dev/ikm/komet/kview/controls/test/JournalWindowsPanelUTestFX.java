@@ -251,6 +251,56 @@ class JournalWindowsPanelUTestFX {
     }
 
     @Test
+    void whileTheMapIsOnTheJournalThePanelKeepsOnlyItsStrip(FxRobot robot) {
+        robot.interact(() -> column.setBottomOpen(true));
+        WaitForAsyncUtils.waitForFxEvents();
+        Region map = (Region) panel.lookup(".journal-map");
+        Node fold = panel.lookup("#journalWindowsMapFold");
+        Node place = panel.lookup("#journalWindowsMapPlace");
+        Node where = panel.lookup(".map-place");
+        PseudoClass onJournal = PseudoClass.getPseudoClass("on-journal");
+        assertTrue(map.isVisible(), "by itself the panel has the map");
+        assertFalse(where.isVisible());
+        assertFalse(place.getPseudoClassStates().contains(onJournal));
+        double listHeight = ((Region) panel.lookup(".window-scroll")).getHeight();
+
+        // The map goes to the journal: no map here, nor the arrow that folds it, and the strip says where it is.
+        robot.clickOn(place, MouseButton.PRIMARY);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertTrue(panel.isMapOnJournal());
+        assertFalse(map.isVisible());
+        assertFalse(fold.isVisible());
+        assertTrue(where.isVisible());
+        assertEquals("On the journal", ((Label) where).getText());
+        assertTrue(place.getPseudoClassStates().contains(onJournal));
+        assertEquals(listHeight + map.prefHeight(map.getWidth()), ((Region) panel.lookup(".window-scroll")).getHeight(),
+                TOLERANCE, "the list takes the map's room");
+        FxService.serviceContext().getCaptureSupport().saveImage(robot.capture(root).getImage(),
+                Path.of("target", "journal-windows-panel-map-on-journal.png"));
+
+        // A block of the map on the journal marks its row here, as a block of the panel's own map does.
+        robot.interact(() -> panel.setJournalMapHoveredId(asthma.id()));
+        assertTrue(row("Asthma").getPseudoClassStates().contains(PseudoClass.getPseudoClass("map-hover")));
+        robot.interact(() -> panel.setJournalMapHoveredId(null));
+        assertFalse(row("Asthma").getPseudoClassStates().contains(PseudoClass.getPseudoClass("map-hover")));
+        robot.interact(() -> panel.setJournalMapHoveredId(labResult.id()));
+        assertTrue(row("Hemoglobin").getPseudoClassStates().contains(PseudoClass.getPseudoClass("map-hover")));
+
+        // The same button brings the map back here, shown, however it was folded when it left.
+        robot.interact(() -> panel.setMapOpen(false));
+        robot.clickOn(place, MouseButton.PRIMARY);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertFalse(panel.isMapOnJournal());
+        assertTrue(map.isVisible());
+        assertTrue(fold.isVisible());
+        assertFalse(where.isVisible());
+        assertFalse(place.getPseudoClassStates().contains(onJournal));
+        assertFalse(row("Hemoglobin").getPseudoClassStates().contains(PseudoClass.getPseudoClass("map-hover")),
+                "what the map on the journal pointed at is no longer marked");
+        assertEquals(listHeight, ((Region) panel.lookup(".window-scroll")).getHeight(), TOLERANCE);
+    }
+
+    @Test
     void theColumnGivesItsHeightToWhatIsOpen(FxRobot robot) {
         assertEquals(0, column.getWidth(), TOLERANCE, "nothing open: the column takes no room");
 

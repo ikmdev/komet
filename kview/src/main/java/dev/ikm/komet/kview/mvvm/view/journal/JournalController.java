@@ -193,8 +193,14 @@ import javafx.event.EventHandler;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Bounds;
+import javafx.geometry.Insets;
 import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
+import javafx.animation.PauseTransition;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.css.PseudoClass;
+import javafx.util.Duration;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.geometry.Side;
@@ -415,14 +421,30 @@ public class JournalController {
     /** The column the trays are in: the upper buttons' tray in its top slot, the Windows panel in its bottom slot. */
     private JournalTrayColumn trayColumn;
     private JournalWindowsPanel windowsPanel;
+    /** The journal's map as a card over the journal's bottom-right corner, there while {@link #mapOnJournal} is true. */
+    private JournalMapCard mapCard;
+    /**
+     * Whether the journal's map is shown over the journal itself rather than in the Windows panel: it is
+     * in one place at a time. True until the person takes the map off the journal; kept with the journal.
+     */
+    private final BooleanProperty mapOnJournal = new SimpleBooleanProperty(this, "mapOnJournal", true);
+    /** Ends the flash of the Windows toggle, a moment after the map left the journal for its panel. */
+    private final PauseTransition windowsToggleFlash = new PauseTransition(Duration.seconds(2));
     /** The window the person last worked in, which the Windows panel marks; null once it is closed. */
     private ChapterKlWindow<Pane> lastFocusedWindow;
-    /** True from the moment a fresh read of the Windows panel's list is queued until it has run. */
-    private boolean windowItemsRefreshQueued;
+    /** True from the moment a fresh read of the Windows panel's list and the journal's maps is queued until it has run. */
+    private boolean windowsPanelAndJournalMapsRefreshQueued;
     /** For each window of the journal, what follows it being moved or resized, for the Windows panel's map. */
     private final Map<ChapterKlWindow<Pane>, Subscription> windowPlaceSubscriptions = new HashMap<>();
     /** Follows the width of the tray open in the top slot, which the Windows panel under it takes. */
     private Subscription topTrayWidthSubscription = Subscription.EMPTY;
+
+    /** Where a journal keeps whether its map is shown over the journal itself; absent, it is. */
+    private static final String MAP_ON_JOURNAL_KEY = "map-on-journal";
+    /** How far the map's card stands from the journal's right and bottom edges, clear of its scroll bars. */
+    private static final double MAP_CARD_MARGIN = 20;
+    /** Marks the Windows toggle as where the journal's map has just gone. */
+    private static final PseudoClass MAP_MOVED = PseudoClass.getPseudoClass("map-moved");
 
     /** The narrowest a tray can be dragged to. */
     private static final double MIN_TRAY_WIDTH = 240;
@@ -2204,10 +2226,11 @@ public class JournalController {
         trayHolder.setLeft(trayColumn);
         trayColumn.setTop(trayPaneContainer);
         trayColumn.setBottom(windowsPanel);
+        loadJournalMapCardOverWorkspace();
 
         windowsToggleButton.selectedProperty().subscribe(open -> {
             trayColumn.setBottomOpen(open);
-            queueWindowItemsRefresh();
+            queueRefreshOfWindowsPanelAndJournalMaps();
         });
 
         // The panel is read again whenever what it shows may have changed: a window opened or closed,
@@ -2216,11 +2239,61 @@ public class JournalController {
         // usually finished by then).
         workspace.getWindows().subscribe(this::onJournalWindowsChanged);
         onJournalWindowsChanged();
-        workspace.viewportHvalueProperty().subscribe(value -> queueWindowItemsRefresh());
-        workspace.viewportVvalueProperty().subscribe(value -> queueWindowItemsRefresh());
-        workspace.widthProperty().subscribe(value -> queueWindowItemsRefresh());
-        workspace.heightProperty().subscribe(value -> queueWindowItemsRefresh());
+        workspace.viewportHvalueProperty().subscribe(value -> queueRefreshOfWindowsPanelAndJournalMaps());
+        workspace.viewportVvalueProperty().subscribe(value -> queueRefreshOfWindowsPanelAndJournalMaps());
+        workspace.widthProperty().subscribe(value -> queueRefreshOfWindowsPanelAndJournalMaps());
+        workspace.heightProperty().subscribe(value -> queueRefreshOfWindowsPanelAndJournalMaps());
         workspace.sceneProperty().flatMap(Scene::focusOwnerProperty).subscribe(this::updateLastFocusedWindow);
+    }
+
+    /**
+     * Adds the journal's map as a card over the journal's bottom-right corner, where it is unless the
+     * person has taken it off. The map is in one place at a time: while the card shows, the Windows
+     * panel keeps only the map's strip, and the button on that strip is the way to bring the card back
+     * once it is dismissed. Dismissing leaves nothing on the journal; the Windows toggle is marked for
+     * a moment, as where the map went.
+     */
+    private void loadJournalMapCardOverWorkspace() {
+        final KometPreferences preferences = getJournalPreferences(journalTopic);
+        mapOnJournal.set(preferences.getBoolean(MAP_ON_JOURNAL_KEY, true));
+
+        mapCard = new JournalMapCard();
+        JournalMap map = mapCard.getMap();
+        map.setOnGoTo(item -> findWindow(item).ifPresent(window -> RevealWindowEvent.reveal(window.fxObject())));
+        map.setOnPanTo(this::panJournalTo);
+        // A row of the panel and a block of the card's map point at each other, as with the panel's own map.
+        map.highlightedIdProperty().bind(windowsPanel.highlightedIdProperty());
+        windowsPanel.journalMapHoveredIdProperty().bind(map.hoveredIdProperty());
+        mapCard.setOnDismiss(() -> {
+            mapOnJournal.set(false);
+            flashWindowsToggleAfterMapDismissed();
+        });
+        // A journal of one thing has no canvas to map.
+        mapCard.visibleProperty().bind(mapOnJournal.and(workspace.visibleProperty()));
+        StackPane.setAlignment(mapCard, Pos.BOTTOM_RIGHT);
+        StackPane.setMargin(mapCard, new Insets(0, MAP_CARD_MARGIN, MAP_CARD_MARGIN, 0));
+        journalBodyStack.getChildren().add(mapCard);
+
+        windowsPanel.mapOnJournalProperty().bindBidirectional(mapOnJournal);
+        windowsToggleFlash.setOnFinished(actionEvent -> windowsToggleButton.pseudoClassStateChanged(MAP_MOVED, false));
+        mapOnJournal.subscribe((wasOnJournal, onJournal) -> {
+            preferences.putBoolean(MAP_ON_JOURNAL_KEY, onJournal);
+            try {
+                preferences.flush();
+            } catch (BackingStoreException e) {
+                LOG.error("Could not save where the map of journal '{}' is shown", getTitle(), e);
+            }
+            queueRefreshOfWindowsPanelAndJournalMaps();
+        });
+    }
+
+    /** Flashes the Windows toggle for a moment, unless its panel is open and shows where the map went itself. */
+    private void flashWindowsToggleAfterMapDismissed() {
+        if (windowsToggleButton.isSelected()) {
+            return;
+        }
+        windowsToggleButton.pseudoClassStateChanged(MAP_MOVED, true);
+        windowsToggleFlash.playFromStart();
     }
 
     /** Keeps the Windows toggle's badge and the panel's list in step with the workspace's windows. */
@@ -2238,17 +2311,17 @@ public class JournalController {
             return closed;
         });
         workspace.getWindows().forEach(window -> windowPlaceSubscriptions.computeIfAbsent(window, this::watchWindowPlace));
-        queueWindowItemsRefresh();
+        queueRefreshOfWindowsPanelAndJournalMaps();
     }
 
     /** Asks for the Windows panel to be read again whenever a window is moved or resized. */
     private Subscription watchWindowPlace(ChapterKlWindow<Pane> window) {
         Pane pane = window.fxObject();
         return Subscription.combine(
-                pane.layoutXProperty().subscribe(this::queueWindowItemsRefresh),
-                pane.layoutYProperty().subscribe(this::queueWindowItemsRefresh),
-                pane.widthProperty().subscribe(this::queueWindowItemsRefresh),
-                pane.heightProperty().subscribe(this::queueWindowItemsRefresh));
+                pane.layoutXProperty().subscribe(this::queueRefreshOfWindowsPanelAndJournalMaps),
+                pane.layoutYProperty().subscribe(this::queueRefreshOfWindowsPanelAndJournalMaps),
+                pane.widthProperty().subscribe(this::queueRefreshOfWindowsPanelAndJournalMaps),
+                pane.heightProperty().subscribe(this::queueRefreshOfWindowsPanelAndJournalMaps));
     }
 
     /**
@@ -2264,31 +2337,45 @@ public class JournalController {
                 }
             }
         }
-        queueWindowItemsRefresh();
+        queueRefreshOfWindowsPanelAndJournalMaps();
     }
 
     /**
-     * Asks for the Windows panel's list to be read again, once, after what is happening now. Nothing
-     * is read while the panel is closed: opening it asks again.
+     * Asks for the Windows panel's list and the journal's map to be read again, once, after what is
+     * happening now. Nothing is read while the panel is closed and the map is not on the journal:
+     * opening the panel, or putting the map on the journal, asks again.
      */
-    private void queueWindowItemsRefresh() {
-        if (windowItemsRefreshQueued || !windowsToggleButton.isSelected()) {
+    private void queueRefreshOfWindowsPanelAndJournalMaps() {
+        if (windowsPanelAndJournalMapsRefreshQueued || !(windowsToggleButton.isSelected() || mapOnJournal.get())) {
             return;
         }
-        windowItemsRefreshQueued = true;
-        Platform.runLater(this::refreshWindowItems);
+        windowsPanelAndJournalMapsRefreshQueued = true;
+        Platform.runLater(this::refreshWindowsPanelAndJournalMaps);
     }
 
-    private void refreshWindowItems() {
-        windowItemsRefreshQueued = false;
+    private void refreshWindowsPanelAndJournalMaps() {
+        windowsPanelAndJournalMapsRefreshQueued = false;
+        Region desktop = getJournalDesktop();
+        if (desktop == null || workspace.lookup(".viewport") == null) {
+            // Asked before the workspace has drawn itself, as the map on the journal can: its first
+            // layout asks again.
+            return;
+        }
         List<JournalWindowItem> items = workspace.getWindows().stream().map(this::describeWindow).toList();
         if (!items.equals(windowsPanel.getItems())) {
             windowsPanel.getItems().setAll(items);
         }
-        Region desktop = getJournalDesktop();
+        Bounds visible = getVisibleJournalBounds();
         windowsPanel.setJournalWidth(desktop.getWidth());
         windowsPanel.setJournalHeight(desktop.getHeight());
-        windowsPanel.setVisibleJournalBounds(getVisibleJournalBounds());
+        windowsPanel.setVisibleJournalBounds(visible);
+        JournalMap map = mapCard.getMap();
+        if (!items.equals(map.getItems())) {
+            map.getItems().setAll(items);
+        }
+        map.setJournalWidth(desktop.getWidth());
+        map.setJournalHeight(desktop.getHeight());
+        map.setVisibleJournalBounds(visible);
     }
 
     /** The pane the journal's windows are on: the whole journal, of which the workspace shows a part. */

@@ -19,6 +19,7 @@ import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.DoubleProperty;
 import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleDoubleProperty;
 import javafx.beans.property.SimpleObjectProperty;
@@ -55,6 +56,10 @@ import java.util.function.Consumer;
  * buttons and menu ask to bring the window here or to close it, alone or with others. A row and its
  * block on the map point at each other: the pointer over one marks the other.
  * <p>
+ * The map is in one place at a time. While it is {@link #mapOnJournalProperty() on the journal}
+ * itself, the panel keeps only the map's strip, which says so and has the button that brings the map
+ * back here; the same button sends it to the journal again.
+ * <p>
  * The panel knows nothing of the journal: it lists the {@link #getItems() items} it is given, draws
  * the journal's size and the part of it on screen as it is told them, and reports what the person
  * asks for through its handlers.
@@ -64,6 +69,7 @@ public class JournalWindowsPanel extends VBox {
     private static final PseudoClass FOCUSED_WINDOW = PseudoClass.getPseudoClass("focused-window");
     private static final PseudoClass CREATING = PseudoClass.getPseudoClass("creating");
     private static final PseudoClass MAP_HOVER = PseudoClass.getPseudoClass("map-hover");
+    private static final PseudoClass ON_JOURNAL = PseudoClass.getPseudoClass("on-journal");
 
     private final Label countLabel = new Label("0");
     private final VBox list = new VBox();
@@ -121,25 +127,49 @@ public class JournalWindowsPanel extends VBox {
 
         Label mapTitle = new Label("JOURNAL MAP");
         mapTitle.getStyleClass().add("map-title");
+        // The map is in one place at a time. While it is on the journal the strip says so, and the map
+        // and the arrow that folds it are gone from here.
+        Label mapPlace = new Label("On the journal");
+        mapPlace.getStyleClass().add("map-place");
+        mapPlace.visibleProperty().bind(mapOnJournal);
+        mapPlace.managedProperty().bind(mapOnJournal);
         Region mapSpacer = new Region();
         HBox.setHgrow(mapSpacer, Priority.ALWAYS);
+        Button place = iconButton("windows-map-place-icon", "Show the map on the journal");
+        place.setId("journalWindowsMapPlace");
+        place.setOnAction(actionEvent -> {
+            setMapOnJournal(!isMapOnJournal());
+            if (!isMapOnJournal()) {
+                // Asked for here, the map is shown here, however it was folded when it left.
+                setMapOpen(true);
+            }
+        });
+        place.getTooltip().textProperty().bind(mapOnJournal.map(
+                onJournal -> onJournal ? "Move the map into this panel" : "Show the map on the journal"));
+        mapOnJournal.subscribe(onJournal -> {
+            place.pseudoClassStateChanged(ON_JOURNAL, onJournal);
+            showMapHover();
+        });
         Button fold = iconButton("windows-fold-icon", "Hide the map");
         fold.setId("journalWindowsMapFold");
         fold.setOnAction(actionEvent -> setMapOpen(!isMapOpen()));
         fold.getTooltip().textProperty().bind(mapOpen.map(open -> open ? "Hide the map" : "Show the map"));
         // The arrow points the way the map will go: down to fold it away, up to bring it back.
         fold.getGraphic().rotateProperty().bind(mapOpen.map(open -> open ? 0 : 180));
-        HBox mapHeader = new HBox(mapTitle, mapSpacer, fold);
+        fold.visibleProperty().bind(mapOnJournal.not());
+        fold.managedProperty().bind(mapOnJournal.not());
+        HBox mapHeader = new HBox(mapTitle, mapPlace, mapSpacer, place, fold);
         mapHeader.getStyleClass().add("map-header");
 
-        map.visibleProperty().bind(mapOpen);
-        map.managedProperty().bind(mapOpen);
+        map.visibleProperty().bind(mapOpen.and(mapOnJournal.not()));
+        map.managedProperty().bind(map.visibleProperty());
         map.journalWidthProperty().bind(journalWidth);
         map.journalHeightProperty().bind(journalHeight);
         map.visibleJournalBoundsProperty().bind(visibleJournalBounds);
         map.onGoToProperty().bind(onGoTo);
         map.onPanToProperty().bind(onPanTo);
         map.hoveredIdProperty().subscribe(this::showMapHover);
+        journalMapHoveredId.subscribe(this::showMapHover);
 
         getChildren().addAll(header, scrollPane, mapHeader, map);
 
@@ -182,9 +212,12 @@ public class JournalWindowsPanel extends VBox {
         return super.computePrefHeight(width) + list.prefHeight(-1);
     }
 
-    /** Marks the row of the window whose block on the map the pointer is over. */
+    /** Marks the row of the window whose block on the map the pointer is over, wherever the map is. */
     private void showMapHover() {
-        UUID hovered = map.getHoveredId();
+        // Both are read each time: one left unread would not tell of its next change.
+        UUID onJournal = getJournalMapHoveredId();
+        UUID inPanel = map.getHoveredId();
+        UUID hovered = isMapOnJournal() ? onJournal : inPanel;
         for (Node node : list.getChildren()) {
             if (node instanceof WindowRow row) {
                 row.pseudoClassStateChanged(MAP_HOVER, row.item.id().equals(hovered));
@@ -343,6 +376,34 @@ public class JournalWindowsPanel extends VBox {
     public BooleanProperty mapOpenProperty() { return mapOpen; }
     public boolean isMapOpen() { return mapOpen.get(); }
     public void setMapOpen(boolean value) { mapOpen.set(value); }
+
+    // -- map on journal
+    /**
+     * Whether the map is shown on the journal itself instead of here. The panel then keeps only the
+     * map's strip, whose button sets this back to false; the same button sets it to true again.
+     */
+    private final BooleanProperty mapOnJournal = new SimpleBooleanProperty(this, "mapOnJournal", false);
+    public BooleanProperty mapOnJournalProperty() { return mapOnJournal; }
+    public boolean isMapOnJournal() { return mapOnJournal.get(); }
+    public void setMapOnJournal(boolean value) { mapOnJournal.set(value); }
+
+    // -- highlighted id
+    /**
+     * The id of the window whose row the pointer is over, or null: the window for a map of the journal
+     * shown elsewhere to outline, as the panel's own map does.
+     */
+    public ReadOnlyObjectProperty<UUID> highlightedIdProperty() { return map.highlightedIdProperty(); }
+    public UUID getHighlightedId() { return map.getHighlightedId(); }
+
+    // -- journal map hovered id
+    /**
+     * The id of the window whose block the pointer is over on a map of the journal shown elsewhere, or
+     * null. While the map is on the journal, that window's row is marked.
+     */
+    private final ObjectProperty<UUID> journalMapHoveredId = new SimpleObjectProperty<>(this, "journalMapHoveredId");
+    public ObjectProperty<UUID> journalMapHoveredIdProperty() { return journalMapHoveredId; }
+    public UUID getJournalMapHoveredId() { return journalMapHoveredId.get(); }
+    public void setJournalMapHoveredId(UUID value) { journalMapHoveredId.set(value); }
 
     /*=*************************************************************************
      *                                                                         *
