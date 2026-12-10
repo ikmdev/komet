@@ -53,32 +53,3 @@ jobs:
           java_version: '27'
           branch_name: ${{env.BRANCH_NAME}}
           mvn_additional_args: '-Dbuild.version=${{needs.get-args.outputs.BUILD_NUMBER}} -Dbuild.time="${{needs.get-args.outputs.DATE}}"'
-     
-
-  generate_build_installers:
-    name: Generate Snapshot Installers
-    needs: build-job
-    if: ${{!contains(github.ref_type, 'tag')}}
-    strategy:
-      matrix:
-        os: [macos-15-intel, macos-15, ubuntu-24.04, windows-2022]
-    runs-on: ${{matrix.os}}
-    steps:
-       - name: Checkout Code Repository
-         uses: actions/checkout@v4
-    
-       - name: Setup Java
-         uses: actions/setup-java@v4
-         with:
-            distribution: 'zulu'
-            java-version: '27'
-
-       - name: Composite Action
-         uses: ./.github/installer_composite
-         with:
-            branch_name: ${{ env.BRANCH_NAME }}
-            isTag: "false"
-            release_upload_url: ${{ '' }}
-            github_token: ${{secrets.GITHUB_TOKEN}}
-            operating_system: ${{matrix.os}}
-        
