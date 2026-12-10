@@ -99,6 +99,7 @@ import dev.ikm.komet.layout_engine.host.KlCardProvider;
 import dev.ikm.komet.layout_engine.window.RevealWindowEvent;
 import dev.ikm.komet.layout.controls.FilterOptionsPopup;
 import dev.ikm.komet.layout.controls.ViewOptionsPopupHelper;
+import dev.ikm.komet.kview.controls.CountBadge;
 import dev.ikm.komet.kview.controls.GraphFilterOptionsNavigator;
 import dev.ikm.komet.kview.controls.KLWorkspace;
 import dev.ikm.komet.kview.controls.KometIcon;
@@ -354,7 +355,7 @@ public class JournalController {
 
     /** The change count on the unpublished-changes toggle; shown once there is a change. */
     @FXML
-    private Label unpublishedChangesBadge;
+    private CountBadge unpublishedChangesBadge;
 
     /** The Trash toggle (KEC 2026-10-23): opens the tray of what cards moved to Komet's Trash. */
     @FXML
@@ -362,7 +363,7 @@ public class JournalController {
 
     /** The count on the Trash toggle; shown once something is in the Trash. */
     @FXML
-    private Label trashBadge;
+    private CountBadge trashBadge;
 
     private Pane trashSlideoutTrayPane;
     private TrashTray trashTray;
@@ -376,7 +377,7 @@ public class JournalController {
 
     /** The count of this journal's windows on the Windows toggle; shown once there is a window. */
     @FXML
-    private Label windowsBadge;
+    private CountBadge windowsBadge;
 
     /** The column the trays are in: the upper buttons' tray in its top slot, the Windows panel in its bottom slot. */
     private JournalTrayColumn trayColumn;
@@ -1421,13 +1422,9 @@ public class JournalController {
         if (badge == null) {
             return icon;
         }
-        Label count = new Label();
-        count.getStyleClass().add("change-count-badge");
-        count.textProperty().bind(javafx.beans.binding.Bindings.createStringBinding(
-                () -> Integer.toString(badge.get()), badge));
-        count.visibleProperty().bind(javafx.beans.binding.Bindings.createBooleanBinding(
-                () -> badge.get() > 0, badge));
-        StackPane.setAlignment(count, javafx.geometry.Pos.TOP_RIGHT);
+        CountBadge count = new CountBadge();
+        count.countProperty().bind(badge);
+        StackPane.setAlignment(count, javafx.geometry.Pos.CENTER_RIGHT);
         StackPane graphic = new StackPane(icon, count);
         graphic.getStyleClass().add("tray-graphic");
         return graphic;
@@ -2063,8 +2060,7 @@ public class JournalController {
         // The tray is outside the workspace, so its chips get the journal's chip menu here.
         KonceptBadge.contributeMenuItems(unpublishedChangesPanel, this::componentMenuItems);
 
-        unpublishedChangesBadge.textProperty().bind(unpublishedChangesController.changeCountProperty().asString());
-        unpublishedChangesBadge.visibleProperty().bind(unpublishedChangesController.changeCountProperty().greaterThan(0));
+        unpublishedChangesBadge.countProperty().bind(unpublishedChangesController.changeCountProperty());
 
         setupSlideOutTrayPane(unpublishedChangesPanel, unpublishedChangesSlideoutTrayPane);
     }
@@ -2075,8 +2071,7 @@ public class JournalController {
      */
     private void loadTrashPanel() {
         trashTray = new TrashTray();
-        trashBadge.textProperty().bind(trashTray.countProperty().asString());
-        trashBadge.visibleProperty().bind(trashTray.countProperty().greaterThan(0));
+        trashBadge.countProperty().bind(trashTray.countProperty());
         setupSlideOutTrayPane(trashTray.fxObject(), trashSlideoutTrayPane);
     }
 
@@ -2123,8 +2118,7 @@ public class JournalController {
     /** Keeps the Windows toggle's badge and the panel's list in step with the workspace's windows. */
     private void onJournalWindowsChanged() {
         int count = workspace.getWindows().size();
-        windowsBadge.setText(Integer.toString(count));
-        windowsBadge.setVisible(count > 0);
+        windowsBadge.setCount(count);
         if (lastFocusedWindow != null && !workspace.getWindows().contains(lastFocusedWindow)) {
             lastFocusedWindow = null;
         }

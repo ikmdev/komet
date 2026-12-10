@@ -106,7 +106,8 @@ import java.util.function.Consumer;
  * The journal sidebar's unpublished-changes tray: every component with a version saved in an
  * open {@link Transaction}, grouped under the component it is on (a concept or a pattern), and
  * nested under the listed change it is on in turn (a dialect under its description), with a
- * footer that names the module and path to publish to and publishes (commits) or discards
+ * footer that names the modules the changes are written in, which is where each is published
+ * ({@link PublishStamps}), and the path to publish on, and publishes (commits) or discards
  * (cancels) them all. Every row leads with the component's {@link KonceptBadge}: its identicon
  * tells two components of the same name apart. A group's or a row's menu publishes or discards
  * just that, or opens the component in its window; a double-click on a row opens the review
@@ -132,8 +133,13 @@ public class UnpublishedChangesController {
     @FXML
     private VBox emptyStateBox;
 
+    /** The module the changes are written in, or how many modules when they are in more than one. */
     @FXML
-    private ComboBox<ConceptEntity> moduleComboBox;
+    private Label modulesLabel;
+
+    /** The "Written in" line the modules are on; it is not shown when nothing is listed. */
+    @FXML
+    private HBox modulesLine;
 
     @FXML
     private ComboBox<ConceptEntity> pathComboBox;
@@ -160,6 +166,9 @@ public class UnpublishedChangesController {
 
     /** Coalesces the store's notifications into one refresh per FX pulse. */
     private final AtomicBoolean refreshQueued = new AtomicBoolean();
+
+    /** Refreshes are worked out on a pool and can finish out of order; the one asked for last is shown. */
+    private final LatestRequest refreshes = new LatestRequest();
 
     /** Held by this field: the entity provider keeps its subscribers by weak reference. */
     private final FlowSubscriber<Long> entityChangeSubscriber = new FlowSubscriber<>(_ -> scheduleRefresh());
@@ -189,6 +198,9 @@ public class UnpublishedChangesController {
     private final Set<Long> foldedRows = new HashSet<>();
 
     private final TreeItem<UnpublishedRow> treeRoot = new TreeItem<>();
+
+    /** Says where each change is published; its text follows the changes listed. */
+    private final Tooltip modulesTooltip = new Tooltip();
 
     /**
      * @param viewProperties the journal's view, on which the rows' description texts are read
@@ -227,7 +239,6 @@ public class UnpublishedChangesController {
         noteTextField.disableProperty().bind(footerIdle);
         discardAllButton.disableProperty().bind(footerIdle);
         publishAllButton.disableProperty().bind(footerIdle);
-        moduleComboBox.disableProperty().bind(busy);
         pathComboBox.disableProperty().bind(busy);
 
         setupPublishTo();
@@ -251,9 +262,10 @@ public class UnpublishedChangesController {
     // ---- Publish to: module and path ----------------------------------------------------------
 
     /**
-     * The "Publish to" line: the modules and the leaf paths of the view, in two quiet combo boxes
-     * that start on the journal's edit coordinate (its default module and path). What is chosen
-     * applies to everything listed when it is published.
+     * The "Publish to" line's path: the leaf paths of the view, in a quiet combo box that starts on
+     * the journal's edit coordinate (its default path). The path chosen applies to everything listed
+     * when it is published. The module is not chosen here: each change is published in the module it
+     * is written in, which the "Written in" line above it names ({@link #showModules}).
      */
     private void setupPublishTo() {
         StringConverter<ConceptEntity> byDescription = new StringConverter<>() {
@@ -267,35 +279,54 @@ public class UnpublishedChangesController {
                 return null;
             }
         };
-        for (ComboBox<ConceptEntity> comboBox : List.of(moduleComboBox, pathComboBox)) {
-            comboBox.setConverter(byDescription);
-            comboBox.setCellFactory(_ -> new ListCell<>() {
-                @Override
-                protected void updateItem(ConceptEntity concept, boolean empty) {
-                    super.updateItem(concept, empty);
-                    setText(empty || concept == null ? null : byDescription.toString(concept));
-                }
-            });
-        }
-        moduleComboBox.setTooltip(new Tooltip("Change the module to publish to"));
-        pathComboBox.setTooltip(new Tooltip("Change the path to publish to"));
+        pathComboBox.setConverter(byDescription);
+        pathComboBox.setCellFactory(_ -> new ListCell<>() {
+            @Override
+            protected void updateItem(ConceptEntity concept, boolean empty) {
+                super.updateItem(concept, empty);
+                setText(empty || concept == null ? null : byDescription.toString(concept));
+            }
+        });
+        pathComboBox.setTooltip(new Tooltip("Change the path to publish on"));
+        modulesLabel.setTooltip(modulesTooltip);
+        showModules(List.of());
 
         ObservableEditCoordinate editCoordinate = viewProperties.nodeView().editCoordinate();
-        ConceptFacade defaultModule = editCoordinate.defaultModuleProperty().get();
         ConceptFacade defaultPath = editCoordinate.defaultPathProperty().get();
 
         TinkExecutor.threadPool().execute(() -> {
             ViewCalculator navigation = ViewCoordinateHelper.createNavigationCalculatorWithPatternNidsLatest(
                     viewProperties, KernelPattern.STATED_NAVIGATION_PATTERN.nid());
-            List<ConceptEntity> modules = sortedByName(NavigationReads.descendantsOf(navigation, KometConcept.MODULE));
             List<ConceptEntity> paths = sortedByName(NavigationReads.leafDescendantsOf(navigation, KometConcept.PATH));
             Platform.runLater(() -> {
-                moduleComboBox.getItems().setAll(modules);
                 pathComboBox.getItems().setAll(paths);
-                select(moduleComboBox, defaultModule);
                 select(pathComboBox, defaultPath);
             });
         });
+    }
+
+    /**
+     * Says in the "Written in" line where the listed changes are published: the name of the module
+     * they are written in, or how many modules when they are in more than one, with each module and
+     * its count of changes in the tooltip. With nothing listed the line is not shown.
+     *
+     * @param modules the modules the listed changes are written in
+     */
+    private void showModules(List<PublishStamps.Module> modules) {
+        boolean any = !modules.isEmpty();
+        modulesLine.setVisible(any);
+        modulesLine.setManaged(any);
+        modulesLabel.setText(PublishStamps.line(modules));
+        modulesTooltip.setText(PublishStamps.detail(modules));
+    }
+
+    /** The modules the changes are written in, by name; read off the FX thread with the changes. */
+    private List<PublishStamps.Module> writtenIn(List<UnpublishedChange> collected) {
+        List<PublishStamps.Module> modules = new ArrayList<>();
+        PublishStamps.modulesOf(collected.stream().map(UnpublishedChange::entity).toList()).forEach((module, changes) ->
+                modules.add(new PublishStamps.Module(UnpublishedChange.text(module, "Unnamed", viewProperties.calculator()), changes)));
+        modules.sort(Comparator.comparing(PublishStamps.Module::name, String.CASE_INSENSITIVE_ORDER));
+        return modules;
     }
 
     private List<ConceptEntity> sortedByName(Collection<ConceptEntity> concepts) {
@@ -326,12 +357,22 @@ public class UnpublishedChangesController {
 
     // ---- Refresh ------------------------------------------------------------------------------
 
-    /** Rebuilds the tree from the open transactions, off the FX thread, and shows the result. */
+    /**
+     * Rebuilds the tree from the open transactions, off the FX thread, and shows the result, unless
+     * a refresh asked for later has shown its own already: two changes saved one straight after
+     * the other each ask for a refresh, and the first to be asked for can be the last to finish.
+     */
     public void refresh() {
+        long request = refreshes.next();
         TinkExecutor.threadPool().execute(() -> {
             List<UnpublishedChange> collected = collect();
             List<UnpublishedGroup> groups = UnpublishedGroup.groupsOf(collected, viewProperties.calculator());
-            Platform.runLater(() -> show(collected, groups));
+            List<PublishStamps.Module> modules = writtenIn(collected);
+            Platform.runLater(() -> {
+                if (refreshes.accept(request)) {
+                    show(collected, groups, modules);
+                }
+            });
         });
     }
 
@@ -366,9 +407,10 @@ public class UnpublishedChangesController {
         return new ArrayList<>(byNid.values());
     }
 
-    private void show(List<UnpublishedChange> collected, List<UnpublishedGroup> groups) {
+    private void show(List<UnpublishedChange> collected, List<UnpublishedGroup> groups, List<PublishStamps.Module> modules) {
         changes = collected;
         this.groups = groups;
+        showModules(modules);
         List<TreeItem<UnpublishedRow>> items = new ArrayList<>();
         for (UnpublishedGroup group : groups) {
             TreeItem<UnpublishedRow> item = new RowItem(group);
@@ -629,62 +671,26 @@ public class UnpublishedChangesController {
         });
     }
 
-    // ---- Re-stamping onto the chosen module and path ------------------------------------------
+    // ---- Onto the chosen path, each in its own module -----------------------------------------
 
     /**
-     * A task that moves every uncommitted version of the changes onto the module and path chosen
-     * in the footer, where it is on another: the version is rewritten under a new uncommitted
-     * stamp of its own transaction, and the store gives up the version under the old stamp in
-     * the same write ({@link dev.ikm.tinkar.entity.EntityService#putEntityReplacingVersion}).
+     * A task that moves every uncommitted version of the changes onto the path chosen in the footer,
+     * where it is on another, each in the module it is written in ({@link PublishStamps#moveToPath}).
      * The commit that follows finalizes the new stamps with the rest.
      */
     private Callable<Void> createRestampTask(List<UnpublishedChange> toPublish) {
-        ConceptEntity module = moduleComboBox.getValue();
         ConceptEntity path = pathComboBox.getValue();
-        if (module == null || path == null) {
+        if (path == null) {
             return () -> null;
         }
-        long moduleNid = module.nid();
         long pathNid = path.nid();
         List<UnpublishedChange> snapshot = List.copyOf(toPublish);
         return () -> {
             for (UnpublishedChange change : snapshot) {
-                restamp(change.nid(), moduleNid, pathNid);
+                PublishStamps.moveToPath(change.nid(), pathNid);
             }
             return null;
         };
-    }
-
-    private static void restamp(long nid, long moduleNid, long pathNid) {
-        Entity<?> entity = EntityHandle.get(nid).orNull();
-        if (entity == null) {
-            return;
-        }
-        for (EntityVersion version : entity.versions()) {
-            if (!version.uncommitted()) {
-                continue;
-            }
-            StampEntity<?> stamp = version.stamp();
-            if (stamp.moduleNid() == moduleNid && stamp.pathNid() == pathNid) {
-                continue;
-            }
-            Transaction transaction = Transaction.forVersion(version).orElse(null);
-            if (transaction == null) {
-                // Not in an open transaction: not this panel's to move.
-                continue;
-            }
-            StampEntity<?> newStamp = transaction.getStamp(version.state(), stamp.authorNid(), moduleNid, pathNid);
-            Entity<?> analogue = switch (version) {
-                case ConceptVersionRecord concept ->
-                        concept.chronology().without(concept).with(concept.withStampNid(newStamp.nid())).build();
-                case SemanticVersionRecord semantic ->
-                        semantic.chronology().without(semantic).with(semantic.withStampNid(newStamp.nid())).build();
-                case PatternVersionRecord pattern ->
-                        pattern.chronology().without(pattern).with(pattern.withStampNid(newStamp.nid())).build();
-                default -> throw new IllegalStateException("Not a concept, semantic or pattern version: " + version);
-            };
-            Entity.provider().putEntityReplacingVersion(analogue, stamp.nid());
-        }
     }
 
     // ---- One row, one group -------------------------------------------------------------------

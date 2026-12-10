@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import dev.ikm.komet.kview.controls.CountBadge?>
 <?import dev.ikm.komet.kview.controls.KLWorkspace?>
 <?import java.lang.String?>
 <?import javafx.geometry.Insets?>
@@ -231,7 +232,7 @@
                               <String fx:value="unpublished-changes-icon" />
                            </styleClass>
                         </Region>
-                        <Label fx:id="unpublishedChangesBadge" styleClass="change-count-badge" text="0" visible="false" StackPane.alignment="TOP_RIGHT" />
+                        <CountBadge fx:id="unpublishedChangesBadge" StackPane.alignment="CENTER_RIGHT" />
                      </children>
                   </StackPane>
                </graphic>
@@ -302,12 +303,11 @@
                               <String fx:value="windows-icon" />
                            </styleClass>
                         </Region>
-                        <Label fx:id="windowsBadge" text="0" visible="false" StackPane.alignment="TOP_RIGHT">
+                        <CountBadge fx:id="windowsBadge" StackPane.alignment="CENTER_RIGHT">
                            <styleClass>
-                              <String fx:value="change-count-badge" />
                               <String fx:value="window-count-badge" />
                            </styleClass>
-                        </Label>
+                        </CountBadge>
                      </children>
                   </StackPane>
                </graphic>
@@ -346,7 +346,7 @@
                               <String fx:value="trash-icon" />
                            </styleClass>
                         </Region>
-                        <Label fx:id="trashBadge" styleClass="change-count-badge" text="0" visible="false" StackPane.alignment="TOP_RIGHT" />
+                        <CountBadge fx:id="trashBadge" StackPane.alignment="CENTER_RIGHT" />
                      </children>
                   </StackPane>
                </graphic>

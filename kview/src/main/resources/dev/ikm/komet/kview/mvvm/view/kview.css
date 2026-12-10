@@ -8905,21 +8905,28 @@ Styling a context menu for kview ui/ux controls
     -fx-max-width: 20;
 }
 
+/* A CountBadge. Its width is its text's at any text size, set by the control and not here: the
+   20px graphic it is in leaves two digits too little room, and a label short of room draws "…".
+   Its height, padding and corners are in em of its own text, so they follow the text size too:
+   at a fixed 14px the digits of a larger text size were cut off at the bottom. */
 .side-bar .toggle-button .change-count-badge {
     -fx-background-color: -Accent-color-orange;
-    -fx-background-radius: 8;
+    -fx-background-radius: 1em; /* a pill at any height */
     -fx-text-fill: -Grey-12;
     -fx-font-family: "Noto Sans";
-    -fx-font-size: 0.75em; /* 9px */
+    -fx-font-size: 0.75em; /* 10.5px: of the toggle's 14px */
     -fx-font-weight: 700;
-    -fx-padding: 0 4 0 4;
-    -fx-min-height: 14;
-    -fx-pref-height: 14;
-    -fx-max-height: 14;
+    -fx-padding: 0 0.380952em 0 0.380952em; /* 0 4 0 4 */
+    -fx-min-height: 1.333333em; /* 14px */
+    -fx-pref-height: 1.333333em;
+    -fx-max-height: 1.333333em;
     -fx-alignment: center;
-    /* Rides the pencil's top-right corner: right of the 20px icon, level with its top. */
+    /* Rides the icon's top-right corner: right of the 20px icon, its middle 6px above the icon's
+       top. The badge is centred on the graphic's height (CENTER_RIGHT), which is centred on the
+       icon, and moved up from there: the graphic is as tall as the toggle lets it be, which
+       follows the text size, so a badge placed from the graphic's top drifted away from the icon. */
     -fx-translate-x: 11;
-    -fx-translate-y: 3;
+    -fx-translate-y: -16;
 }
 
 /*********************************************************************************
@@ -9318,7 +9325,7 @@ Styling a context menu for kview ui/ux controls
     -fx-max-width: 240;
 }
 
-/* ---- Footer: "Publish to", the note, Discard all and Publish all ---- */
+/* ---- Footer: "Written in", "Publish to", the note, Discard all and Publish all ---- */
 
 .unpublished-changes-container .footer {
     -fx-padding: 10 12 12 12;
@@ -9328,21 +9335,36 @@ Styling a context menu for kview ui/ux controls
     -fx-background-color: -uc-surface;
 }
 
-/* "Publish to <module> · <path>": one line; the two values are combo boxes that read as text
-   until hovered, when they take a border and show their arrow. Long names ellipsize. */
+/* Two lines above the note. "Written in <module>": the module the listed changes are written in,
+   or how many modules, which is where each is published; shown while anything is listed. Then
+   "Publish to <path>": the path, a quiet combo box that reads as text until hovered. One line
+   could not show a module's name and a path's in full at the tray's width. */
+.unpublished-changes-container .publish-to-lines {
+    -fx-spacing: 2;
+}
+
 .unpublished-changes-container .publish-to-line {
     -fx-alignment: center-left;
     -fx-spacing: 2;
 }
 
-.unpublished-changes-container .publish-to-label,
-.unpublished-changes-container .publish-to-dot {
+/* The two lines' labels are one width, so the module and the path start at the same place. */
+.unpublished-changes-container .publish-to-label {
     -fx-font-size: 1em; /* 12px */
     -fx-text-fill: -uc-text-muted;
+    -fx-padding: 0 4 0 0;
+    -fx-min-width: 5.5em; /* 66px */
+    -fx-pref-width: 5.5em;
 }
 
-.unpublished-changes-container .publish-to-label {
-    -fx-padding: 0 4 0 0;
+/* The module's name, in the weight and place of the path's: the left padding is the combo box's
+   border and its cell's padding. */
+.unpublished-changes-container .publish-to-modules {
+    -fx-padding: 2 4 2 6;
+    -fx-text-fill: -uc-text;
+    -fx-font-size: 1em; /* 12px */
+    -fx-font-weight: 600;
+    -fx-text-overrun: ellipsis;
 }
 
 .unpublished-changes-container .quiet-combo-box {
