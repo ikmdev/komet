@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Project-level Maven settings. Maven 4 loads .mvn/settings.xml for every
+  build of this project, wherever it runs, including GitHub Actions, whose
+  runners carry no settings of ours.
+
+  Every artifact resolves through the IKE Nexus ike-public group, never
+  directly from Maven Central. The group serves IKE releases and snapshots
+  and proxies Central for everything else. Anonymous read is allowed, so
+  no credentials are needed here. This matches the mirror TeamCity uses
+  (ike-ci/.teamcity/ci-settings.xml).
+-->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+    <mirrors>
+        <!-- Everything external, Central included, through ike-public.
+             external:* leaves file:// and localhost repositories alone. -->
+        <mirror>
+            <id>ike-public</id>
+            <mirrorOf>external:*</mirrorOf>
+            <url>https://nexus.tinkar.org/repository/ike-public/</url>
+        </mirror>
+    </mirrors>
+    <profiles>
+        <!-- A mirror serves only the policies of the repositories it stands
+             for, and Central allows no snapshots, so IKE snapshots and plugins
+             need a snapshot-enabled repository and plugin repository. -->
+        <profile>
+            <id>ike-repositories</id>
+            <repositories>
+                <repository>
+                    <id>ike-public</id>
+                    <url>https://nexus.tinkar.org/repository/ike-public/</url>
+                    <releases><enabled>true</enabled></releases>
+                    <snapshots><enabled>true</enabled></snapshots>
+                </repository>
+            </repositories>
+            <pluginRepositories>
+                <pluginRepository>
+                    <id>ike-public</id>
+                    <url>https://nexus.tinkar.org/repository/ike-public/</url>
+                    <releases><enabled>true</enabled></releases>
+                    <snapshots><enabled>true</enabled></snapshots>
+                </pluginRepository>
+            </pluginRepositories>
+        </profile>
+    </profiles>
+    <activeProfiles>
+        <activeProfile>ike-repositories</activeProfile>
+    </activeProfiles>
+</settings>
