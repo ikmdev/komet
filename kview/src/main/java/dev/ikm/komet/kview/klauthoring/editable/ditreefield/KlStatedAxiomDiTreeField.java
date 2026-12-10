@@ -167,9 +167,27 @@ public class KlStatedAxiomDiTreeField extends BaseDefaultKlField<DiTreeEntity> i
         };
     }
 
+    /**
+     * Shows the definition the store holds now, after the store told of a change to the semantic.
+     */
     private void refreshFromStore(KLDiTreeControl control) {
-        Latest<SemanticEntityVersion> latestVersion = observableView.calculator().latest(semanticNid);
-        latestVersion.ifPresent(version -> control.setValue((DiTreeEntity) version.fieldValues().get(0)));
+        latestInStore(observableView.calculator())
+                .ifPresent(version -> control.setValue((DiTreeEntity) version.fieldValues().get(0)));
+    }
+
+    /**
+     * The latest version of the semantic as the store holds it, read past the version the view's
+     * calculator has kept. The store tells its subscribers of a change one after another, on the
+     * thread that made the change, and a calculator forgets what it kept only when its own turn
+     * comes. A calculator made after this field, as one is when the view of an open window
+     * changes, has its turn after this field. A change made on another thread (a discard or a
+     * publish from the Unpublished Changes tray, the Assistant, a pull) then leaves the FX thread
+     * free to refresh this field before that turn, and the kept version is the one from before the
+     * change: the field went on showing a discarded edit, and wrote the definition it was refreshed
+     * to as a version of its own.
+     */
+    private Latest<SemanticEntityVersion> latestInStore(ViewCalculator viewCalculator) {
+        return viewCalculator.latestNoCache(semanticNid);
     }
 
     /**
@@ -179,7 +197,7 @@ public class KlStatedAxiomDiTreeField extends BaseDefaultKlField<DiTreeEntity> i
      */
     private void persist(DiTreeEntity newTree) {
         ViewCalculator viewCalculator = observableView.calculator();
-        Latest<SemanticEntityVersion> latestVersion = viewCalculator.latest(semanticNid);
+        Latest<SemanticEntityVersion> latestVersion = latestInStore(viewCalculator);
         if (latestVersion.isPresent() && newTree.equals(latestVersion.get().fieldValues().get(0))) {
             // The store already holds this definition — the value was refreshed after another
             // writer persisted it.
