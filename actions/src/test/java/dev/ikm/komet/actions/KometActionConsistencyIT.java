@@ -63,6 +63,12 @@ class KometActionConsistencyIT {
             Map.entry(KometConcept.EDIT_DOCUMENT_SENTENCE, "komet-claude-plugin"),
             Map.entry(KometConcept.ADD_DOCUMENT_BLOCK, "komet-claude-plugin"),
             Map.entry(KometConcept.DELETE_DOCUMENT_BLOCK, "komet-claude-plugin"),
+            // Writing a concept set specification (IKE-Network/ike-issues#1445).
+            Map.entry(KometConcept.ADD_CONCEPT_SET_SPECIFICATION, "komet-claude-plugin"),
+            Map.entry(KometConcept.EDIT_CONCEPT_SET_SPECIFICATION, "komet-claude-plugin"),
+            // Making a concept set by its name, and giving it a further name (IKE-Network/ike-issues#1445).
+            Map.entry(KometConcept.ADD_CONCEPT_SET, "komet-claude-plugin"),
+            Map.entry(KometConcept.ADD_CONCEPT_SET_NAME, "komet-claude-plugin"),
             // The storage actions and export (IKE-Network/ike-issues#1313).
             Map.entry(KometConcept.REMOVE_FROM_KNOWLEDGE_BASE, "komet-stamped-document-plugin"),
             Map.entry(KometConcept.SHARE_DOCUMENT, "komet-stamped-document-plugin"),
@@ -103,6 +109,10 @@ class KometActionConsistencyIT {
         assertTrue(definedActions.contains(KometConcept.EDIT_DOCUMENT_SENTENCE.nid()), "Edit document sentence is defined");
         assertTrue(definedActions.contains(KometConcept.ADD_DOCUMENT_BLOCK.nid()), "Add document block is defined");
         assertTrue(definedActions.contains(KometConcept.DELETE_DOCUMENT_BLOCK.nid()), "Delete document block is defined");
+        assertTrue(definedActions.contains(KometConcept.ADD_CONCEPT_SET_SPECIFICATION.nid()), "Add concept set specification is defined");
+        assertTrue(definedActions.contains(KometConcept.EDIT_CONCEPT_SET_SPECIFICATION.nid()), "Edit concept set specification is defined");
+        assertTrue(definedActions.contains(KometConcept.ADD_CONCEPT_SET.nid()), "Add concept set is defined");
+        assertTrue(definedActions.contains(KometConcept.ADD_CONCEPT_SET_NAME.nid()), "Add concept set name is defined");
         assertTrue(definedActions.contains(KometConcept.REMOVE_FROM_KNOWLEDGE_BASE.nid()), "Remove from knowledge base is defined");
         assertTrue(definedActions.contains(KometConcept.SHARE_DOCUMENT.nid()), "Share document is defined");
         assertTrue(definedActions.contains(KometConcept.MAKE_DOCUMENT_LOCAL.nid()), "Make document local is defined");
@@ -123,6 +133,10 @@ class KometActionConsistencyIT {
                 Map.entry(KometConcept.EDIT_DOCUMENT_SENTENCE, KometPattern.DOCUMENT_BLOCK_EDIT_INPUT_PATTERN),
                 Map.entry(KometConcept.ADD_DOCUMENT_BLOCK, KometPattern.DOCUMENT_BLOCK_INSERTION_INPUT_PATTERN),
                 Map.entry(KometConcept.DELETE_DOCUMENT_BLOCK, KometPattern.COMPONENT_ACTION_INPUT_PATTERN),
+                Map.entry(KometConcept.ADD_CONCEPT_SET_SPECIFICATION, KometPattern.CONCEPT_SET_SPECIFICATION_TREE_INPUT_PATTERN),
+                Map.entry(KometConcept.EDIT_CONCEPT_SET_SPECIFICATION, KometPattern.CONCEPT_SET_SPECIFICATION_TREE_INPUT_PATTERN),
+                Map.entry(KometConcept.ADD_CONCEPT_SET, KometPattern.CONCEPT_SET_INPUT_PATTERN),
+                Map.entry(KometConcept.ADD_CONCEPT_SET_NAME, KometPattern.CONCEPT_SET_NAME_INPUT_PATTERN),
                 Map.entry(KometConcept.REMOVE_FROM_KNOWLEDGE_BASE, KometPattern.DATA_GROUP_INPUT_PATTERN),
                 Map.entry(KometConcept.SHARE_DOCUMENT, KometPattern.DATA_GROUP_INPUT_PATTERN),
                 Map.entry(KometConcept.MAKE_DOCUMENT_LOCAL, KometPattern.DATA_GROUP_INPUT_PATTERN),

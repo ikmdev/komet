@@ -22,7 +22,6 @@ import dev.ikm.komet.kview.klauthoring.editable.booleanfield.KlEditableBooleanFi
 import dev.ikm.komet.kview.klauthoring.editable.componentfield.KlEditableComponentFieldFactory;
 import dev.ikm.komet.kview.klauthoring.editable.componentlistfield.KlEditableComponentListFieldFactory;
 import dev.ikm.komet.kview.klauthoring.editable.componentsetfield.KlEditableComponentSetFieldFactory;
-import dev.ikm.komet.kview.klauthoring.editable.ditreefield.KlStatedAxiomDiTreeFieldFactory;
 import dev.ikm.komet.kview.klauthoring.editable.floatfield.KlEditableFloatFieldFactory;
 import dev.ikm.komet.kview.klauthoring.editable.imagefield.KlEditableImageFieldFactory;
 import dev.ikm.komet.kview.klauthoring.editable.integerfield.KlEditableIntegerFieldFactory;
@@ -229,19 +228,20 @@ public class KlFieldHelper {
             //TODO: We can come back later to this when for instance we need BYTE_ARRAY for something else other than Image
             factory = new KlReadOnlyImageFieldFactory();
         } else if (dataTypeNid == DITREE_FIELD.nid()) {
-            // Logical definitions render as an axiom tree of component chips. The stated
-            // definition (per the view's logic coordinate) edits inline in the window body —
-            // each applied edit commits a new semantic version, the classic axiom editor
-            // precedent, or saves one uncommitted when the host publishes (inlineEditSaver) — while the
-            // inferred definition (and any other DiTree) stays read-only.
-            long statedAxiomsPatternNid = viewProperties.calculator().viewCoordinateRecord()
-                    .logicCoordinate().statedAxiomsPatternNid();
-            if (fieldRecord.patternNid() == statedAxiomsPatternNid) {
-                // The stated axiom field sources its structure menus from the axiom rules engine,
-                // which needs the full ViewProperties — hence the dedicated overload, following
-                // the component set/list factories' extra-parameter precedent.
-                KlStatedAxiomDiTreeFieldFactory statedFactory = new KlStatedAxiomDiTreeFieldFactory();
-                return statedFactory.create(observableField, viewProperties, stamp4field, inlineEditSaver).fxObject();
+            // A tree renders as rows of component chips. A tree whose pattern has an editor
+            // edits inline in the window body: the stated definition (per the view's logic
+            // coordinate) as the axiom tree, and a pattern a plugin provides an editor for, such
+            // as the concept set specification, as that plugin's tree. Each applied edit commits a
+            // new semantic version, the classic axiom editor precedent, or saves one uncommitted
+            // when the host publishes (inlineEditSaver). The inferred definition, and any other
+            // tree no editor is found for, stays read-only.
+            Optional<KlDiTreeEditorFieldFactory> editor =
+                    KlDiTreeEditorFields.forPattern(fieldRecord.patternNid(), viewProperties.calculator());
+            if (editor.isPresent()) {
+                // An editor takes the full ViewProperties, which the stated definition's rules
+                // engine needs — hence the dedicated overload, following the component set/list
+                // factories' extra-parameter precedent.
+                return editor.get().create(observableField, viewProperties, stamp4field, inlineEditSaver).fxObject();
             }
             factory = new KlReadOnlyDiTreeFieldFactory();
         } else {

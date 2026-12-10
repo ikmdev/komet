@@ -39,6 +39,21 @@ public enum KometPattern implements PatternEnumerationFacade<KometPattern> {
     ANF_STATEMENT_TREE_INPUT_PATTERN("ANF statement tree input pattern (IkeFoundation)", "d500cc84-978b-543b-9011-0fefa0166507"),
 
     /**
+     * The input of an action that writes the tree of a concept set specification: the kind of action performed and the specification's tree. Its referenced component is the specification to edit, or the concept that names the set a new specification is added to.
+     */
+    CONCEPT_SET_SPECIFICATION_TREE_INPUT_PATTERN("Concept set specification tree input pattern (IkeFoundation)", "0cdf0685-7e3a-5b8e-9b17-e91867221cf3"),
+
+    /**
+     * The input of an action that makes a concept set: the kind of action performed, the set's name and the tree of its specification. Its referenced component is Concept set, which the concept made is a kind of.
+     */
+    CONCEPT_SET_INPUT_PATTERN("Concept set input pattern (IkeFoundation)", "08f6cc61-4755-5863-9eaf-1f5cbe652a79"),
+
+    /**
+     * The input of an action that gives a concept set a further name: the kind of action performed and the name. Its referenced component is the concept that names the set.
+     */
+    CONCEPT_SET_NAME_INPUT_PATTERN("Concept set name input pattern (IkeFoundation)", "04271e37-6005-5780-bd40-24d04e612fde"),
+
+    /**
      * The input of an action that promotes an ANF statement's composed topic to a complex concept: the kind of action performed on the statement, the referenced component, and the name of the complex concept it creates.
      */
     COMPLEX_CONCEPT_PROMOTION_INPUT_PATTERN("Complex concept promotion input pattern (IkeFoundation)", "3891e739-23c3-51e3-b048-580330566298"),

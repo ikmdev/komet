@@ -5,17 +5,31 @@ import dev.ikm.komet.framework.observable.ObservableStamp;
 import dev.ikm.komet.framework.view.ObservableView;
 import dev.ikm.komet.framework.view.ViewProperties;
 import dev.ikm.komet.kview.klauthoring.readonly.ditreefield.KlReadOnlyDiTreeField;
+import dev.ikm.komet.kview.klfields.KlDiTreeEditorFieldFactory;
 import dev.ikm.komet.layout.InlineEditSaver;
 import dev.ikm.komet.layout.version.field.KlDirectedTreeField;
 import dev.ikm.komet.layout.version.field.KlField;
 import dev.ikm.komet.layout.version.field.KlFieldFactory;
+import dev.ikm.tinkar.coordinate.view.calculator.ViewCalculator;
 import dev.ikm.tinkar.entity.graph.DiTreeEntity;
 
 /**
  * A factory class for creating instances of {@link KlStatedAxiomDiTreeField} — the inline-editing
  * axiom tree used in the window body for stated logical definitions.
  */
-public class KlStatedAxiomDiTreeFieldFactory implements KlFieldFactory<DiTreeEntity> {
+public class KlStatedAxiomDiTreeFieldFactory implements KlFieldFactory<DiTreeEntity>, KlDiTreeEditorFieldFactory {
+
+    /**
+     * The axiom tree edits the stated definition alone: the pattern the view's logic coordinate
+     * names for stated axioms.
+     * @param patternNid The pattern of the semantic whose tree field is shown
+     * @param viewCalculator The view the field is shown under
+     * @return true for the view's stated axioms pattern
+     */
+    @Override
+    public boolean editsPattern(long patternNid, ViewCalculator viewCalculator) {
+        return patternNid == viewCalculator.viewCoordinateRecord().logicCoordinate().statedAxiomsPatternNid();
+    }
 
     /**
      * Creates an instance of KlStatedAxiomDiTreeField.
@@ -41,6 +55,7 @@ public class KlStatedAxiomDiTreeFieldFactory implements KlFieldFactory<DiTreeEnt
      *                         to commit; null to commit each applied edit right away
      * @return An instance of KlField&lt;DiTreeEntity&gt; rendering an inline-editing axiom tree
      */
+    @Override
     public KlField<DiTreeEntity> create(ObservableField<DiTreeEntity> observableField, ViewProperties viewProperties, ObservableStamp stamp4field, InlineEditSaver inlineEditSaver) {
         return new KlStatedAxiomDiTreeField(observableField, viewProperties, stamp4field, inlineEditSaver);
     }

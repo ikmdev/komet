@@ -409,6 +409,26 @@ public enum KometConcept implements ConceptEnumerationFacade<KometConcept> {
     EDIT_ANF_STATEMENT("Edit ANF statement (IkeFoundation)", "2fae24f5-0776-5aaa-a4d8-8ce288c1a075"),
 
     /**
+     * Adds a concept set specification to the concept that names the set: writes a new semantic of the concept set specification pattern, under the edit coordinate, whose referenced component is the concept and whose tree is the given one. The tree must be a well-formed specification: every vertex a meaning the tree has, every child one its parent admits, and every vertex's own rules kept. A concept has one specification, so a concept that has one is edited.
+     */
+    ADD_CONCEPT_SET_SPECIFICATION("Add concept set specification (IkeFoundation)", "0493e9f1-276d-5594-8cd7-3f80e0897403"),
+
+    /**
+     * Replaces the tree of one concept set specification with a new tree: writes a new version of the specification's semantic, under the edit coordinate, whose tree is the new one. The new tree must be a well-formed specification, as for adding one. A second edit by the same person replaces their pending version rather than stacking on it.
+     */
+    EDIT_CONCEPT_SET_SPECIFICATION("Edit concept set specification (IkeFoundation)", "fdc8dad3-e9ed-5f90-be68-9e74d7157dc3"),
+
+    /**
+     * Makes a concept set, as one uncommitted change: writes a new concept with the given name, primitive and a kind of Concept set, and a concept set specification on it whose tree is the given one. The name is the concept's fully qualified name and its regular name. The tree must be a well-formed specification, as for adding one to a concept that is there already. A set that already has a specification is not made again; its specification is edited.
+     */
+    ADD_CONCEPT_SET("Add concept set (IkeFoundation)", "223a2a90-c1ce-54a7-b9b7-27910b2a0f14"),
+
+    /**
+     * Gives a concept set a further name: writes a new description of the concept that names the set, a regular name acceptable in US English, under the edit coordinate. The names the set already has stay as they are. A name added to a set that is not yet published joins the change that makes the set, so one commit publishes both.
+     */
+    ADD_CONCEPT_SET_NAME("Add concept set name (IkeFoundation)", "6f91df98-6587-52c6-8ff1-fc69be9fd9d5"),
+
+    /**
      * Promotes an ANF statement's composed topic to a complex concept, as one uncommitted change: writes a new concept in the Complex concepts module with the given name, its complex concept specification with the composition as its definition and a focused expansion on the composition's parent concept to be finished in the complex concept editor, and a new version of the statement whose topic is the new concept. Instance data keeps a concept, never a composed expression.
      */
     PROMOTE_TO_COMPLEX_CONCEPT("Promote to complex concept (IkeFoundation)", "11602b2b-1b19-5fdb-b67b-e7d0e9977a54"),

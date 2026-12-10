@@ -211,6 +211,9 @@ module dev.ikm.komet.kview {
     uses EntityKlWindowFactory;
     uses dev.ikm.komet.layout.area.KlToolArea.Factory;
     uses dev.ikm.komet.layout_engine.host.KlCardProvider;
+    // The editors of tree fields that plugins provide, each for a pattern of its own
+    // (KlDiTreeEditorFields; IKE-Network/ike-issues#1445).
+    uses dev.ikm.komet.kview.klfields.KlDiTreeEditorFieldFactory;
 
     // Primary service interface for discovering ALL area factories (built-in and plugins)
     provides dev.ikm.komet.layout.KlArea.Factory with
