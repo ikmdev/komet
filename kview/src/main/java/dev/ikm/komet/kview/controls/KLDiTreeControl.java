@@ -7,9 +7,12 @@ import dev.ikm.tinkar.entity.graph.DiTreeEntity;
 import dev.ikm.tinkar.entity.graph.EntityVertex;
 import javafx.beans.property.IntegerProperty;
 import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.ReadOnlyBooleanProperty;
+import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.SimpleIntegerProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.scene.control.Skin;
+import javafx.util.Subscription;
 
 import java.util.List;
 import java.util.function.Function;
@@ -46,6 +49,15 @@ public class KLDiTreeControl extends KLReadOnlyDiTreeControl {
         // on the scene, at most once per scene (see ControlSceneStylesheets)
         String stylesheet = KLDiTreeControl.class.getResource("ditree-control.css").toExternalForm();
         sceneProperty().subscribe(scene -> ControlSceneStylesheets.ensure(scene, stylesheet));
+        skinProperty().subscribe(skin -> {
+            chipSearchOfSkin.unsubscribe();
+            if (skin instanceof KLDiTreeControlSkin editing) {
+                chipSearchOfSkin = editing.chipSearchOpenProperty().subscribe(this::chipSearchIs);
+            } else {
+                chipSearchOfSkin = Subscription.EMPTY;
+                chipSearchIs(false);
+            }
+        });
     }
 
     // -- rule actions provider
@@ -93,6 +105,38 @@ public class KLDiTreeControl extends KLReadOnlyDiTreeControl {
     public final ObjectProperty<Supplier<KLComponentControl>> componentSlotFactoryProperty() { return componentSlotFactory; }
     public final void setComponentSlotFactory(Supplier<KLComponentControl> factory) { componentSlotFactory.set(factory); }
 
+    // -- chip search open
+    /**
+     * True while a chip's search is open in place of the chip: a replacement begun and not made.
+     * Nothing of the value has changed, and the chip comes back when the search is closed
+     * ({@link #closeChipSearch()}), by its own ✕, by Escape, by the cursor leaving it, or by
+     * {@link #undo()}, which closes it before it takes back an applied edit. A host that draws its
+     * own Undo reads {@link #canUndo()} again when this changes.
+     */
+    private final ReadOnlyBooleanWrapper chipSearchOpen = new ReadOnlyBooleanWrapper(this, "chipSearchOpen");
+    private Subscription chipSearchOfSkin = Subscription.EMPTY;
+    public final ReadOnlyBooleanProperty chipSearchOpenProperty() { return chipSearchOpen.getReadOnlyProperty(); }
+    public final boolean isChipSearchOpen() { return chipSearchOpen.get(); }
+
+    /**
+     * Follows the skin. The value is read as soon as it is set, so the next change is told as well
+     * to a listener that hears only that the value changed and reads {@link #canUndo()}, not this.
+     */
+    private void chipSearchIs(boolean open) {
+        chipSearchOpen.set(open);
+        chipSearchOpen.get();
+    }
+
+    /**
+     * Closes the search open in place of a chip and puts the chip back; the value is as it was.
+     *
+     * @return true when a search was open
+     */
+    public boolean closeChipSearch() {
+        KLDiTreeControlSkin skin = editingSkin();
+        return skin != null && skin.closeChipSearch();
+    }
+
     /** {@inheritDoc} */
     @Override
     protected Skin<?> createDefaultSkin() {
@@ -135,7 +179,12 @@ public class KLDiTreeControl extends KLReadOnlyDiTreeControl {
         return skin != null && skin.moveVertex(child, clause);
     }
 
-    /** @return true when the last applied edit was undone */
+    /**
+     * Takes back the last step: a chip's search still open is closed and its chip put back; with
+     * none open, the last applied edit is undone.
+     *
+     * @return true when a search was closed or an edit was undone
+     */
     public boolean undo() {
         KLDiTreeControlSkin skin = editingSkin();
         return skin != null && skin.undo();
@@ -147,7 +196,7 @@ public class KLDiTreeControl extends KLReadOnlyDiTreeControl {
         return skin != null && skin.redo();
     }
 
-    /** @return true when there is an applied edit to undo */
+    /** @return true when a chip's search is open, or there is an applied edit to undo */
     public boolean canUndo() {
         KLDiTreeControlSkin skin = editingSkin();
         return skin != null && skin.canUndo();

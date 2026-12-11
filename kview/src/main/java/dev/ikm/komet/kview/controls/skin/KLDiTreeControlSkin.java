@@ -27,11 +27,16 @@ import dev.ikm.tinkar.entity.graph.adaptor.axiom.LogicalExpressionBuilder;
 import dev.ikm.tinkar.terms.EntityFacade;
 import dev.ikm.tinkar.terms.*;
 import javafx.application.Platform;
+import javafx.beans.property.ReadOnlyBooleanProperty;
+import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.css.PseudoClass;
+import javafx.event.EventHandler;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Node;
+import javafx.scene.Scene;
 import javafx.scene.SnapshotParameters;
+import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.Menu;
@@ -40,11 +45,13 @@ import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.control.TextFormatter;
+import javafx.scene.control.Tooltip;
 import javafx.scene.control.TreeCell;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.DataFormat;
 import javafx.scene.input.DragEvent;
 import javafx.scene.input.Dragboard;
+import javafx.scene.input.InputEvent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
@@ -59,6 +66,7 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
+import javafx.util.Subscription;
 
 import java.math.BigDecimal;
 import java.util.ArrayDeque;
@@ -88,9 +96,13 @@ import static dev.ikm.komet.terms.KometConcept.BLANK_CONCEPT;
  * <ul>
  *     <li><b>Inline concept edit</b> — clicking a chip swaps it in place for a
  *     {@link KLComponentControl} search slot; picking a concept applies the corresponding
- *     replacement ({@code updateConceptReference} / {@code updateRoleType}); Esc restores the
- *     chip. Is-a chips additionally contribute a "Remove axiom" item to their component context
- *     menu.</li>
+ *     replacement ({@code updateConceptReference} / {@code updateRoleType}). The open search is a
+ *     replacement begun and not made: nothing of the value has changed, the empty search says
+ *     which concept it replaces, and one search is open at a time. The chip comes back by the ✕
+ *     drawn beside the search for as long as it is open, by Esc, by the cursor leaving the search
+ *     for another place in the window, by a press elsewhere in the tree, and by Undo, which closes
+ *     the search before it takes back an applied edit. Is-a chips additionally contribute a
+ *     "Remove axiom" item to their component context menu.</li>
  *     <li><b>Inline interval edit</b> — an interval role's bounds are number-only inline editors
  *     (the lower bound is never allowed to exceed the upper bound), and clicking a bound's
  *     bracket immediately flips it between open and closed; its row menu mirrors the classic
@@ -135,6 +147,29 @@ public class KLDiTreeControlSkin extends KLReadOnlyDiTreeControlSkin {
         control.componentSlotFactoryProperty().subscribe(() -> rebuildTree(control.getValue()));
         installStructuralMove();
         installUndo(control);
+        installChipSearch(control);
+    }
+
+    @Override
+    public void dispose() {
+        if (sceneOfPresses != null) {
+            sceneOfPresses.unsubscribe();
+        }
+        if (getSkinnable() != null) {
+            watchPresses(getSkinnable().getScene(), null);
+        }
+        super.dispose();
+    }
+
+    /** A rebuild draws every chip anew: a search that stood in place of one went with the old rows. */
+    @Override
+    protected void afterRebuild(DiTreeEntity tree) {
+        super.afterRebuild(tree);
+        chipSearch = null;
+        // Null while the parent's constructor renders for the first time.
+        if (chipSearchOpen != null) {
+            chipSearchOpen.set(false);
+        }
     }
 
     protected KLDiTreeControl control() {
@@ -1111,24 +1146,194 @@ public class KLDiTreeControlSkin extends KLReadOnlyDiTreeControlSkin {
      *                                                                         *
      *=========================================================================*/
 
+    /**
+     * A chip's search, open in place of the chip.
+     *
+     * @param chip   the chip, out of the tree while its search is open
+     * @param search what stands in its place: the search and the ✕ that closes it
+     */
+    private record ChipSearch(Node chip, HBox search) {
+    }
+
+    /** The one search open in place of a chip, or null. */
+    private ChipSearch chipSearch;
+    private final ReadOnlyBooleanWrapper chipSearchOpen = new ReadOnlyBooleanWrapper(this, "chipSearchOpen");
+    /** True while a press of a key or of the mouse that began with a search open is still down. */
+    private boolean pressOverOpenSearch;
+    /**
+     * True when the press still down closed the search by taking the cursor out of it. An Undo that
+     * press is on (a host's Undo button takes the cursor as it is pressed) has had its effect: the
+     * person pressed it to get the chip back, and it must not take back an applied edit as well.
+     */
+    private boolean searchClosedByThisPress;
+    private final EventHandler<InputEvent> pressBegins = e -> {
+        searchClosedByThisPress = false;
+        pressOverOpenSearch = chipSearch != null;
+    };
+    private final EventHandler<InputEvent> pressEnds = e -> {
+        if (pressOverOpenSearch || searchClosedByThisPress) {
+            // After the release has been handled: a button acts on the release.
+            Platform.runLater(() -> {
+                pressOverOpenSearch = false;
+                searchClosedByThisPress = false;
+            });
+        }
+    };
+    private Subscription sceneOfPresses;
+
+    /** @return true while a chip's search is open in place of the chip */
+    public final ReadOnlyBooleanProperty chipSearchOpenProperty() {
+        return chipSearchOpen.getReadOnlyProperty();
+    }
+
+    private void installChipSearch(KLDiTreeControl control) {
+        // Escape closes the open search, and so does Undo's key when nothing typed is left to take
+        // back: the search's text field keeps that key for its own text until then.
+        control.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+            if (chipSearch == null) {
+                return;
+            }
+            boolean undoOfTheSearch = UNDO.match(e)
+                    && !(e.getTarget() instanceof TextInputControl typed && typed.isUndoable());
+            if (e.getCode() == KeyCode.ESCAPE || undoOfTheSearch) {
+                closeChipSearch();
+                e.consume();
+            }
+        });
+        // A press elsewhere in the tree leaves the search, whether or not it moves the cursor.
+        control.addEventFilter(MouseEvent.MOUSE_PRESSED, e -> {
+            if (chipSearch != null && !(e.getTarget() instanceof Node target && isInside(target, chipSearch.search()))) {
+                closeChipSearch();
+            }
+        });
+        watchPresses(null, control.getScene());
+        sceneOfPresses = control.sceneProperty().subscribe(this::watchPresses);
+    }
+
+    private void watchPresses(Scene old, Scene now) {
+        if (old != null) {
+            old.removeEventFilter(MouseEvent.MOUSE_PRESSED, pressBegins);
+            old.removeEventFilter(KeyEvent.KEY_PRESSED, pressBegins);
+            old.removeEventFilter(MouseEvent.MOUSE_RELEASED, pressEnds);
+            old.removeEventFilter(KeyEvent.KEY_RELEASED, pressEnds);
+        }
+        if (now != null) {
+            now.addEventFilter(MouseEvent.MOUSE_PRESSED, pressBegins);
+            now.addEventFilter(KeyEvent.KEY_PRESSED, pressBegins);
+            now.addEventFilter(MouseEvent.MOUSE_RELEASED, pressEnds);
+            now.addEventFilter(KeyEvent.KEY_RELEASED, pressEnds);
+        }
+    }
+
+    private static boolean isInside(Node node, Node ancestor) {
+        for (Node up = node; up != null; up = up.getParent()) {
+            if (up == ancestor) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     protected void startChipEdit(Node chip, EntityVertex vertex, ChipKind kind) {
-        Pane parent = (Pane) chip.getParent();
+        // One search at a time. The one open may stand in place of this very chip (a menu built
+        // before it opened asks again): closing it first puts the chip back where it is looked for.
+        closeChipSearch();
+        if (!(chip.getParent() instanceof Pane parent)) {
+            return;
+        }
         int index = parent.getChildren().indexOf(chip);
+        String name = chip instanceof ComponentItemNode item && item.getComponentItem() != null
+                ? item.getComponentItem().getText() : null;
+        boolean named = name != null && !name.isBlank();
 
         KLComponentControl slot = newSlot();
+        slot.setPromptText(named ? "Search for a concept to replace " + name : "Search for a concept");
+        slot.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(slot, Priority.ALWAYS);
+        HBox search = new HBox(slot, keepButton(named ? "Keep " + name : "Close the search"));
+        search.getStyleClass().add("ditree-chip-search");
+        search.setAlignment(Pos.CENTER_LEFT);
         if (kind == ChipKind.CONCEPT_REFERENCE) {
-            slot.setMaxWidth(Double.MAX_VALUE);
-            HBox.setHgrow(slot, Priority.ALWAYS);
+            search.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(search, Priority.ALWAYS);
         }
-        parent.getChildren().set(index, slot);
+        parent.getChildren().set(index, search);
+        chipSearch = new ChipSearch(chip, search);
+        chipSearchOpen.set(true);
 
         slot.entityProperty().subscribe((oldEntity, newEntity) -> {
             if (!KLComponentControl.isEmpty(newEntity)) {
                 applyChipEdit(vertex, kind, newEntity.nid());
+                // An edit that leaves the tree as it was (the same concept again, or one the editor
+                // refuses) draws nothing anew, and the chip comes back.
+                if (chipSearch != null && chipSearch.search() == search) {
+                    closeChipSearch();
+                }
             }
         });
-        onEscape(slot, () -> parent.getChildren().set(parent.getChildren().indexOf(slot), chip));
+        search.focusWithinProperty().subscribe((was, within) -> {
+            if (!within) {
+                chipSearchLostCursor(search);
+            }
+        });
         focusSlot(slot);
+    }
+
+    /**
+     * The ✕ of a chip's search. It is drawn for as long as the search is open, not only under the
+     * pointer: it is how a person who opened the search without meaning to finds the way back.
+     */
+    private Button keepButton(String says) {
+        Region icon = new Region();
+        icon.getStyleClass().add("ditree-chip-search-keep-icon");
+        Button keep = new Button(null, icon);
+        keep.getStyleClass().add("ditree-chip-search-keep");
+        // The cursor stays in the search while the button is pressed: the button closes the search.
+        keep.setFocusTraversable(false);
+        keep.setTooltip(new Tooltip(says));
+        keep.setAccessibleText(says);
+        keep.setOnAction(e -> closeChipSearch());
+        return keep;
+    }
+
+    /** The cursor left the search: for another place in the window, or because the window went behind another. */
+    private void chipSearchLostCursor(HBox search) {
+        if (chipSearch == null || chipSearch.search() != search) {
+            return;
+        }
+        Scene scene = search.getScene();
+        // The window went behind another one: the cursor is still in the search, which waits.
+        if (scene == null || isInside(scene.getFocusOwner(), search)) {
+            return;
+        }
+        searchClosedByThisPress = pressOverOpenSearch;
+        closeChipSearch();
+    }
+
+    /**
+     * Closes the search open in place of a chip and puts the chip back. Nothing of the value changes:
+     * the search was a replacement begun and not made.
+     *
+     * @return true when a search was open
+     */
+    public boolean closeChipSearch() {
+        ChipSearch open = chipSearch;
+        if (open == null) {
+            return false;
+        }
+        chipSearch = null;
+        HBox search = open.search();
+        Scene scene = search.getScene();
+        if (scene != null && isInside(scene.getFocusOwner(), search)) {
+            // The cursor goes to the tree before the search leaves it, so Undo's keys reach the
+            // control, and the window does not hand the cursor to whatever comes next in it.
+            getSkinnable().requestFocus();
+        }
+        if (search.getParent() instanceof Pane parent) {
+            parent.getChildren().set(parent.getChildren().indexOf(search), open.chip());
+        }
+        chipSearchOpen.set(false);
+        return true;
     }
 
     protected void applyChipEdit(EntityVertex vertex, ChipKind kind, long newConceptNid) {
@@ -1778,11 +1983,18 @@ public class KLDiTreeControlSkin extends KLReadOnlyDiTreeControlSkin {
     }
 
     /**
-     * Returns the control to the tree it held before the last edit.
+     * Takes back the last step. A search open in place of a chip is a step begun and not made, and
+     * the first to go: it is closed and its chip put back. With none open, the control returns to
+     * the tree it had before the last edit.
      *
-     * @return true when there was an edit to undo
+     * @return true when a search was closed or there was an edit to undo
      */
     public boolean undo() {
+        // The second case: the press of this Undo closed the search itself, by taking the cursor.
+        if (closeChipSearch() || searchClosedByThisPress) {
+            searchClosedByThisPress = false;
+            return true;
+        }
         if (undoHistory.isEmpty()) {
             return false;
         }
@@ -1813,9 +2025,9 @@ public class KLDiTreeControlSkin extends KLReadOnlyDiTreeControlSkin {
         return true;
     }
 
-    /** @return true when there is an edit to undo */
+    /** @return true when a chip's search is open, or there is an edit to undo */
     public boolean canUndo() {
-        return !undoHistory.isEmpty();
+        return chipSearch != null || !undoHistory.isEmpty();
     }
 
     /** @return true when there is an undone edit to redo */

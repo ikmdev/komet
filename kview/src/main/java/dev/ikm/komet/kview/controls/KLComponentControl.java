@@ -206,6 +206,24 @@ public class KLComponentControl extends Control {
        return searchTextProperty.get();
     }
 
+    // -- prompt text
+    /**
+     * What the empty search says it is for, in place of the standard prompt. A prompt set here stays
+     * in view while the search has the cursor, until the first character is typed: a search opened
+     * in place of something else says what it replaces while the person is in it. With none set
+     * (null, the default) the search shows the standard prompt, and only while it has no cursor.
+     */
+    private final StringProperty promptText = new SimpleStringProperty(this, "promptText");
+    public final StringProperty promptTextProperty() {
+        return promptText;
+    }
+    public final String getPromptText() {
+        return promptText.get();
+    }
+    public final void setPromptText(String value) {
+        promptText.set(value);
+    }
+
     // -- show add concept
     /**
      * A boolean property that when true adds an extra button to the control

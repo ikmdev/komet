@@ -145,6 +145,39 @@
     -fx-font-size: 1.083333em; /* 13px */
 }
 
+/* A chip's search, open in place of the chip, with the ✕ that closes it and puts the chip back.
+   The ✕ is drawn for as long as the search is open, not only under the pointer. It is the glyph
+   and color of a chip's own ✕, in a 22px target. */
+.ditree-control .ditree-chip-search {
+    -fx-spacing: 2px;
+}
+.ditree-control .ditree-chip-search > .ditree-chip-search-keep {
+    -fx-cursor: hand;
+    -fx-background-color: transparent;
+    -fx-background-radius: 3px;
+    -fx-background-insets: 0;
+    -fx-border-width: 0;
+    -fx-padding: 0;
+    -fx-opacity: 1;
+    -fx-pref-width: 22px;
+    -fx-pref-height: 22px;
+    -fx-min-width: 22px;
+    -fx-min-height: 22px;
+    -fx-max-width: 22px;
+    -fx-max-height: 22px;
+}
+.ditree-control .ditree-chip-search > .ditree-chip-search-keep:hover {
+    -fx-background-color: #deebff;
+}
+.ditree-control .ditree-chip-search > .ditree-chip-search-keep > .ditree-chip-search-keep-icon {
+    -fx-background-color: #4A7AD2;
+    -fx-shape: "M15.8337 5.34199L14.6587 4.16699L10.0003 8.82533L5.34199 4.16699L4.16699 5.34199L8.82533 10.0003L4.16699 14.6587L5.34199 15.8337L10.0003 11.1753L14.6587 15.8337L15.8337 14.6587L11.1753 10.0003L15.8337 5.34199Z";
+    -fx-min-width: 10px;
+    -fx-max-width: 10px;
+    -fx-min-height: 10px;
+    -fx-max-height: 10px;
+}
+
 /* Editable chips reserve space for both hover affordances at the right edge: the drag grip and
    the ✕ button ([ … text … grip ✕ ]). */
 .ditree-control .component-item.show-drag-handle.show-discard-button > .label {

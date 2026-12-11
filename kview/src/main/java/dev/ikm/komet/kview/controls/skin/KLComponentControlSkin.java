@@ -457,14 +457,17 @@ public class KLComponentControlSkin extends SkinBase<KLComponentControl> {
         typeAheadSearchField.setSuggestionsNodeHeight(41);
 
         // search prompt
-        Label searchPrompt = new Label(getString("textfield.prompt.text"));
+        Label searchPrompt = new Label();
+        searchPrompt.textProperty().bind(control.promptTextProperty().orElse(getString("textfield.prompt.text")));
         searchPrompt.getStyleClass().add("search-prompt");
         searchPrompt.setFocusTraversable(false);
 
+        // The standard prompt goes when the search takes the cursor. A prompt the owner set says what
+        // this search is for, and stays until the first character.
         searchPrompt.visibleProperty().bind(
-                typeAheadSearchField.focusedProperty().not()
+                typeAheadSearchField.textProperty().isEmpty()
                         .and
-                (typeAheadSearchField.textProperty().isEmpty())
+                (typeAheadSearchField.focusedProperty().not().or(control.promptTextProperty().isNotNull()))
         );
 
         searchPrompt.setMouseTransparent(true);
