@@ -15,17 +15,12 @@
  */
 package dev.ikm.komet.kview.mvvm.view.search;
 
-import static dev.ikm.komet.kview.events.SearchSortOptionEvent.SORT_BY_COMPONENT;
-import static dev.ikm.komet.kview.events.SearchSortOptionEvent.SORT_BY_COMPONENT_ALPHA;
-import static dev.ikm.komet.kview.events.SearchSortOptionEvent.SORT_BY_SEMANTIC;
-import static dev.ikm.komet.kview.events.SearchSortOptionEvent.SORT_BY_SEMANTIC_ALPHA;
 import static dev.ikm.komet.kview.mvvm.model.DragAndDropType.CONCEPT;
 import static dev.ikm.komet.kview.mvvm.model.DragAndDropType.PATTERN;
 import static dev.ikm.komet.kview.mvvm.model.DragAndDropType.SEMANTIC;
 import static dev.ikm.komet.kview.mvvm.model.DragAndDropType.STAMP;
 import static dev.ikm.komet.kview.mvvm.viewmodel.ViewModelKey.CURRENT_JOURNAL_WINDOW_TOPIC;
 import static dev.ikm.komet.kview.mvvm.viewmodel.ViewModelKey.VIEW_PROPERTIES;
-import static dev.ikm.tinkar.events.FrameworkTopics.SEARCH_SORT_TOPIC;
 import dev.ikm.komet.framework.dnd.KometClipboard;
 import dev.ikm.komet.framework.dnd.KonceptDragGlyph;
 import dev.ikm.komet.framework.dnd.KonceptDragSource;
@@ -39,7 +34,6 @@ import dev.ikm.komet.framework.view.ViewProperties;
 import dev.ikm.komet.kview.controls.AutoCompleteTextField;
 import dev.ikm.komet.layout.controls.FilterOptionsPopup;
 import dev.ikm.komet.kview.controls.GraphFilterOptionsNavigator;
-import dev.ikm.komet.kview.events.SearchSortOptionEvent;
 import dev.ikm.komet.kview.mvvm.model.DragAndDropInfo;
 import dev.ikm.komet.kview.mvvm.model.DragAndDropType;
 import dev.ikm.komet.kview.mvvm.viewmodel.NextGenSearchViewModel;
@@ -55,18 +49,18 @@ import dev.ikm.tinkar.entity.PatternEntity;
 import dev.ikm.tinkar.entity.SemanticEntity;
 import dev.ikm.tinkar.entity.SemanticEntityVersion;
 import dev.ikm.tinkar.entity.StampEntity;
-import dev.ikm.tinkar.events.EvtBus;
-import dev.ikm.tinkar.events.EvtBusFactory;
-import dev.ikm.tinkar.events.Subscriber;
 import dev.ikm.tinkar.terms.EntityFacade;
 import javafx.css.PseudoClass;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
-import javafx.scene.control.Button;
+import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.RadioMenuItem;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.image.Image;
 import javafx.scene.input.Dragboard;
 import javafx.scene.input.MouseButton;
@@ -75,10 +69,7 @@ import javafx.scene.input.TransferMode;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.StackPane;
 import javafx.util.Callback;
-import org.carlfx.cognitive.loader.FXMLMvvmLoader;
 import org.carlfx.cognitive.loader.InjectViewModel;
-import org.carlfx.cognitive.loader.JFXNode;
-import org.controlsfx.control.PopOver;
 import org.eclipse.collections.api.factory.Lists;
 import org.eclipse.collections.api.list.MutableList;
 import org.eclipse.collections.api.map.primitive.MutableLongObjectMap;
@@ -102,20 +93,13 @@ public class NextGenSearchController {
 
     private static final Logger LOG = LoggerFactory.getLogger(NextGenSearchController.class);
 
-    public static final String SORT_OPTIONS_POPUP_FXML = "sort-options.fxml";
-
-    public static final String BUTTON_TEXT_TOP_COMPONENT = "SORT BY: TOP COMPONENT";
-
-    public static final String BUTTON_TEXT_TOP_COMPONENT_ALPHA = "SORT BY: TOP COMPONENT (ALPHABETICAL)";
-
-    public static final String BUTTON_TEXT_DESCRIPTION_SEMANTIC = "SORT BY: MATCHED DESCRIPTION SEMANTIC";
-
-    public static final String BUTTON_TEXT_DESCRIPTION_SEMANTIC_ALPHA = "SORT BY: MATCHED DESCRIPTION SEMANTIC (ALPHABETICAL)";
-
     public static final int MAX_RESULT_SIZE = 1000;
 
     private static final PseudoClass FILTER_SET = PseudoClass.getPseudoClass("filter-set");
     private static final PseudoClass FILTER_SHOWING = PseudoClass.getPseudoClass("filter-showing");
+
+    /** On the results list while it is empty: it keeps the tray's white instead of the cards' wash. */
+    private static final PseudoClass NO_RESULTS = PseudoClass.getPseudoClass("no-results");
 
     @FXML
     private Pane root;
@@ -123,8 +107,13 @@ public class NextGenSearchController {
     @FXML
     private ListView searchResultsListView;
 
+    /** The pill that names the sort in use and opens the menu of the four sorts. */
     @FXML
-    private Button sortByButton;
+    private MenuButton sortByButton;
+
+    /** How many results the list holds, at the right end of the sort row. */
+    @FXML
+    private Label resultCountLabel;
 
     @FXML
     private StackPane filterPane;
@@ -132,9 +121,11 @@ public class NextGenSearchController {
     @FXML
     private AutoCompleteTextField<EntityFacade> searchField;
 
-    private PopOver sortOptions;
+    /** What the results list says while it is empty: a hint before a search, the miss after one. */
+    private final Label placeholderLabel = new Label();
 
-    private EvtBus eventBus;
+    /** The sort the results are listed in; the pill's menu changes it. */
+    private RemoteConceptSearchService.SortOption sortOption = RemoteConceptSearchService.SortOption.TOP_COMPONENT;
 
     private FilterOptionsPopup filterOptionsPopup;
 
@@ -154,33 +145,16 @@ public class NextGenSearchController {
     private NextGenSearchViewModel nextGenSearchViewModel;
 
     public void initialize() {
-        eventBus = EvtBusFactory.getDefaultEvtBus();
+        placeholderLabel.getStyleClass().add("search-placeholder");
+        searchResultsListView.setPlaceholder(placeholderLabel);
+        searchResultsListView.getItems().subscribe(this::updateResultCount);
+        updateResultCount();
 
         clearView();
-        setUpSearchOptionsPopOver();
+        updatePlaceholder();
+        setUpSortMenu();
 
-        searchSortOptionListener = (evt -> {
-            if (evt.getEventType() == SORT_BY_COMPONENT) {
-                sortByButton.setText(BUTTON_TEXT_TOP_COMPONENT);
-            } else if (evt.getEventType() == SORT_BY_COMPONENT_ALPHA) {
-                sortByButton.setText(BUTTON_TEXT_TOP_COMPONENT_ALPHA);
-            } else if (evt.getEventType() == SORT_BY_SEMANTIC) {
-                sortByButton.setText(BUTTON_TEXT_DESCRIPTION_SEMANTIC);
-            } else if (evt.getEventType() == SORT_BY_SEMANTIC_ALPHA) {
-                sortByButton.setText(BUTTON_TEXT_DESCRIPTION_SEMANTIC_ALPHA);
-            }
-
-            if (evt.getEventType() == SORT_BY_COMPONENT || evt.getEventType() == SORT_BY_COMPONENT_ALPHA) {
-                setCurrentSearchResultType(SearchResultType.TOP_COMPONENT);
-            } else if (evt.getEventType() == SORT_BY_SEMANTIC || evt.getEventType() == SORT_BY_SEMANTIC_ALPHA) {
-                setCurrentSearchResultType(SearchResultType.DESCRIPTION_SEMANTICS);
-            }
-
-            sortOptions.hide();
-        });
-        eventBus.subscribe(SEARCH_SORT_TOPIC, SearchSortOptionEvent.class, searchSortOptionListener);
-
-        initSearchResultType();
+        setCurrentSearchResultType(SearchResultType.TOP_COMPONENT);
 
         filterOptionsPopup = new FilterOptionsPopup(FilterOptionsPopup.FILTER_TYPE.SEARCH, getViewProperties().parentView());
 
@@ -229,9 +203,52 @@ public class NextGenSearchController {
                 filterPane.pseudoClassStateChanged(FILTER_SET, !isDefault));
     }
 
-    private void initSearchResultType() {
-        sortByButton.setText(BUTTON_TEXT_TOP_COMPONENT);
-        setCurrentSearchResultType(SearchResultType.TOP_COMPONENT);
+    /** Fills the sort pill's menu with the four sorts, the one in use ticked. */
+    private void setUpSortMenu() {
+        ToggleGroup sortGroup = new ToggleGroup();
+        for (RemoteConceptSearchService.SortOption option : RemoteConceptSearchService.SortOption.values()) {
+            RadioMenuItem item = new RadioMenuItem(sortLabel(option));
+            item.setMnemonicParsing(false);
+            item.setToggleGroup(sortGroup);
+            item.setSelected(option == sortOption);
+            item.setOnAction(_ -> setSortOption(option));
+            sortByButton.getItems().add(item);
+        }
+        sortByButton.setText(sortLabel(sortOption));
+    }
+
+    private static String sortLabel(RemoteConceptSearchService.SortOption option) {
+        return switch (option) {
+            case TOP_COMPONENT -> "Top component";
+            case TOP_COMPONENT_ALPHA -> "Top component (alphabetical)";
+            case SEMANTIC -> "Matched description";
+            case SEMANTIC_ALPHA -> "Matched description (alphabetical)";
+        };
+    }
+
+    /** Takes the sort chosen in the pill's menu and lists the current query's results in it. */
+    private void setSortOption(RemoteConceptSearchService.SortOption option) {
+        sortOption = option;
+        sortByButton.setText(sortLabel(option));
+        setCurrentSearchResultType(switch (option) {
+            case TOP_COMPONENT, TOP_COMPONENT_ALPHA -> SearchResultType.TOP_COMPONENT;
+            case SEMANTIC, SEMANTIC_ALPHA -> SearchResultType.DESCRIPTION_SEMANTICS;
+        });
+        if (!searchField.getText().isBlank()) {
+            doSearch(new ActionEvent(null, null));
+        }
+    }
+
+    private void updateResultCount() {
+        int count = searchResultsListView.getItems().size();
+        resultCountLabel.setText(count == 0 ? "" : count == 1 ? "1 result" : count + " results");
+        searchResultsListView.pseudoClassStateChanged(NO_RESULTS, count == 0);
+    }
+
+    private void updatePlaceholder() {
+        placeholderLabel.setText(currentQueryText.isEmpty()
+                ? "Type a name or an identifier and press Enter."
+                : "No results for “" + currentQueryText + "”.");
     }
 
     private void setCurrentSearchResultType(SearchResultType newSearchResultType) {
@@ -258,35 +275,12 @@ public class NextGenSearchController {
     }
 
 
-    private void setUpSearchOptionsPopOver() {
-        JFXNode<Pane, SortOptionsController> sortJFXNode = FXMLMvvmLoader
-                .make(SortOptionsController.class.getResource(SORT_OPTIONS_POPUP_FXML));
-
-        Pane sortOptionsPane = sortJFXNode.node();
-        PopOver popOver = new PopOver(sortOptionsPane);
-        SortOptionsController sortOptionsController = sortJFXNode.controller();
-        popOver.setArrowSize(0);
-        popOver.setDetachable(false);
-        popOver.setArrowLocation(PopOver.ArrowLocation.TOP_CENTER);
-        popOver.setOnHidden(windowEvent -> {
-            //TODO save vm?, get values and publish to the eventbus?
-        });
-
-        sortOptions = popOver;
-    }
-
-
-    @FXML
-    private void showSearchOptions(ActionEvent event) {
-        Button button = (Button) event.getSource();
-        sortOptions.show(button, -12);
-    }
-
     @FXML
     private void doSearch(ActionEvent actionEvent) {
         clearView();
         String queryText = searchField.getText().strip();
         currentQueryText = queryText;
+        updatePlaceholder();
         Optional<RemoteConceptSearchService> remoteSearch =
                 ServiceLifecycleManager.get().getRunningService(RemoteConceptSearchService.class);
         try {
@@ -300,12 +294,6 @@ public class NextGenSearchController {
             } else if (remoteSearch.isPresent()) {
                 RemoteConceptSearchService remote = remoteSearch.get();
                 final String remoteQuery = queryText;
-                RemoteConceptSearchService.SortOption sortOption = switch (sortByButton.getText()) {
-                    case BUTTON_TEXT_TOP_COMPONENT_ALPHA -> RemoteConceptSearchService.SortOption.TOP_COMPONENT_ALPHA;
-                    case BUTTON_TEXT_DESCRIPTION_SEMANTIC -> RemoteConceptSearchService.SortOption.SEMANTIC;
-                    case BUTTON_TEXT_DESCRIPTION_SEMANTIC_ALPHA -> RemoteConceptSearchService.SortOption.SEMANTIC_ALPHA;
-                    default -> RemoteConceptSearchService.SortOption.TOP_COMPONENT;
-                };
                 boolean isSemanticMode = sortOption == RemoteConceptSearchService.SortOption.SEMANTIC
                         || sortOption == RemoteConceptSearchService.SortOption.SEMANTIC_ALPHA;
                 if (isSemanticMode) {
@@ -358,8 +346,8 @@ public class NextGenSearchController {
                 LOG.info("{} search results returned for query: {}", results.size(), queryText);
 
                 List processedResults;
-                switch (sortByButton.getText()) {
-                    case BUTTON_TEXT_TOP_COMPONENT -> {
+                switch (sortOption) {
+                    case TOP_COMPONENT -> {
                         setCurrentSearchResultType(SearchResultType.TOP_COMPONENT);
 
                         // used a linked hash map to maintain insertion order
@@ -381,7 +369,7 @@ public class NextGenSearchController {
 
                         processedResults = myList;
                     }
-                    case BUTTON_TEXT_TOP_COMPONENT_ALPHA -> {
+                    case TOP_COMPONENT_ALPHA -> {
                         setCurrentSearchResultType(SearchResultType.TOP_COMPONENT);
 
                         // sort by natural order
@@ -403,14 +391,14 @@ public class NextGenSearchController {
 
                         processedResults = myList;
                     }
-                    case BUTTON_TEXT_DESCRIPTION_SEMANTIC -> {
+                    case SEMANTIC -> {
                         setCurrentSearchResultType(SearchResultType.DESCRIPTION_SEMANTICS);
 
                         results.sort((o1, o2) -> Float.compare(o2.score(), o1.score()));
 
                         processedResults = results;
                     }
-                    case BUTTON_TEXT_DESCRIPTION_SEMANTIC_ALPHA -> {
+                    case SEMANTIC_ALPHA -> {
                         setCurrentSearchResultType(SearchResultType.DESCRIPTION_SEMANTICS);
 
                         results.sort((o1, o2) -> NaturalOrder.compareStrings(formatHighlightedString(o1.highlightedString()),
@@ -418,8 +406,7 @@ public class NextGenSearchController {
 
                         processedResults = results;
                     }
-                    default -> throw new RuntimeException("Sort by button text is Invalid and doesn't correspond to any supported search type");
-
+                    default -> throw new IllegalStateException("Unexpected sort option: " + sortOption);
                 }
 
                 searchResultsListView.getItems().setAll(processedResults);
@@ -539,16 +526,6 @@ public class NextGenSearchController {
         TOP_COMPONENT,
         DESCRIPTION_SEMANTICS,
         NID
-    }
-
-    /** The sort topic is application-wide; its subscription would hold this panel and the journal it is on. */
-    private Subscriber<SearchSortOptionEvent> searchSortOptionListener;
-
-    /** Drops this panel's application-wide subscriptions. Called when its journal shuts down. */
-    public void shutdown() {
-        if (searchSortOptionListener != null) {
-            eventBus.unsubscribe(SEARCH_SORT_TOPIC, SearchSortOptionEvent.class, searchSortOptionListener);
-        }
     }
 }
 

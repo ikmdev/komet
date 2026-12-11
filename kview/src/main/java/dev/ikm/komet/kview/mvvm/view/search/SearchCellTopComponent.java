@@ -113,16 +113,9 @@ public class SearchCellTopComponent extends SearchCellBase {
                     controller.setData(entity);
                     controller.setComponentText(highlightedTitle(topText));
 
-                    controller.getDescriptionListViewItems().setAll(
+                    controller.getMatchedDescriptions().setAll(
                             descriptionRows(mapEntry.getValue(), List.of()));
 
-                    if (entityVersion.active()) {
-                        controller.getRetiredHBox().getChildren().remove(controller.getRetiredLabel());
-                    } else if (!controller.getRetiredHBox().getChildren().contains(controller.getRetiredLabel())) {
-                        // if the top component is inactive and the retired label is missing (because the cell factory is reused),
-                        // then put the retired label back in place
-                        controller.getRetiredHBox().getChildren().add(1, controller.getRetiredLabel());
-                    }
                     controller.setRetired(!entityVersion.active());
 
                     // A top component may be a concept or a pattern (ikmdev/komet-desktop#196): tag the
@@ -138,13 +131,8 @@ public class SearchCellTopComponent extends SearchCellBase {
                     controller.setData(null);
                     controller.setRemotePublicIds(nidTextRecord.publicIds());
                     controller.setComponentText(nidTextRecord.text());
-                    controller.getDescriptionListViewItems().setAll(
+                    controller.getMatchedDescriptions().setAll(
                             descriptionRows(mapEntry.getValue(), nidTextRecord.semanticPublicIds()));
-                    if (nidTextRecord.active()) {
-                        controller.getRetiredHBox().getChildren().remove(controller.getRetiredLabel());
-                    } else if (!controller.getRetiredHBox().getChildren().contains(controller.getRetiredLabel())) {
-                        controller.getRetiredHBox().getChildren().add(1, controller.getRetiredLabel());
-                    }
                     controller.setRetired(!nidTextRecord.active());
                     setGraphic(parentPane);
                 } else {

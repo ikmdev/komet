@@ -1,23 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.geometry.Insets?>
-<?import javafx.scene.control.Button?>
-<?import javafx.scene.control.ContextMenu?>
 <?import javafx.scene.control.Label?>
-<?import javafx.scene.control.MenuItem?>
-<?import javafx.scene.control.SeparatorMenuItem?>
 <?import javafx.scene.control.TitledPane?>
 <?import javafx.scene.image.Image?>
 <?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.shape.SVGPath?>
-
-<?import javafx.scene.control.ListView?>
-<?import javafx.scene.layout.BorderPane?>
-<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.text.TextFlow?>
+
 <VBox xmlns:fx="http://javafx.com/fxml/1" fx:id="searchEntryContainer" prefWidth="332.0"
       styleClass="search-entry-container"
       stylesheets="@../kview.css" xmlns="http://javafx.com/javafx/23"
@@ -25,8 +18,8 @@
     <children>
         <BorderPane>
             <center>
-                <HBox fx:id="retiredHBox" styleClass="search-entry-header" maxHeight="1.7976931348623157E308" maxWidth="1.7976931348623157E308"
-                      prefWidth="346.0" spacing="11.0" VBox.vgrow="NEVER">
+                <HBox styleClass="search-entry-header" maxHeight="1.7976931348623157E308" maxWidth="1.7976931348623157E308"
+                      prefWidth="346.0" VBox.vgrow="NEVER">
                     <children>
                         <StackPane styleClass="identicon-container">
                             <ImageView fx:id="identicon" fitHeight="20.0" fitWidth="20.0" pickOnBounds="true"
@@ -36,32 +29,25 @@
                                 </image>
                             </ImageView>
                         </StackPane>
-                        <Label id="retiredLabelId" fx:id="retiredLabel" minWidth="-Infinity"
-                               styleClass="search-retired-label" text="Retired">
-                            <HBox.margin>
-                                <Insets/>
-                            </HBox.margin>
-                            <padding>
-                                <Insets bottom="6.0" left="3.0" right="3.0" top="6.0"/>
-                            </padding>
-                        </Label>
                         <TextFlow fx:id="componentTextFlow" HBox.hgrow="ALWAYS" styleClass="search-entry-text-container" prefWidth="253.0"/>
+                        <Label id="retiredLabelId" fx:id="retiredLabel" minWidth="-Infinity"
+                               styleClass="search-retired-label" text="Retired"/>
                     </children>
                 </HBox>
             </center>
             <right>
-                <StackPane fx:id="dragIndicator" styleClass="search-result-drag-indicator" BorderPane.alignment="CENTER_RIGHT">
+                <StackPane fx:id="dragIndicator" styleClass="search-result-drag-indicator" BorderPane.alignment="TOP_RIGHT">
                     <SVGPath
                             content="M0 2a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M7 2a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M7 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M0 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M0 16a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M7 16a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
                             fill="#9a9da0" stroke="#9a9da0" strokeLineCap="ROUND" strokeLineJoin="ROUND"/>
                 </StackPane>
             </right>
         </BorderPane>
-        <TitledPane animated="false" expanded="false" styleClass="search-entry-title-pane"
-                    text="DESCRIPTION SEMANTICS"
+        <!-- The well of matched semantics: its title is the well's header, closed until clicked. -->
+        <TitledPane fx:id="descriptionsTitledPane" animated="false" expanded="false" styleClass="search-entry-title-pane"
                     VBox.vgrow="ALWAYS">
             <content>
-                <ListView maxHeight="426.0" fx:id="descriptionsListView" styleClass="descriptions-list-view"/>
+                <VBox fx:id="descriptionsBox" styleClass="descriptions-well"/>
             </content>
         </TitledPane>
     </children>

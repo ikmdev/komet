@@ -36,7 +36,6 @@ import javafx.scene.control.Label;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.MouseButton;
-import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.text.TextFlow;
 import org.carlfx.cognitive.loader.InjectViewModel;
@@ -49,8 +48,11 @@ import static dev.ikm.komet.kview.mvvm.viewmodel.ViewModelKey.VIEW_PROPERTIES;
 
 public class SortResultSemanticEntryController  {
 
-    /** What the entry keeps for itself beside its text: the identicon, the retired label, the margins. */
-    private static final double TEXT_WIDTH_INSET = 168;
+    /** What the entry keeps for itself beside its text: the identicon, the drag grip, the gaps and the paddings. */
+    private static final double TEXT_WIDTH_INSET = 70;
+
+    /** The gap between the text and the Retired chip, as the stylesheet spaces the entry. */
+    private static final double ENTRY_SPACING = 10;
 
     @FXML
     private Pane searchEntryContainer;
@@ -60,9 +62,6 @@ public class SortResultSemanticEntryController  {
 
     @FXML
     private TextFlow textFlow;
-
-    @FXML
-    private HBox retiredHBox;
 
     @FXML
     private Label retiredLabel;
@@ -90,10 +89,10 @@ public class SortResultSemanticEntryController  {
         searchEntryContainer.setOnMouseEntered(_ -> dragIndicator.setVisible(true));
         searchEntryContainer.setOnMouseExited(_ ->  dragIndicator.setVisible(false));
 
-        // The entry is as wide as the results list, and its text takes what the entry leaves it: 164 of
-        // the entry's 332 before the tray is resized. The row's height is worked out from this width.
-        searchEntryContainer.widthProperty().subscribe(() -> textFlow.setPrefWidth(
-                Math.max(0, searchEntryContainer.getWidth() - TEXT_WIDTH_INSET)));
+        // The entry is as wide as the results list, and its text takes what the entry leaves it.
+        // The row's height is worked out from this width.
+        searchEntryContainer.widthProperty().subscribe(this::updateTextWidth);
+        setRetired(false);
 
 
         searchEntryContainer.setOnMouseClicked(mouseEvent -> {
@@ -153,18 +152,21 @@ public class SortResultSemanticEntryController  {
         return retired;
     }
 
+    /**
+     * Says whether this result's component is retired. A retired one shows the Retired chip after
+     * its text, and the text gives the chip its room.
+     */
     public void setRetired(boolean retired) {
-
         this.retired = retired;
-
+        retiredLabel.setVisible(retired);
+        retiredLabel.setManaged(retired);
+        updateTextWidth();
     }
 
-    public HBox getRetiredHBox() {
-        return this.retiredHBox;
-    }
-
-    public Label getRetiredLabel() {
-        return this.retiredLabel;
+    /** The text takes the entry's width less the entry's own insets and, when it shows, the Retired chip. */
+    private void updateTextWidth() {
+        double chipWidth = retired ? retiredLabel.prefWidth(-1) + ENTRY_SPACING : 0;
+        textFlow.setPrefWidth(Math.max(0, searchEntryContainer.getWidth() - TEXT_WIDTH_INSET - chipWidth));
     }
 
     public void setIdenticon(Image identiconImage) {
@@ -188,10 +190,6 @@ public class SortResultSemanticEntryController  {
      */
     public void setSemanticText(String highlightedString) {
         HighlightedSegments.renderHighlightedInto(textFlow, highlightedString, "search-semantic-entry-text");
-    }
-
-    public void increaseTextFlowWidth() {
-        textFlow.getStyleClass().add("search-semantic-active");
     }
 
     public void setData(Entity entity) {

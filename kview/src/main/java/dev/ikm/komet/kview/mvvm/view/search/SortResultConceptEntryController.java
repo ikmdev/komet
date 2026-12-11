@@ -47,20 +47,21 @@ import dev.ikm.tinkar.terms.EntityFacade;
 import javafx.application.Platform;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import javafx.collections.ListChangeListener;
+import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
-import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
-import javafx.scene.control.ListCell;
-import javafx.scene.control.ListView;
+import javafx.scene.control.TitledPane;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import javafx.scene.text.TextFlow;
 import org.carlfx.cognitive.loader.InjectViewModel;
 import org.carlfx.cognitive.viewmodel.SimpleViewModel;
@@ -72,10 +73,18 @@ import java.util.UUID;
 public class SortResultConceptEntryController extends AbstractBasicController {
 
     private static final Logger LOG = LoggerFactory.getLogger(SortResultConceptEntryController.class);
-    private static final int LIST_VIEW_CELL_SIZE = 40;
 
-    /** What the card keeps for itself beside its text: the identicon, the gaps and the paddings. */
-    private static final double TEXT_WIDTH_INSET = 79;
+    /** What the card keeps for itself beside its text: the identicon, the drag grip, the gaps and the paddings. */
+    private static final double TEXT_WIDTH_INSET = 70;
+
+    /** The gap between the name and the Retired chip, as the stylesheet spaces the header. */
+    private static final double HEADER_SPACING = 10;
+
+    /**
+     * What stands between the card's edges and the text of a matched description in the well: the
+     * card's and the well's borders and paddings, and the row's own border, padding, identicon and gap.
+     */
+    private static final double DESCRIPTION_TEXT_WIDTH_INSET = 78;
 
     @FXML
     private Pane searchEntryContainer;
@@ -87,13 +96,17 @@ public class SortResultConceptEntryController extends AbstractBasicController {
     private TextFlow componentTextFlow;
 
     @FXML
-    private HBox retiredHBox;
-
-    @FXML
     private Label retiredLabel;
 
+    /** The well of matched semantics; its title is the well's header and says how many matched. */
     @FXML
-    private ListView<DescriptionSemanticRow> descriptionsListView;
+    private TitledPane descriptionsTitledPane;
+
+    /** The well's rows, one per matched semantic; filled while the well is open. */
+    @FXML
+    private VBox descriptionsBox;
+
+    private final ObservableList<DescriptionSemanticRow> matchedDescriptions = FXCollections.observableArrayList();
 
     @FXML
     private Node dragIndicator;
@@ -119,10 +132,10 @@ public class SortResultConceptEntryController extends AbstractBasicController {
         searchEntryContainer.setOnMouseEntered(mouseEvent -> dragIndicator.setVisible(entity instanceof ConceptEntity));
         searchEntryContainer.setOnMouseExited(mouseEvent -> dragIndicator.setVisible(false));
 
-        // The card is as wide as the results list, and its text takes what the card leaves it: 253 of the
-        // card's 332 before the tray is resized. The row's height is worked out from this width.
-        searchEntryContainer.widthProperty().subscribe(() -> componentTextFlow.setPrefWidth(
-                Math.max(0, searchEntryContainer.getWidth() - TEXT_WIDTH_INSET)));
+        // The card is as wide as the results list, and its text takes what the card leaves it.
+        // The row's height is worked out from this width.
+        searchEntryContainer.widthProperty().subscribe(this::updateTextWidth);
+        setRetired(false);
 
         searchEntryContainer.setOnMouseClicked(mouseEvent -> {
             // double left click opens the KL-driven general-purpose window; alt + double left
@@ -159,11 +172,9 @@ public class SortResultConceptEntryController extends AbstractBasicController {
             }
         });
 
-        descriptionsListView.setFixedCellSize(LIST_VIEW_CELL_SIZE);
-        descriptionsListView.getItems().addListener((ListChangeListener<? super DescriptionSemanticRow>) change -> updateListViewPrefHeight());
-        updateListViewPrefHeight();
-
-        descriptionsListView.setCellFactory(param -> new DescriptionSemanticListCell());
+        matchedDescriptions.subscribe(this::updateDescriptionsWell);
+        descriptionsTitledPane.expandedProperty().subscribe(this::updateDescriptionsWell);
+        updateDescriptionsWell();
     }
 
     public void populateConcept(ActionEvent actionEvent) {
@@ -230,16 +241,15 @@ public class SortResultConceptEntryController extends AbstractBasicController {
         return retired;
     }
 
+    /**
+     * Says whether this result's component is retired. A retired one shows the Retired chip after
+     * its name, and the name gives the chip its room.
+     */
     public void setRetired(boolean retired) {
         this.retired = retired;
-    }
-
-    public HBox getRetiredHBox() {
-        return this.retiredHBox;
-    }
-
-    public Label getRetiredLabel() {
-        return this.retiredLabel;
+        retiredLabel.setVisible(retired);
+        retiredLabel.setManaged(retired);
+        updateTextWidth();
     }
 
     public void setIdenticon(Image identiconImage) {
@@ -261,10 +271,11 @@ public class SortResultConceptEntryController extends AbstractBasicController {
         HighlightedSegments.renderHighlightedInto(componentTextFlow, highlightedTopText);
     }
 
-    public ObservableList<DescriptionSemanticRow> getDescriptionListViewItems() { return descriptionsListView.getItems(); }
+    /** The semantics that matched the search under this result's component, in the order the well lists them. */
+    public ObservableList<DescriptionSemanticRow> getMatchedDescriptions() { return matchedDescriptions; }
 
     /**
-     * One row of the expanded description-semantics list.
+     * One row of the well of matched semantics.
      *
      * <p>{@code publicIds} is populated only for rows from a remote search service, whose
      * {@code result} carries an absent {@link Latest} because there is no local entity
@@ -318,13 +329,39 @@ public class SortResultConceptEntryController extends AbstractBasicController {
         return null;
     }
 
-    private void updateListViewPrefHeight() {
-        int itemsNumber = descriptionsListView.getItems().size();
-        /* adding a number to LIST_VIEW_CELL_SIZE to account for padding, etc */
-        double newPrefHeight = itemsNumber * (LIST_VIEW_CELL_SIZE + 3);
-        double maxHeight = descriptionsListView.getMaxHeight();
+    /**
+     * The name takes the card's width less the card's own insets and, when it shows, the Retired chip;
+     * a matched description takes what the well and its row leave it. Each wraps at that width, and the
+     * card's height follows.
+     */
+    private void updateTextWidth() {
+        double chipWidth = retired ? retiredLabel.prefWidth(-1) + HEADER_SPACING : 0;
+        componentTextFlow.setPrefWidth(Math.max(0, searchEntryContainer.getWidth() - TEXT_WIDTH_INSET - chipWidth));
 
-        descriptionsListView.setPrefHeight(Math.min(newPrefHeight, maxHeight));
+        double descriptionTextWidth = Math.max(0, searchEntryContainer.getWidth() - DESCRIPTION_TEXT_WIDTH_INSET);
+        for (Node row : descriptionsBox.getChildren()) {
+            ((DescriptionSemanticRowView) row).setTextWidth(descriptionTextWidth);
+        }
+    }
+
+    /**
+     * The well's header says how many semantics matched. Its rows are only there while it is open:
+     * the results list reuses its cards as it scrolls, and most of them stay closed.
+     */
+    private void updateDescriptionsWell() {
+        int count = matchedDescriptions.size();
+        descriptionsTitledPane.setText(count == 1
+                ? "1 matching description"
+                : count + " matching descriptions");
+
+        if (descriptionsTitledPane.isExpanded()) {
+            descriptionsBox.getChildren().setAll(matchedDescriptions.stream()
+                    .map(row -> (Node) new DescriptionSemanticRowView(row))
+                    .toList());
+            updateTextWidth();
+        } else {
+            descriptionsBox.getChildren().clear();
+        }
     }
 
     /***************************************************************************
@@ -333,79 +370,64 @@ public class SortResultConceptEntryController extends AbstractBasicController {
      *                                                                         *
      **************************************************************************/
 
-    class DescriptionSemanticListCell extends ListCell<DescriptionSemanticRow> {
-        private HBox cellContainer = new HBox();
-        private TextFlow textFlow = new TextFlow();
-        private ImageView identicon = new ImageView();
-        private long currentNid = -1;
+    /**
+     * A matched semantic in the well: a small card with the semantic's identicon and its text, the
+     * matched words marked. The text wraps, so a long description makes a taller row.
+     */
+    private class DescriptionSemanticRowView extends HBox {
 
-        @SuppressWarnings("removal")
-        public DescriptionSemanticListCell() {
-            cellContainer.getChildren().addAll(
-                    identicon,
-                    textFlow
-            );
+        private final TextFlow textFlow = new TextFlow();
 
-            setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
-
+        DescriptionSemanticRowView(DescriptionSemanticRow row) {
+            ImageView identicon = new ImageView();
             identicon.setFitHeight(16);
             identicon.setFitWidth(16);
 
-            cellContainer.setOnMouseClicked(mouseEvent -> {
-                if (currentNid == -1) {
-                    return;
-                }
-
-                if (mouseEvent.getButton().equals(MouseButton.PRIMARY)) {
-                    if (mouseEvent.getClickCount() == 2) {
-                        EntityFacade semanticChronology = EntityHandle.get(currentNid).expectEntity();
-                        // alt + double click opens the classic Semantic window instead
-                        if (mouseEvent.isAltDown()) {
-                            EvtBusFactory.getDefaultEvtBus().publish(searchEntryViewModel.getPropertyValue(CURRENT_JOURNAL_WINDOW_TOPIC),
-                                    new MakeConceptWindowEvent(this,
-                                            MakeConceptWindowEvent.OPEN_ENTITY_COMPONENT, semanticChronology));
-                            return;
-                        }
-                        EvtBusFactory.getDefaultEvtBus().publish(searchEntryViewModel.getPropertyValue(CURRENT_JOURNAL_WINDOW_TOPIC),
-                                new MakeGenEditingWindowEvent(this,
-                                        MakeGenEditingWindowEvent.OPEN_GEN_EDIT, semanticChronology, searchEntryViewModel.getPropertyValue(VIEW_PROPERTIES)));
-                    }
-                }
-            });
-
-            cellContainer.getStyleClass().add("cell-container");
+            getStyleClass().add("cell-container");
             textFlow.getStyleClass().add("text-container");
+            HBox.setHgrow(textFlow, Priority.ALWAYS);
+            // the identicon stands beside the first line of a text that wraps
+            StackPane identiconContainer = new StackPane(identicon);
+            identiconContainer.getStyleClass().add("identicon-container");
+            getChildren().addAll(identiconContainer, textFlow);
+
+            LatestVersionSearchResult result = row.result();
+            HighlightedSegments.renderHighlightedInto(textFlow, result.highlightedString());
+
+            if (result.latestVersion() != null && result.latestVersion().isPresent()) {
+                SemanticEntityVersion semanticEntityVersion = result.latestVersion().get();
+                identicon.setImage(Identicon.generateIdenticonImage(semanticEntityVersion.publicId()));
+                setUpDraggable(this, semanticEntityVersion.entity(), getDragAndDropType(semanticEntityVersion.entity()));
+                setOnMouseClicked(mouseEvent -> {
+                    if (mouseEvent.getButton() == MouseButton.PRIMARY && mouseEvent.getClickCount() == 2) {
+                        openSemantic(semanticEntityVersion.nid(), mouseEvent.isAltDown());
+                    }
+                });
+            } else if (!row.publicIds().isEmpty()) {
+                // Remote row: no local entity, so the public ID sent with the match is
+                // the only identity available. Enough to draw the icon; opening and
+                // dragging need a real entity, so this row offers neither.
+                identicon.setImage(Identicon.generateIdenticonImage(
+                        PublicIds.of(row.publicIds().toArray(new UUID[0]))));
+            }
         }
 
-        @Override
-        protected void updateItem(DescriptionSemanticRow item, boolean empty) {
-            if (item == null || empty) {
-                setGraphic(null);
-                identicon.setImage(null);
-                currentNid = -1;
-            } else {
-                // Reset first: cells are recycled, and a remote row resolves neither the
-                // image nor the nid, so a stale one would otherwise show the previous
-                // row's icon and open the previous row's semantic on double-click.
-                identicon.setImage(null);
-                currentNid = -1;
+        void setTextWidth(double width) {
+            textFlow.setPrefWidth(width);
+        }
 
-                LatestVersionSearchResult result = item.result();
-                if (result.latestVersion() != null && result.latestVersion().isPresent()) {
-                    SemanticEntityVersion semanticEntityVersion = result.latestVersion().get();
-                    identicon.setImage(Identicon.generateIdenticonImage(semanticEntityVersion.publicId()));
-                    currentNid = semanticEntityVersion.nid();
-                    setUpDraggable(cellContainer, semanticEntityVersion.entity(), getDragAndDropType(semanticEntityVersion.entity()));
-                } else if (!item.publicIds().isEmpty()) {
-                    // Remote row: no local entity, so the public ID sent with the match is
-                    // the only identity available. Enough to draw the icon; opening and
-                    // dragging still need a real entity and stay disabled.
-                    identicon.setImage(Identicon.generateIdenticonImage(
-                            PublicIds.of(item.publicIds().toArray(new UUID[0]))));
-                }
-                HighlightedSegments.renderHighlightedInto(textFlow, result.highlightedString());
-                setGraphic(cellContainer);
+        /** Opens the semantic in the general-purpose editing window; with alt held, in the classic one. */
+        private void openSemantic(long nid, boolean classicWindow) {
+            EntityFacade semanticChronology = EntityHandle.get(nid).expectEntity();
+            if (classicWindow) {
+                EvtBusFactory.getDefaultEvtBus().publish(searchEntryViewModel.getPropertyValue(CURRENT_JOURNAL_WINDOW_TOPIC),
+                        new MakeConceptWindowEvent(this,
+                                MakeConceptWindowEvent.OPEN_ENTITY_COMPONENT, semanticChronology));
+                return;
             }
+            EvtBusFactory.getDefaultEvtBus().publish(searchEntryViewModel.getPropertyValue(CURRENT_JOURNAL_WINDOW_TOPIC),
+                    new MakeGenEditingWindowEvent(this,
+                            MakeGenEditingWindowEvent.OPEN_GEN_EDIT, semanticChronology, searchEntryViewModel.getPropertyValue(VIEW_PROPERTIES)));
         }
     }
 }

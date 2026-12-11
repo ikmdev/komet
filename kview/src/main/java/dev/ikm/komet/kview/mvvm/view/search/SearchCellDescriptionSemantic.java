@@ -81,10 +81,7 @@ public class SearchCellDescriptionSemantic extends SearchCellBase {
                     controller.setWindowView(observableViewNoOverride);
                     Entity entity = Entity.getConceptForSemantic(semantic.nid()).get();
                     controller.setData(entity);
-                    if (semantic.active()) {
-                        controller.getRetiredHBox().getChildren().remove(controller.getRetiredLabel());
-                        controller.increaseTextFlowWidth();
-                    }
+                    controller.setRetired(!semantic.active());
 
                     VBox.setMargin(content, new Insets(2, 0, 2, 0));
 
@@ -95,6 +92,7 @@ public class SearchCellDescriptionSemantic extends SearchCellBase {
                     // gRPC mode: no local entity, render text only
                     controller.setSemanticText(HighlightedSegments.stripMarkup(latestVersionSearchResult.highlightedString()).replaceAll("\\s+", " "));
                     controller.setWindowView(observableViewNoOverride);
+                    controller.setRetired(false);
                     setGraphic(content);
                 }
             }

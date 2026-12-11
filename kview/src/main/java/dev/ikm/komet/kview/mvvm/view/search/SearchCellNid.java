@@ -80,9 +80,7 @@ public class SearchCellNid extends SearchCellBase {
                     controller.setWindowView(observableViewNoOverride);
                     Entity entity = EntityHandle.get(entityVersion.nid()).expectEntity();
                     controller.setData(entity);
-                    if (entityVersion.active()) {
-                        controller.getRetiredHBox().getChildren().remove(controller.getRetiredLabel());
-                    }
+                    controller.setRetired(!entityVersion.active());
                     VBox.setMargin(content, new Insets(2, 0, 2, 0));
 
                     setUpDraggable(content, entity, getDragAndDropType(entity));

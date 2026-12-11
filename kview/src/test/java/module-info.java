@@ -64,6 +64,9 @@ module dev.ikm.komet.kview.test {
     exports dev.ikm.komet.kview.mvvm.view.navigation.test;
     opens dev.ikm.komet.kview.mvvm.view.navigation.test;
 
+    exports dev.ikm.komet.kview.mvvm.view.search.test;
+    opens dev.ikm.komet.kview.mvvm.view.search.test;
+
     exports dev.ikm.komet.kview.storage.test;
     opens dev.ikm.komet.kview.storage.test;
 

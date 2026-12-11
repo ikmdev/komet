@@ -545,8 +545,6 @@ public class JournalController {
 
     private static final String UNPUBLISHED_CHANGES_FXML_URL = "unpublished-changes.fxml";
 
-    private NextGenSearchController nextGenSearchController;
-
     private NextGenReasonerController nextGenReasonserController;
 
     private UnpublishedChangesController unpublishedChangesController;
@@ -2075,9 +2073,6 @@ public class JournalController {
         if (conceptPatternNavController != null) {
             conceptPatternNavController.shutdown();
         }
-        if (nextGenSearchController != null) {
-            nextGenSearchController.shutdown();
-        }
         if (trashTray != null) {
             trashTray.shutdown();
         }
@@ -2151,7 +2146,6 @@ public class JournalController {
                 );
 
         JFXNode<Pane, NextGenSearchController> nextGenSearchJFXNode = FXMLMvvmLoader.make(nextGenSearchConfig);
-        nextGenSearchController = nextGenSearchJFXNode.controller();
         nextGenSearchPanel = nextGenSearchJFXNode.node();
 
         setupSlideOutTrayPane(nextGenSearchPanel, nexGenSearchSlideoutTrayPane);
