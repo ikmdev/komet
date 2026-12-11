@@ -9,6 +9,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.ToggleButton;
@@ -20,6 +21,8 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.stage.PopupWindow;
+import javafx.stage.Window;
 import javafx.util.Duration;
 import org.controlsfx.control.PopOver;
 
@@ -42,6 +45,12 @@ import java.util.function.IntFunction;
  * pointer left, so crossing the gap between chip and popover does not close it. Escape closes the
  * deepest popover of the chain; the chip leaving the scene (a rebuild, an inline edit swapping it
  * out) or a drag starting on it closes its popover at once.</p>
+ *
+ * <p>A definition and a context menu never compete for the same place. A press on the chip closes
+ * its popover unless it is pinned, so the chip's menu comes up alone; no popover opens while a
+ * context menu is showing, since it would open after the menu and so on top of it; and a popover
+ * stays while a menu opened from inside it is showing, because the popover owns that menu and
+ * would take it along.</p>
  */
 final class DiTreeDefinitionPeek {
 
@@ -109,8 +118,14 @@ final class DiTreeDefinitionPeek {
             }
         });
         // A press means the chip is being used (context menu, click-to-edit, drag start): a
-        // definition popping up on top of that would be in the way.
-        chip.addEventFilter(MouseEvent.MOUSE_PRESSED, e -> showTimer.stop());
+        // definition popping up on top of that would be in the way, and so is one already up.
+        // A pinned one was asked to stay.
+        chip.addEventFilter(MouseEvent.MOUSE_PRESSED, e -> {
+            showTimer.stop();
+            if (!pinned) {
+                hideNow();
+            }
+        });
         chip.addEventFilter(MouseEvent.DRAG_DETECTED, e -> hideNow());
         chip.sceneProperty().subscribe(scene -> {
             if (scene == null) {
@@ -125,6 +140,11 @@ final class DiTreeDefinitionPeek {
 
     private void show() {
         if (popover != null || chip.getScene() == null) {
+            return;
+        }
+        // The reader is in a menu. The pointer can still be on the chip (its menu hangs from the
+        // pointer), and a popover shown now would cover the menu. The next hover asks again.
+        if (contextMenuShowing()) {
             return;
         }
         LongFunction<DiTreeEntity> definitionResolver = owner.getDefinitionResolver();
@@ -249,7 +269,34 @@ final class DiTreeDefinitionPeek {
         if (popover == null || pinned || chip.isHover() || popover.getRoot().isHover() || !openChildren.isEmpty()) {
             return;
         }
+        // In a menu opened from a chip in this popover the pointer is on neither the chip nor
+        // the popover. Hiding now would hide the menu too, so look again after the grace.
+        if (ownsShowingContextMenu()) {
+            hideTimer.playFromStart();
+            return;
+        }
         popover.hide();
+    }
+
+    /** Whether a context menu is showing anywhere. */
+    private static boolean contextMenuShowing() {
+        return Window.getWindows().stream().anyMatch(window -> window instanceof ContextMenu && window.isShowing());
+    }
+
+    /** Whether a showing context menu hangs from this popover, directly or through a submenu. */
+    private boolean ownsShowingContextMenu() {
+        for (Window window : Window.getWindows()) {
+            if (window instanceof ContextMenu menu && menu.isShowing()) {
+                Window ancestor = menu.getOwnerWindow();
+                while (ancestor != null && ancestor != popover) {
+                    ancestor = ancestor instanceof PopupWindow popup ? popup.getOwnerWindow() : null;
+                }
+                if (ancestor != null) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private void hideNow() {

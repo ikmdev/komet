@@ -11,11 +11,17 @@ import dev.ikm.tinkar.common.service.ServiceKeys;
 import dev.ikm.tinkar.common.service.ServiceProperties;
 import dev.ikm.tinkar.entity.graph.DiTreeEntity;
 import dev.ikm.tinkar.entity.graph.adaptor.axiom.LogicalExpressionBuilder;
+import javafx.event.Event;
+import javafx.geometry.Bounds;
+import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
@@ -36,6 +42,7 @@ import org.testfx.robot.Motion;
 import org.testfx.util.WaitForAsyncUtils;
 
 import java.nio.file.Files;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -47,7 +54,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The hover definition peek of {@link KLReadOnlyDiTreeControl}: resting the pointer on a chip
  * opens the chip's concept definition in a popover, the chips in that popover open the next one,
- * and the chain closes on leaving, on Escape, or on the pinned popover's close button.
+ * and the chain closes on leaving, on Escape, or on the pinned popover's close button. A chip's
+ * context menu and its definition never share the screen: a press on the chip closes the
+ * definition, none opens while a menu is open, and a definition stays under a menu opened from a
+ * chip inside it.
  *
  * <p>The tree is three concepts deep — the shown definition names A, A's definition names B,
  * B's names C, and C has none — resolved through the control's definition resolver alone; the
@@ -200,6 +210,73 @@ class DiTreeDefinitionPeekUTestFX {
         awaitPopovers(0);
     }
 
+    @Test
+    @DisplayName("A press on a chip closes its definition, and it stays closed while the pointer rests there")
+    void pressOnTheChipClosesItsDefinition() throws Exception {
+        Node chip = chip("Concept A");
+        robot.moveTo(chip);
+        awaitPopovers(1);
+
+        // The pointer does not move: the chip stays hovered, which alone kept the popover open.
+        robot.clickOn(chip);
+        awaitPopovers(0);
+        WaitForAsyncUtils.sleep(1200, TimeUnit.MILLISECONDS);
+        assertEquals(0, popovers().size(), "a press is not a new hover");
+    }
+
+    @Test
+    @DisplayName("No definition opens over a chip's context menu, and the next hover opens one again")
+    void noDefinitionOpensWhileAMenuIsOpen() throws Exception {
+        Node chip = chip("Concept A");
+        rightClickOn(chip);
+        awaitMenu(true);
+        awaitPopovers(0);
+
+        // The menu hangs from the pointer, down and to the right. Leaving the chip and coming
+        // back to its left end is a new hover, on the chip and clear of the menu.
+        robot.moveTo(away);
+        robot.moveTo(chip, Pos.CENTER_LEFT, new Point2D(6, 0), Motion.DEFAULT);
+        WaitForAsyncUtils.sleep(1200, TimeUnit.MILLISECONDS);
+        assertTrue(chip.isHover(), "the pointer rests on the chip");
+        assertTrue(menuShowing(), "the menu is still open");
+        assertEquals(0, popovers().size(), "no definition opens over the menu");
+
+        robot.press(KeyCode.ESCAPE).release(KeyCode.ESCAPE);
+        awaitMenu(false);
+        robot.moveTo(away);
+        robot.moveTo(chip);
+        awaitPopovers(1);
+    }
+
+    @Test
+    @DisplayName("A menu opened from a chip inside a definition keeps that definition open under it")
+    void menuFromAChipInsideADefinitionKeepsItOpen() throws Exception {
+        robot.moveTo(chip("Concept A"));
+        awaitPopovers(1);
+        moveIntoPopover(chip("Concept B"));
+
+        // Chip B's own definition may have opened by now; the press closes it either way.
+        rightClickOn(chip("Concept B"));
+        awaitMenu(true);
+        awaitPopovers(1);
+
+        // In the menu the pointer is on neither chip A nor its popover. The popover owns the
+        // menu, so a popover that left after its grace would take the menu with it.
+        Node menu = robot.lookup(".context-menu").query();
+        robot.moveTo(menu);
+        WaitForAsyncUtils.sleep(1200, TimeUnit.MILLISECONDS);
+        assertTrue(menuShowing(), "the menu is still open");
+        assertEquals(1, popovers().size(), "the definition the menu was opened from is still there");
+
+        // With the menu gone and the pointer elsewhere, the definition leaves as after any hover.
+        // The menu is hidden by hand: on the headless screen of these tests a press elsewhere
+        // does not close a menu that hangs from a popover.
+        robot.moveTo(away);
+        robot.interact(() -> menus().forEach(ContextMenu::hide));
+        awaitMenu(false);
+        awaitPopovers(0);
+    }
+
     /**
      * Moves the pointer from the chip it rests on to a node in that chip's popover: down into the
      * popover, then across. That way is off the chip and the popover only for the gap under the
@@ -209,6 +286,21 @@ class DiTreeDefinitionPeekUTestFX {
      */
     private void moveIntoPopover(Node target) {
         robot.moveTo(target, Motion.VERTICAL_FIRST);
+    }
+
+    /**
+     * A right-click at the middle of a node: the press of the secondary button, the request for a
+     * menu, the release. The request is raised by hand: the robot's right click does not raise it.
+     */
+    private void rightClickOn(Node node) {
+        robot.moveTo(node);
+        robot.press(MouseButton.SECONDARY);
+        Bounds bounds = node.getBoundsInLocal();
+        Point2D onScreen = node.localToScreen(bounds.getCenterX(), bounds.getCenterY());
+        robot.interact(() -> Event.fireEvent(node, new ContextMenuEvent(ContextMenuEvent.CONTEXT_MENU_REQUESTED,
+                bounds.getCenterX(), bounds.getCenterY(), onScreen.getX(), onScreen.getY(), false, null)));
+        robot.release(MouseButton.SECONDARY);
+        WaitForAsyncUtils.waitForFxEvents();
     }
 
     private Node chip(String name) {
@@ -222,6 +314,22 @@ class DiTreeDefinitionPeekUTestFX {
 
     private void awaitPopovers(int count) throws Exception {
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> popovers().size() == count);
+        WaitForAsyncUtils.waitForFxEvents();
+    }
+
+    private List<ContextMenu> menus() {
+        return robot.listWindows().stream()
+                .filter(window -> window instanceof ContextMenu && window.isShowing())
+                .map(ContextMenu.class::cast)
+                .toList();
+    }
+
+    private boolean menuShowing() {
+        return !menus().isEmpty();
+    }
+
+    private void awaitMenu(boolean showing) throws Exception {
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> menuShowing() == showing);
         WaitForAsyncUtils.waitForFxEvents();
     }
 }
