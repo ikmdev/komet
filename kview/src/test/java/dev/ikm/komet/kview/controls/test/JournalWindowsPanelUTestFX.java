@@ -343,6 +343,81 @@ class JournalWindowsPanelUTestFX {
         assertEquals(TRAY_WIDTH, column.getWidth(), TOLERANCE);
     }
 
+    @Test
+    void shadowsShowWhichLevelIsOverWhich(FxRobot robot) {
+        Region edgeShadow = (Region) column.lookup(".tray-edge-shadow");
+        Region castShadow = (Region) column.lookup(".tray-cast-shadow");
+        Region sidebarShadow = (Region) column.lookup(".sidebar-cast-shadow");
+
+        // Nothing open: the sidebar's deeper shadow falls straight onto the workspace.
+        FxService.serviceContext().getCaptureSupport().saveImage(robot.capture(root).getImage(),
+                Path.of("target", "journal-tray-column-shadows-closed.png"));
+        assertFalse(edgeShadow.isVisible(), "nothing open: the column casts nothing");
+        assertFalse(castShadow.isVisible());
+        assertTrue(sidebarShadow.isVisible());
+        assertTrue(sidebarShadow.isMouseTransparent());
+        assertEquals(0, sidebarShadow.getLayoutX(), TOLERANCE);
+        assertEquals(13, sidebarShadow.getWidth(), TOLERANCE);
+        assertEquals(SCENE_HEIGHT, sidebarShadow.getHeight(), TOLERANCE);
+        assertEquals(sidebarShadow, column.getChildrenUnmodifiable().getFirst(), "a tray sliding in covers it");
+
+        // The panel alone: the lighter shadow over its left edge, and again past its right edge, over the
+        // workspace. The panel covers where the sidebar's deeper shadow was.
+        robot.interact(() -> column.setBottomOpen(true));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertFalse(sidebarShadow.isVisible());
+        assertTrue(edgeShadow.isVisible());
+        assertTrue(castShadow.isVisible());
+        assertEquals(0, edgeShadow.getLayoutX(), TOLERANCE);
+        assertEquals(8, edgeShadow.getWidth(), TOLERANCE);
+        assertEquals(SCENE_HEIGHT, edgeShadow.getHeight(), TOLERANCE);
+        assertEquals(column.getWidth(), castShadow.getLayoutX(), TOLERANCE);
+        assertEquals(8, castShadow.getWidth(), TOLERANCE);
+        assertEquals(SCENE_HEIGHT, castShadow.getHeight(), TOLERANCE);
+        assertEquals(List.of(edgeShadow, castShadow), column.getChildrenUnmodifiable()
+                .subList(column.getChildrenUnmodifiable().size() - 2, column.getChildrenUnmodifiable().size()),
+                "the shadows lie over the panels");
+
+        // A press on the edge of a row, under the shadow, still reaches the row.
+        Node asthmaRow = row("Asthma");
+        robot.clickOn(asthmaRow.localToScreen(5, asthmaRow.getLayoutBounds().getHeight() / 2), MouseButton.PRIMARY);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals(List.of(asthma), wentTo);
+
+        // A tray opens above the panel: the shadows still run the column's whole height, at its new width.
+        Region tray = new Region();
+        tray.setPrefWidth(TRAY_WIDTH);
+        tray.setStyle("-fx-background-color: white;");
+        robot.interact(() -> {
+            trays.getChildren().add(tray);
+            column.setTopPanelWidth(TRAY_WIDTH);
+        });
+        WaitForAsyncUtils.waitForFxEvents();
+        FxService.serviceContext().getCaptureSupport().saveImage(robot.capture(root).getImage(),
+                Path.of("target", "journal-tray-column-shadows.png"));
+        assertEquals(SCENE_HEIGHT, edgeShadow.getHeight(), TOLERANCE);
+        assertEquals(TRAY_WIDTH, castShadow.getLayoutX(), TOLERANCE);
+
+        // A tray part of the way in, narrower than the sidebar's deeper shadow: what it does not cover
+        // of that shadow is still on the workspace, and its own edge shadow is no wider than it is.
+        robot.interact(() -> {
+            column.setBottomOpen(false);
+            column.setTopPanelWidth(0);
+            tray.setPrefWidth(5);
+        });
+        WaitForAsyncUtils.waitForFxEvents();
+        assertTrue(sidebarShadow.isVisible());
+        assertEquals(5, edgeShadow.getWidth(), TOLERANCE);
+        assertEquals(5, castShadow.getLayoutX(), TOLERANCE);
+
+        // Everything closes: only the sidebar's shadow is left on the workspace.
+        robot.interact(() -> trays.getChildren().clear());
+        WaitForAsyncUtils.waitForFxEvents();
+        assertFalse(edgeShadow.isVisible());
+        assertFalse(castShadow.isVisible());
+        assertTrue(sidebarShadow.isVisible());
+    }
+
     private Node row(String title) {
         return panel.lookupAll(".window-row").stream()
                 .filter(row -> title.equals(((Label) row.lookup(".row-title")).getText()))

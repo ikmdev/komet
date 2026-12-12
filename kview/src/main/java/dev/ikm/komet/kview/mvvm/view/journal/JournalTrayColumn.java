@@ -42,6 +42,13 @@ import java.util.List;
  * The column is as wide as the top slot. While the top slot is closed it is as wide as the bottom
  * panel asks to be; while a top tray is open the bottom panel takes that tray's width
  * ({@link #topPanelWidthProperty()}), so the two line up.
+ * <p>
+ * The column draws the shadows that show which of the journal's three levels is over which: the
+ * sidebar on top, then the column, then the workspace. Each is a strip the pointer goes through.
+ * While anything is open, the sidebar's shadow falls onto the column's left edge, laid over whatever
+ * is open there, and the column's own falls onto the workspace, just past its right edge. While the
+ * column is closed the sidebar stands two levels over the workspace, and its deeper shadow falls
+ * straight onto it; a tray sliding in covers that shadow as it comes.
  */
 public class JournalTrayColumn extends Region {
 
@@ -49,6 +56,9 @@ public class JournalTrayColumn extends Region {
     private static final double MIN_PANEL_HEIGHT = 96;
 
     private final Region divider = new Region();
+    private final Region edgeShadow = new Region();
+    private final Region castShadow = new Region();
+    private final Region sidebarShadow = new Region();
     private double dragStartY;
     private double dragStartHeight;
 
@@ -81,11 +91,22 @@ public class JournalTrayColumn extends Region {
             mouseEvent.consume();
         });
 
+        edgeShadow.getStyleClass().add("tray-edge-shadow");
+        edgeShadow.setMouseTransparent(true);
+        edgeShadow.setVisible(false);
+        castShadow.getStyleClass().add("tray-cast-shadow");
+        castShadow.setMouseTransparent(true);
+        castShadow.setVisible(false);
+        sidebarShadow.getStyleClass().add("sidebar-cast-shadow");
+        sidebarShadow.setMouseTransparent(true);
+
         top.subscribe(this::updateChildren);
         bottom.subscribe(this::updateChildren);
         bottomOpen.subscribe(this::updateBottomVisibility);
         topPanelWidth.subscribe(this::requestLayout);
         bottomHeight.subscribe(this::requestLayout);
+        // The sidebar's shadow onto the workspace is there before the column is given anything to hold.
+        updateChildren();
     }
 
     /*=*************************************************************************
@@ -96,6 +117,8 @@ public class JournalTrayColumn extends Region {
 
     private void updateChildren() {
         List<Node> nodes = new ArrayList<>();
+        // The sidebar's shadow onto the workspace comes first, so a tray sliding in covers it.
+        nodes.add(sidebarShadow);
         if (getTop() != null) {
             nodes.add(getTop());
         }
@@ -103,6 +126,9 @@ public class JournalTrayColumn extends Region {
         if (getBottom() != null) {
             nodes.add(getBottom());
         }
+        // The shadows of an open column come last, so they lie over the panels.
+        nodes.add(edgeShadow);
+        nodes.add(castShadow);
         getChildren().setAll(nodes);
         updateBottomVisibility();
     }
@@ -172,6 +198,22 @@ public class JournalTrayColumn extends Region {
         }
         if (bottomShown) {
             getBottom().resizeRelocate(0, height - bottomHeight, width, bottomHeight);
+        }
+
+        // The shadows run the column's whole height. The sidebar's onto the workspace is there until the
+        // column is wide enough to cover all of it.
+        double sidebarShadowWidth = snapSizeX(sidebarShadow.prefWidth(-1));
+        sidebarShadow.setVisible(width < sidebarShadowWidth);
+        sidebarShadow.resizeRelocate(0, 0, sidebarShadowWidth, height);
+
+        // Those of an open column: one over its left edge, no wider than the column while a tray slides
+        // in, and one past its right edge, over the workspace.
+        boolean open = width > 0;
+        edgeShadow.setVisible(open);
+        castShadow.setVisible(open);
+        if (open) {
+            edgeShadow.resizeRelocate(0, 0, Math.min(width, snapSizeX(edgeShadow.prefWidth(-1))), height);
+            castShadow.resizeRelocate(width, 0, snapSizeX(castShadow.prefWidth(-1)), height);
         }
     }
 

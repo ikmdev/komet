@@ -9055,7 +9055,6 @@ Styling a context menu for kview ui/ux controls
 
     -fx-background-color: -uc-surface;
     -fx-font-family: "Noto Sans";
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.12), 6, 0, 2, 0);
 }
 
 .unpublished-changes-container .header {
@@ -10194,6 +10193,24 @@ Styling a context menu for kview ui/ux controls
 .journal-tray-column > .tray-split-divider:hover,
 .journal-tray-column > .tray-split-divider:pressed {
     -fx-background-color: -Grey-4, -Secondary-02;
+}
+
+/* The shadows that show which of the journal's three levels is over which: the sidebar on top, then
+   the column of trays, then the workspace. The bar of icons, a white tray and the workspace are too
+   close in tone for the hairlines between them to part them. A level casts the one-step shadow onto
+   the level just below it: the sidebar's falls onto the column's left edge, over whichever tray is
+   open, and the column's onto the workspace, past its right edge. While the column is closed the
+   sidebar stands two levels over the workspace, and casts the deeper two-step shadow onto it. Each
+   strip is as wide as its shadow. */
+.journal-tray-column > .tray-edge-shadow,
+.journal-tray-column > .tray-cast-shadow {
+    -fx-background-color: linear-gradient(to right, rgba(33, 36, 48, 0.09) 0%, rgba(33, 36, 48, 0.03) 38%, rgba(33, 36, 48, 0) 100%);
+    -fx-pref-width: 8;
+}
+
+.journal-tray-column > .sidebar-cast-shadow {
+    -fx-background-color: linear-gradient(to right, rgba(33, 36, 48, 0.14) 0%, rgba(33, 36, 48, 0.05) 38%, rgba(33, 36, 48, 0) 100%);
+    -fx-pref-width: 13;
 }
 
 .journal-windows-panel {
