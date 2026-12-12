@@ -292,6 +292,16 @@ final class ChangeReviewPane extends BorderPane {
     }
 
     private static String summary(UnpublishedGroup group, String typeName, int semanticChanges) {
+        if (group.says() == null) {
+            return summaryOf(group, typeName, semanticChanges);
+        }
+        // A set's many memberships are counted, not listed: the page says how many, after whatever else changed.
+        int listed = (int) group.semanticChanges().stream().filter(change -> !change.counted()).count();
+        String members = "In this set: " + group.says() + ". The members are not listed one by one.";
+        return group.kind() == null && listed == 0 ? members : summaryOf(group, typeName, listed) + " " + members;
+    }
+
+    private static String summaryOf(UnpublishedGroup group, String typeName, int semanticChanges) {
         if (group.headingKind() == UnpublishedChange.Kind.NEW) {
             return semanticChanges == 0
                     ? "The " + typeName + " is new."

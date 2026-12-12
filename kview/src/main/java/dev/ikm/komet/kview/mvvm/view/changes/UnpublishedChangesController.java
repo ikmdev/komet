@@ -245,7 +245,8 @@ public class UnpublishedChangesController {
             if (n == 0) {
                 return "0";
             }
-            return n + " in " + g + (g == 1 ? " component" : " components");
+            // A saved set can have hundreds of thousands of memberships: the count is grouped by thousands.
+            return String.format("%,d in %,d", n, g) + (g == 1 ? " component" : " components");
         }, changeCount, groupCount));
 
         BooleanBinding nothingToPublish = changeCount.isEqualTo(0);
@@ -384,7 +385,7 @@ public class UnpublishedChangesController {
      * version left the transaction (withdrawn, or published on its own) is not either.
      */
     private List<UnpublishedChange> collect() {
-        Map<Long, UnpublishedChange> byNid = new LinkedHashMap<>();
+        Map<Long, Entity<?>> byNid = new LinkedHashMap<>();
         for (Transaction transaction : Transaction.activeTransactions()) {
             transaction.forEachComponentInTransaction(nid -> {
                 if (byNid.containsKey(nid)) {
@@ -394,10 +395,11 @@ public class UnpublishedChangesController {
                 if (entity == null || entity instanceof StampEntity<?> || !entity.uncommitted()) {
                     return;
                 }
-                byNid.put(nid, UnpublishedChange.of(entity, viewProperties.calculator()));
+                byNid.put(nid, entity);
             });
         }
-        return new ArrayList<>(byNid.values());
+        // The many memberships of one set are counted on its heading, not described one by one.
+        return UnpublishedChange.allOf(byNid.values(), viewProperties.calculator());
     }
 
     private void show(List<UnpublishedChange> collected, List<UnpublishedSection> sections) {
@@ -505,7 +507,9 @@ public class UnpublishedChangesController {
         reviewedKey = heading.key();
         reviewedIndex = index;
         ViewCalculator calculator = viewProperties.calculator();
-        List<ChangeDiff> diffs = group.changes().stream().map(change -> ChangeDiff.of(change, calculator)).toList();
+        // The memberships a set's heading counts are not diffed one by one: the page says how many there are.
+        List<ChangeDiff> diffs = group.changes().stream().filter(change -> !change.counted())
+                .map(change -> ChangeDiff.of(change, calculator)).toList();
         String author = diffs.isEmpty() ? "" : calculator.getDescriptionTextOrNid(diffs.getFirst().after().authorNid());
         reviewWindow.show(new ChangeReviewKlWindow.Page(group, diffs, index, total, changeTotal, author));
         selectHeadingRow(heading.key());
@@ -664,7 +668,7 @@ public class UnpublishedChangesController {
 
     /** A count with its noun: "1 unpublished change", "12 unpublished changes". */
     private static String counted(int count, String one) {
-        return count + " " + one + (count == 1 ? "" : "s");
+        return String.format("%,d", count) + " " + one + (count == 1 ? "" : "s");
     }
 
     private static Set<Long> nidsOf(Collection<UnpublishedChange> changes) {
@@ -1081,10 +1085,15 @@ public class UnpublishedChangesController {
                 }
                 case UnpublishedGroup group -> {
                     showBadge(group.nid(), group.title(), group.untitled());
-                    show(subtitle, false);
+                    // A set's heading says how many members its change adds and retires.
+                    subtitle.setText(group.says());
+                    show(subtitle, group.says() != null);
+                    if (group.says() != null) {
+                        text.getStyleClass().remove("one-line");
+                    }
                     showTag(group.headingKind().label(), group.headingKind().name().toLowerCase());
                     int n = group.semanticChanges().size();
-                    count.setText(Integer.toString(n));
+                    count.setText(String.format("%,d", n));
                     // Every heading keeps the count's room so the tags line up; a zero is not shown.
                     count.setVisible(n > 0);
                     count.setManaged(true);
@@ -1120,7 +1129,7 @@ public class UnpublishedChangesController {
 
         /** A section's or a module's count: how many changes are under it. */
         private void showCount(int changes) {
-            count.setText(Integer.toString(changes));
+            count.setText(String.format("%,d", changes));
             show(count, true);
         }
 

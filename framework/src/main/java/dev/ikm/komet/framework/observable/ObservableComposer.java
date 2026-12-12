@@ -865,7 +865,8 @@ public final class ObservableComposer {
                     .call(() -> PrimitiveData.nid(publicId));
 
         ObservableEntityHandle entityHandle = ObservableEntityHandle.get(publicId);
-        if (entityHandle.isAbsent()) {
+        // A pattern whose only version was discarded is written new, as a concept and a semantic are.
+        if (hasNoVersions(entityHandle)) {
             return createPatternBuilder().publicId(publicId);
         }
         ObservablePattern pattern = entityHandle.asPattern()

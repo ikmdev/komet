@@ -51,11 +51,14 @@ import java.util.Set;
  *                  the rows under it in the tree's order; the group actions act on all of them
  * @param rows      the rows directly under the heading, by title, each with the changes nested
  *                  under it ({@link UnpublishedChange#children()}): a concept's descriptions,
- *                  each with its dialects
+ *                  each with its dialects. The memberships a set's heading counts
+ *                  ({@link UnpublishedChange#counted()}) are among the changes and have no row
+ * @param says      what the heading says of the memberships it counts, as
+ *                  {@code 12,400 members added · 30 retired}; null for a heading that counts none
  */
 public record UnpublishedGroup(long nid, Entity<?> component, UnpublishedChange.Type type,
                                UnpublishedChange.Kind kind, String title, boolean untitled,
-                               List<UnpublishedChange> changes, List<UnpublishedChange> rows)
+                               List<UnpublishedChange> changes, List<UnpublishedChange> rows, String says)
         implements UnpublishedRow {
 
     /**
@@ -114,6 +117,10 @@ public record UnpublishedGroup(long nid, Entity<?> component, UnpublishedChange.
      * not have.
      */
     private static long parentChangeNid(UnpublishedChange change, Map<Long, UnpublishedChange> byNid) {
+        if (change.counted()) {
+            // one of a set's many memberships: under the set's pattern, whatever it is a membership of
+            return change.rootNid();
+        }
         Set<Long> visited = new HashSet<>();
         long component = change.rootNid();
         while (component != change.nid() && !byNid.containsKey(component) && visited.add(component)) {
@@ -136,17 +143,43 @@ public record UnpublishedGroup(long nid, Entity<?> component, UnpublishedChange.
         // heading's own change, when it has one.
         List<UnpublishedChange> under = new ArrayList<>(members.stream().filter(change -> change.nid() != rootNid).toList());
         under.addAll(childrenOf.getOrDefault(rootNid, List.of()));
+        // The memberships a set's heading counts have no row: the heading says how many there are.
+        List<UnpublishedChange> counted = under.stream().filter(UnpublishedChange::counted).toList();
+        under.removeIf(UnpublishedChange::counted);
         List<UnpublishedChange> rows = nested(under, childrenOf);
-        List<UnpublishedChange> flat = new ArrayList<>();
+        List<UnpublishedChange> flat = new ArrayList<>(counted.size() + under.size() + 1);
         if (own != null) {
             flat.add(own);
         }
         flatten(rows, flat);
+        flat.addAll(counted);
         String text = own != null ? own.title() : UnpublishedChange.text(rootNid, null, calculator);
         boolean untitled = own != null ? own.untitled() : text == null;
         String title = text == null ? type.label() : text;
         return new UnpublishedGroup(rootNid, component, type, own == null ? null : own.kind(), title, untitled,
-                List.copyOf(flat), rows);
+                List.copyOf(flat), rows, saysOf(counted));
+    }
+
+    /**
+     * What a heading says of the memberships it counts: how many members the unpublished change
+     * adds to the set, and how many it retires from it. A membership made active again is a
+     * member added.
+     */
+    private static String saysOf(List<UnpublishedChange> counted) {
+        if (counted.isEmpty()) {
+            return null;
+        }
+        long retired = counted.stream().filter(change -> change.kind() == UnpublishedChange.Kind.INACTIVATED).count();
+        long added = counted.size() - retired;
+        List<String> parts = new ArrayList<>();
+        if (added > 0) {
+            parts.add(String.format("%,d", added) + (added == 1 ? " member added" : " members added"));
+        }
+        if (retired > 0) {
+            parts.add(String.format("%,d", retired) + (added > 0 ? " retired"
+                    : retired == 1 ? " member retired" : " members retired"));
+        }
+        return String.join(" · ", parts);
     }
 
     /** The changes by title, each with its children nested the same way, to any depth. */

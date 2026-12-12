@@ -22,6 +22,8 @@ import dev.ikm.komet.kview.mvvm.view.changes.UnpublishedGroup;
 import dev.ikm.komet.kview.mvvm.view.changes.UnpublishedModule;
 import dev.ikm.komet.kview.mvvm.view.changes.UnpublishedRow;
 import dev.ikm.komet.kview.mvvm.view.changes.UnpublishedSection;
+import dev.ikm.tinkar.common.id.PublicId;
+import dev.ikm.tinkar.common.id.PublicIds;
 import dev.ikm.tinkar.common.service.CachingService;
 import dev.ikm.tinkar.common.service.PrimitiveData;
 import dev.ikm.tinkar.common.service.ServiceKeys;
@@ -31,11 +33,13 @@ import dev.ikm.tinkar.entity.ConceptEntity;
 import dev.ikm.tinkar.entity.ConceptRecord;
 import dev.ikm.tinkar.entity.Entity;
 import dev.ikm.tinkar.entity.EntityHandle;
+import dev.ikm.tinkar.entity.EntityService;
 import dev.ikm.tinkar.entity.EntityVersion;
 import dev.ikm.tinkar.entity.StampEntity;
 import dev.ikm.tinkar.entity.boundary.ModuleResidence;
 import dev.ikm.tinkar.entity.boundary.Reach;
 import dev.ikm.tinkar.entity.load.LoadEntitiesFromProtobufFile;
+import dev.ikm.tinkar.entity.transaction.StampedWriter;
 import dev.ikm.tinkar.entity.transaction.Transaction;
 import dev.ikm.tinkar.terms.ConceptFacade;
 import dev.ikm.tinkar.terms.KernelConcept;
@@ -49,6 +53,7 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.DialogPane;
+import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.TreeCell;
 import javafx.scene.control.TreeItem;
@@ -342,6 +347,69 @@ class UnpublishedChangesTrayUTestFX {
         }
         assertEquals(ONE_MODULE.nid(), onlyVersion(one).stamp().moduleNid());
         assertEquals(ANOTHER_MODULE.nid(), onlyVersion(another).stamp().moduleNid());
+    }
+
+    @Test
+    @DisplayName("A set written with many members is one heading that says how many, and its Publish publishes every membership")
+    void aSetOfManyMembersIsOneHeadingAndItsPublishPublishesEveryMembership() throws Exception {
+        await("the tray's path", () -> path().getValue() != null);
+        // Written on the tray's path, as a save writes it: the path the person edits on, which the view reads.
+        long publishedOn = onFx(() -> path().getValue().nid());
+        ConceptFacade writtenOn = ConceptFacade.make(publishedOn);
+        List<Long> members = new ArrayList<>();
+        EntityService.get().forEachConceptEntity(concept -> {
+            synchronized (members) {
+                members.add(concept.nid());
+            }
+        });
+        members.sort(null);
+        List<Long> sixty = members.subList(0, 60);
+
+        // A set as a save of a specification's members writes it: a pattern with no fields, named,
+        // and a semantic of it on each member, all in one transaction.
+        PublicId pattern = PublicIds.of(UUID.randomUUID());
+        StampedWriter writer = StampedWriter.open("Members of a large set", State.ACTIVE,
+                ConceptFacade.make(KernelConcept.USER.nid()), ONE_MODULE, writtenOn);
+        writer.pattern(pattern, ConceptFacade.make(KernelConcept.ENGLISH_LANGUAGE.nid()),
+                ConceptFacade.make(KernelConcept.DESCRIPTION_TYPE.nid()));
+        writer.fullyQualifiedName(pattern, "A large set membership pattern");
+        List<Long> memberships = new ArrayList<>();
+        for (long member : sixty) {
+            memberships.add(writer.semantic(PublicIds.of(UUID.randomUUID()), pattern, PrimitiveData.publicId(member)));
+        }
+        long patternNid = PrimitiveData.nid(pattern);
+        transactions.add(Transaction.forVersion(onlyVersion(patternNid)).orElseThrow());
+
+        await("the set to be listed", () -> controller.changeCountProperty().get() >= 61 && modules().size() == 1
+                && modules().getFirst().getChildren().size() == 1);
+        UnpublishedGroup heading = onFx(() -> (UnpublishedGroup) modules().getFirst().getChildren().getFirst().getValue());
+        assertEquals(patternNid, heading.nid(), "the one heading is the set's pattern, not a heading for each member");
+        assertEquals("A large set membership pattern", heading.title());
+        assertEquals("60 members added", heading.says());
+        assertTrue(heading.rows().stream().noneMatch(row -> memberships.contains(row.nid())), "no membership has a row");
+        assertEquals(1, onFx(() -> modules().getFirst().getChildren().getFirst().getChildren().size()),
+                "under the heading is the pattern's name, and nothing for the members");
+        // The heading's row says the count under the pattern's name.
+        Label says = onFx(() -> {
+            tray.applyCss();
+            tray.layout();
+            return tray.lookupAll(".tree-cell").stream().map(node -> (TreeCell<?>) node)
+                    .filter(cell -> cell.getItem() instanceof UnpublishedGroup)
+                    .map(cell -> (Label) cell.lookup(".change-subtitle")).findFirst().orElseThrow();
+        });
+        assertEquals("60 members added", onFx(says::getText));
+        assertTrue(onFx(says::isVisible));
+
+        fireMenuItem(row -> row instanceof UnpublishedGroup, "Publish this component");
+        await("the tray to be empty again", () -> controller.changeCountProperty().get() == 0);
+
+        assertFalse(onlyVersion(patternNid).uncommitted(), "the pattern is published");
+        for (long membership : memberships) {
+            EntityVersion version = onlyVersion(membership);
+            assertFalse(version.uncommitted(), "every membership is published with the heading");
+            assertEquals(publishedOn, version.stamp().pathNid(), "on the tray's path");
+            assertEquals(ONE_MODULE.nid(), version.stamp().moduleNid(), "in the module it was written in");
+        }
     }
 
     @Test

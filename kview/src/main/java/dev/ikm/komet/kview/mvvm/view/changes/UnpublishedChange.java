@@ -35,8 +35,12 @@ import network.ike.docs.konceptcore.KonceptKind;
 import org.eclipse.collections.api.factory.Lists;
 import org.eclipse.collections.api.list.MutableList;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -70,11 +74,22 @@ import java.util.stream.Collectors;
  * @param namesItsComponent whether the subtitle only says which component this change is on, as
  *                 a dialect's does
  * @param underItsComponent whether this row is nested under the row of the component it is on
+ * @param counted  whether the change is one of many memberships of one set, which the tray counts
+ *                 on the set's heading rather than listing each under its member ({@link #allOf}):
+ *                 a set saved from a specification can have hundreds of thousands. Such a change
+ *                 is under the set's pattern, has no row, and is published and discarded with the
+ *                 heading
  */
 public record UnpublishedChange(long nid, Entity<?> entity, long rootNid, Type type, Kind kind,
                                 String title, String subtitle, List<UnpublishedChange> children,
-                                boolean namesItsComponent, boolean underItsComponent)
+                                boolean namesItsComponent, boolean underItsComponent, boolean counted)
         implements UnpublishedRow {
+
+    /**
+     * How many unpublished memberships of one set are still listed one by one, each under its
+     * member. With more, they are counted on the set's heading.
+     */
+    public static final int MOST_MEMBERSHIPS_LISTED = 20;
 
     public UnpublishedChange {
         children = List.copyOf(children);
@@ -106,12 +121,13 @@ public record UnpublishedChange(long nid, Entity<?> entity, long rootNid, Type t
     /** This change with the given changes nested under it. */
     UnpublishedChange withChildren(List<UnpublishedChange> children) {
         return new UnpublishedChange(nid, entity, rootNid, type, kind, title, subtitle, children,
-                namesItsComponent, underItsComponent);
+                namesItsComponent, underItsComponent, counted);
     }
 
     /** This change as a row under the row of the component it is on. */
     UnpublishedChange nestedUnderItsComponent() {
-        return new UnpublishedChange(nid, entity, rootNid, type, kind, title, subtitle, children, namesItsComponent, true);
+        return new UnpublishedChange(nid, entity, rootNid, type, kind, title, subtitle, children, namesItsComponent, true,
+                counted);
     }
 
     /** What the changed component is. */
@@ -191,7 +207,50 @@ public record UnpublishedChange(long nid, Entity<?> entity, long rootNid, Type t
             }
         };
         return new UnpublishedChange(entity.nid(), entity, rootComponentNid(entity), type, kindOf(entity),
-                lines.title(), lines.subtitle(), List.of(), lines.namesItsComponent(), false);
+                lines.title(), lines.subtitle(), List.of(), lines.namesItsComponent(), false, false);
+    }
+
+    /**
+     * Describes every component with an unpublished version. Each is described on its own
+     * ({@link #of}), but for the memberships of a set that has more than
+     * {@link #MOST_MEMBERSHIPS_LISTED} of them unpublished: those are counted on the set's heading
+     * ({@link UnpublishedGroup#says()}) and nothing is read for any one of them, so a set of
+     * hundreds of thousands of members costs the tray one heading.
+     *
+     * @param entities   the concepts, patterns and semantics with at least one uncommitted version
+     * @param calculator the view the description texts are read on
+     * @return the changes, in the order given
+     */
+    public static List<UnpublishedChange> allOf(Collection<? extends Entity<?>> entities, ViewCalculator calculator) {
+        Map<Long, Boolean> membershipPattern = new HashMap<>();
+        Map<Long, Integer> memberships = new HashMap<>();
+        for (Entity<?> entity : entities) {
+            if (entity instanceof SemanticEntity<?> semantic
+                    && membershipPattern.computeIfAbsent(semantic.patternNid(), UnpublishedChange::hasNoFields)) {
+                memberships.merge(semantic.patternNid(), 1, Integer::sum);
+            }
+        }
+        List<UnpublishedChange> changes = new ArrayList<>(entities.size());
+        for (Entity<?> entity : entities) {
+            if (entity instanceof SemanticEntity<?> semantic
+                    && memberships.getOrDefault(semantic.patternNid(), 0) > MOST_MEMBERSHIPS_LISTED) {
+                changes.add(new UnpublishedChange(entity.nid(), entity, semantic.patternNid(), Type.SEMANTIC,
+                        kindOf(entity), "Member", null, List.of(), false, false, true));
+            } else {
+                changes.add(of(entity, calculator));
+            }
+        }
+        return changes;
+    }
+
+    /**
+     * Whether a pattern's semantics have no fields, so that one says only that its component is a
+     * member of the set the pattern is: a membership pattern, whatever its purpose is called.
+     */
+    private static boolean hasNoFields(long patternNid) {
+        return EntityHandle.get(patternNid).orNull() instanceof PatternEntity<?> pattern
+                && !pattern.versions().isEmpty()
+                && pattern.versions().getLast().fieldDefinitions().isEmpty();
     }
 
     /** A row's title over its subtitle; no subtitle when the title only says what the component is. */

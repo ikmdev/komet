@@ -17,10 +17,13 @@ package dev.ikm.komet.kview.mvvm.view.changes.test;
 
 import dev.ikm.komet.kview.mvvm.view.changes.UnpublishedChange;
 import dev.ikm.komet.kview.mvvm.view.changes.UnpublishedGroup;
+import dev.ikm.tinkar.common.id.PublicId;
+import dev.ikm.tinkar.common.id.PublicIds;
 import dev.ikm.tinkar.common.service.CachingService;
 import dev.ikm.tinkar.common.service.PrimitiveData;
 import dev.ikm.tinkar.common.service.ServiceKeys;
 import dev.ikm.tinkar.common.service.ServiceProperties;
+import dev.ikm.tinkar.common.util.uuid.UuidT5Generator;
 import dev.ikm.tinkar.coordinate.Calculators;
 import dev.ikm.tinkar.coordinate.view.calculator.ViewCalculator;
 import dev.ikm.tinkar.entity.Entity;
@@ -29,9 +32,12 @@ import dev.ikm.tinkar.entity.EntityService;
 import dev.ikm.tinkar.entity.SemanticEntity;
 import dev.ikm.tinkar.entity.SemanticEntityVersion;
 import dev.ikm.tinkar.entity.load.LoadEntitiesFromProtobufFile;
+import dev.ikm.tinkar.entity.transaction.StampedWriter;
 import dev.ikm.tinkar.terms.ComponentWithNid;
+import dev.ikm.tinkar.terms.ConceptFacade;
 import dev.ikm.tinkar.terms.KernelConcept;
 import dev.ikm.tinkar.terms.KernelPattern;
+import dev.ikm.tinkar.terms.State;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -40,7 +46,10 @@ import org.junit.jupiter.api.Test;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -58,6 +67,7 @@ class UnpublishedRowsTest {
     private static final File STARTER_DATA = new File("target/data/ike-starter-set-reasoned-pb.zip");
     /** Field index of a description's type in the description pattern. */
     private static final int DESCRIPTION_TYPE_FIELD = 3;
+    private static final UUID NAMESPACE = UUID.fromString("5b2f9d18-74c3-5e6a-9d0b-1c8e4a7f3b26");
 
     private static ViewCalculator calculator;
 
@@ -181,6 +191,164 @@ class UnpublishedRowsTest {
 
         assertEquals(2, groups.size());
         assertFalse(groups.getFirst().nid() == groups.getLast().nid());
+    }
+
+    @Test
+    @DisplayName("The many memberships of a new set are counted on the set's heading, with no row each")
+    void theManyMembershipsOfANewSetAreCountedOnItsHeading() {
+        List<Entity<?>> members = someConcepts(25);
+        PublicId pattern = id("pattern of a new set");
+        StampedWriter writer = writer("A new set", State.ACTIVE);
+        writer.pattern(pattern, ConceptFacade.make(KernelConcept.ENGLISH_LANGUAGE.nid()),
+                ConceptFacade.make(KernelConcept.DESCRIPTION_TYPE.nid()));
+        writer.fullyQualifiedName(pattern, "A new set membership pattern");
+        List<Entity<?>> written = new ArrayList<>();
+        for (Entity<?> member : members) {
+            written.add(entity(writer.semantic(id("new set: " + member.publicId().idString()), pattern, member.publicId())));
+        }
+        try {
+            long patternNid = PrimitiveData.nid(pattern);
+            written.addFirst(entity(patternNid));
+            EntityService.get().semanticsForComponent(patternNid).forEach(written::add);
+
+            List<UnpublishedChange> changes = UnpublishedChange.allOf(written, calculator);
+            List<UnpublishedGroup> groups = UnpublishedGroup.groupsOf(changes, calculator);
+
+            assertEquals(written.size(), changes.size(), "every component with an unpublished version is a change");
+            assertEquals(25, changes.stream().filter(UnpublishedChange::counted).count());
+            assertEquals(1, groups.size(), "one heading, the set's pattern, not one for each member");
+            UnpublishedGroup group = groups.getFirst();
+            assertEquals(patternNid, group.nid());
+            assertEquals("A new set membership pattern", group.title());
+            assertEquals(UnpublishedChange.Kind.NEW, group.kind());
+            assertEquals("25 members added", group.says());
+            assertTrue(group.rows().stream().noneMatch(UnpublishedChange::counted), "no membership has a row");
+            assertFalse(group.rows().isEmpty(), "the pattern's name has one");
+            assertEquals(written.size(), group.changes().size(), "publishing the heading publishes every membership");
+            assertEquals(patternNid, group.changes().getFirst().nid(), "the pattern's own change comes first");
+        } finally {
+            writer.cancel();
+        }
+    }
+
+    @Test
+    @DisplayName("A set that is updated says how many members are added and how many retired")
+    void anUpdatedSetSaysHowManyMembersAreAddedAndRetired() {
+        List<Entity<?>> members = someConcepts(30);
+        PublicId pattern = id("pattern of an updated set");
+        StampedWriter published = writer("A set that has members", State.ACTIVE);
+        published.pattern(pattern, ConceptFacade.make(KernelConcept.ENGLISH_LANGUAGE.nid()),
+                ConceptFacade.make(KernelConcept.DESCRIPTION_TYPE.nid()));
+        published.fullyQualifiedName(pattern, "An updated set membership pattern");
+        for (Entity<?> member : members.subList(0, 8)) {
+            published.semantic(id("updated set: " + member.publicId().idString()), pattern, member.publicId());
+        }
+        published.commit();
+        long patternNid = PrimitiveData.nid(pattern);
+
+        List<Entity<?>> written = new ArrayList<>();
+        StampedWriter retire = writer("Members that leave", State.INACTIVE);
+        StampedWriter add = writer("Members that join", State.ACTIVE);
+        try {
+            for (Entity<?> member : members.subList(0, 3)) {
+                written.add(entity(retire.semantic(id("updated set: " + member.publicId().idString()), pattern,
+                        member.publicId())));
+            }
+            for (Entity<?> member : members.subList(8, 30)) {
+                written.add(entity(add.semantic(id("updated set: " + member.publicId().idString()), pattern,
+                        member.publicId())));
+            }
+
+            List<UnpublishedGroup> groups = UnpublishedGroup.groupsOf(UnpublishedChange.allOf(written, calculator), calculator);
+
+            assertEquals(1, groups.size());
+            UnpublishedGroup group = groups.getFirst();
+            assertEquals(patternNid, group.nid());
+            assertNull(group.kind(), "the pattern itself has no change");
+            assertEquals("22 members added · 3 retired", group.says());
+            assertTrue(group.rows().isEmpty(), "nothing is listed under the heading");
+            assertEquals(25, group.changes().size());
+            assertEquals(25, group.semanticChanges().size());
+
+            // Only members that leave: the heading says so in full.
+            List<UnpublishedGroup> leaving = UnpublishedGroup.groupsOf(UnpublishedChange.allOf(
+                    Stream.concat(written.subList(0, 1).stream(), written.subList(3, 25).stream())
+                            .toList(), calculator), calculator);
+            assertEquals("22 members added · 1 retired", leaving.getFirst().says());
+        } finally {
+            retire.cancel();
+            add.cancel();
+        }
+    }
+
+    @Test
+    @DisplayName("A few memberships are listed as they always were, each under its member")
+    void aFewMembershipsAreListedEachUnderItsMember() {
+        List<Entity<?>> members = someConcepts(UnpublishedChange.MOST_MEMBERSHIPS_LISTED);
+        PublicId pattern = id("pattern of a small set");
+        StampedWriter writer = writer("A small set", State.ACTIVE);
+        writer.pattern(pattern, ConceptFacade.make(KernelConcept.ENGLISH_LANGUAGE.nid()),
+                ConceptFacade.make(KernelConcept.DESCRIPTION_TYPE.nid()));
+        writer.fullyQualifiedName(pattern, "A small set membership pattern");
+        List<Entity<?>> written = new ArrayList<>();
+        try {
+            for (Entity<?> member : members) {
+                written.add(entity(writer.semantic(id("small set: " + member.publicId().idString()), pattern,
+                        member.publicId())));
+            }
+
+            List<UnpublishedChange> changes = UnpublishedChange.allOf(written, calculator);
+            List<UnpublishedGroup> groups = UnpublishedGroup.groupsOf(changes, calculator);
+
+            assertTrue(changes.stream().noneMatch(UnpublishedChange::counted));
+            assertEquals(members.size(), groups.size(), "a heading for each member");
+            assertTrue(groups.stream().allMatch(group -> group.says() == null && group.rows().size() == 1));
+            assertEquals(members.stream().map(member -> member.nid()).sorted().toList(),
+                    groups.stream().map(UnpublishedGroup::nid).sorted().toList());
+        } finally {
+            writer.cancel();
+        }
+    }
+
+    @Test
+    @DisplayName("Semantics with fields are never counted, however many there are")
+    void semanticsWithFieldsAreListedHoweverManyThereAre() {
+        List<Entity<?>> descriptions = new ArrayList<>();
+        for (Entity<?> concept : someConcepts(30)) {
+            EntityService.get().semanticsForComponentOfPattern(concept.nid(), KernelPattern.DESCRIPTION_PATTERN.nid())
+                    .findFirst().ifPresent(descriptions::add);
+        }
+        assertTrue(descriptions.size() > UnpublishedChange.MOST_MEMBERSHIPS_LISTED, "enough descriptions to count");
+
+        assertTrue(UnpublishedChange.allOf(descriptions, calculator).stream().noneMatch(UnpublishedChange::counted),
+                "a description says something of its own, and is listed");
+    }
+
+    /** The first concepts of the starter set, by nid: something for a set to have as members. */
+    private static List<Entity<?>> someConcepts(int howMany) {
+        List<Entity<?>> concepts = new ArrayList<>();
+        EntityService.get().forEachConceptEntity(concept -> {
+            synchronized (concepts) {
+                concepts.add(concept);
+            }
+        });
+        concepts.sort(Comparator.comparingLong(concept -> concept.nid()));
+        assertTrue(concepts.size() >= howMany, "the starter set has that many concepts");
+        return List.copyOf(concepts.subList(0, howMany));
+    }
+
+    private static PublicId id(String name) {
+        return PublicIds.of(UuidT5Generator.get(NAMESPACE, "unpublished-rows:" + name));
+    }
+
+    private static Entity<?> entity(long nid) {
+        return EntityHandle.get(nid).expectEntity();
+    }
+
+    private static StampedWriter writer(String name, State state) {
+        return StampedWriter.open(name, state, ConceptFacade.make(KernelConcept.USER.nid()),
+                ConceptFacade.make(KernelConcept.SOLOR_OVERLAY_MODULE.nid()),
+                ConceptFacade.make(KernelConcept.DEVELOPMENT_PATH.nid()));
     }
 
     private static UnpublishedChange row(Entity<?> entity) {
