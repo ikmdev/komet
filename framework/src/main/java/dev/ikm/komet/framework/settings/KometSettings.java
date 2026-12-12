@@ -177,10 +177,11 @@ public final class KometSettings {
 
     // -- show side panel identicons
     /**
-     * Whether the rows of a journal's left side panel (the pattern navigator, the changes panel)
-     * lead with the component's identicon. Identicons elsewhere, in the journal's windows and in
-     * what is dragged out of the panel, are not affected. Off until the user turns it on
-     * ({@link #DEFAULT_SHOW_SIDE_PANEL_IDENTICONS}).
+     * Whether the rows of lists and panels of components lead with the component's identicon: a
+     * journal's left side panel (the pattern navigator, the changes panel) was the first of them,
+     * which the property is named for, and the list of a concept set's members is another.
+     * Identicons elsewhere, in a journal's windows and in what is dragged out of a list, are not
+     * affected. Off until the user turns it on ({@link #DEFAULT_SHOW_SIDE_PANEL_IDENTICONS}).
      */
     private final BooleanProperty showSidePanelIdenticons =
             new SimpleBooleanProperty(this, "showSidePanelIdenticons");

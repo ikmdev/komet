@@ -102,7 +102,7 @@
                   </VBox>
                </HBox>
             </VBox>
-            <Label styleClass="settings-heading" text="Journal side panel" />
+            <Label styleClass="settings-heading" text="Lists and panels" />
             <HBox spacing="10.0">
                <CheckBox fx:id="sidePanelIdenticonsCheck" mnemonicParsing="false">
                   <HBox.margin>
@@ -115,7 +115,7 @@
                      <Region HBox.hgrow="ALWAYS" />
                      <ShortcutKeys fx:id="sidePanelIdenticonsShortcut" />
                   </HBox>
-                  <Label styleClass="settings-description" text="Before each name in the pattern navigator and the changes panel." wrapText="true" />
+                  <Label styleClass="settings-description" text="Before each name in lists and panels of components." wrapText="true" />
                </VBox>
             </HBox>
             <VBox spacing="10.0" styleClass="settings-preview" VBox.vgrow="ALWAYS">
