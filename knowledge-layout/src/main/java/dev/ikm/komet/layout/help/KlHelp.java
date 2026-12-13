@@ -19,6 +19,9 @@ import dev.ikm.tinkar.common.service.PluggableService;
 import javafx.scene.control.TextArea;
 import javafx.scene.layout.Region;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -28,7 +31,60 @@ import java.util.Optional;
  */
 public final class KlHelp {
 
+    /**
+     * What shows the person a topic of a book where they read help: the application gives one as it starts,
+     * Komet's desktop its help windows, so a plugin such as the Komet Assistant can open a topic without knowing
+     * which windows the application has.
+     */
+    @FunctionalInterface
+    public interface Presenter {
+
+        /**
+         * Shows a topic, bringing its book's help to the front. Called on the JavaFX thread.
+         *
+         * @param book    the book
+         * @param topicId the topic's identifier within the book, which the book has
+         */
+        void present(KlHelpProvider book, String topicId);
+    }
+
+    private static volatile Presenter presenter;
+
     private KlHelp() {
+    }
+
+    /**
+     * Gives what shows help. The application calls this once, as it starts; a later call replaces it.
+     *
+     * @param shows what shows a topic, or {@code null} for nothing
+     */
+    public static void presenter(Presenter shows) {
+        presenter = shows;
+    }
+
+    /**
+     * What shows help, as the application gave it.
+     *
+     * @return it, or empty where the application shows help nowhere, as in a test
+     */
+    public static Optional<Presenter> presenter() {
+        return Optional.ofNullable(presenter);
+    }
+
+    /**
+     * Every book a plugin provides, in the order of their titles, as a list of the application's help
+     * shows them: the Help menu has a command for each.
+     *
+     * @return the books; empty when no plugin provides help
+     */
+    public static List<KlHelpProvider> books() {
+        List<KlHelpProvider> books = new ArrayList<>();
+        for (KlHelpProvider provider : PluggableService.load(KlHelpProvider.class)) {
+            books.add(provider);
+        }
+        books.sort(Comparator.comparing(KlHelpProvider::title, String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(KlHelpProvider::bookId));
+        return books;
     }
 
     /**

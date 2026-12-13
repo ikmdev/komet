@@ -55,4 +55,16 @@ public interface KlHelpProvider {
      * @return its source, or empty when the book has no such topic
      */
     Optional<String> source(String topicId);
+
+    /**
+     * A line that says what a topic is about, for a list of topics such as the one the Komet Assistant is given:
+     * the topic's {@code :description:}, else the first line of its first paragraph
+     * ({@link KlResourceHelpProvider#documentSummary(String)}).
+     *
+     * @param topicId the topic's identifier within the book
+     * @return the line, or empty when the book has no such topic or the topic has no text
+     */
+    default Optional<String> summary(String topicId) {
+        return source(topicId).flatMap(KlResourceHelpProvider::documentSummary);
+    }
 }

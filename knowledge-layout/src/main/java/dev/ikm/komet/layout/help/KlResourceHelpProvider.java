@@ -141,6 +141,81 @@ public abstract class KlResourceHelpProvider implements KlHelpProvider {
     }
 
     /**
+     * A line that says what an AsciiDoc document is about: its {@code :description:} attribute, else the first
+     * line of its first paragraph. Help is written one sentence to a line, so that line is the first sentence.
+     * Cross references, links and emphasis are read as their text.
+     *
+     * @param source the document
+     * @return the line, at most {@value #SUMMARY_LENGTH} characters; empty when the document has neither
+     */
+    public static Optional<String> documentSummary(String source) {
+        String[] lines = source.split("\\R");
+        for (String line : lines) {
+            if (SECTION.matcher(line).matches()) {
+                break;
+            }
+            Matcher description = DESCRIPTION.matcher(line);
+            if (description.matches()) {
+                return Optional.of(shortened(plain(description.group(1))));
+            }
+        }
+        boolean inBlock = false;
+        for (String line : lines) {
+            String text = line.strip();
+            if (DELIMITER.matcher(text).matches()) {
+                inBlock = !inBlock;
+                continue;
+            }
+            if (inBlock || text.isEmpty() || NOT_PROSE.matcher(text).find()) {
+                continue;
+            }
+            String plain = plain(text);
+            if (!plain.isBlank()) {
+                return Optional.of(shortened(plain));
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** The longest {@link #documentSummary(String)}: a long first line is cut at a word, with an ellipsis. */
+    public static final int SUMMARY_LENGTH = 200;
+
+    private static final Pattern DESCRIPTION = Pattern.compile("^:description:\\s*(\\S.*?)\\s*$");
+    private static final Pattern SECTION = Pattern.compile("^==+\\s+\\S.*$");
+    /** The lines of a delimited block, whose text is not the document's prose. */
+    private static final Pattern DELIMITER = Pattern.compile("^(-{4,}|={4,}|\\*{4,}|\\.{4,}|_{4,}|\\+{4,}|/{4,}|\\|===)$");
+    /** Lines that are not prose: titles, attributes, comments, block attributes and titles, macros, list items. */
+    private static final Pattern NOT_PROSE = Pattern.compile(
+            "^(=+\\s|:[^:\\s][^:]*:|//|\\[|\\.\\S|[a-z]+::|\\*+\\s|-\\s|\\.+\\s|\\d+\\.\\s|\\|)");
+    private static final Pattern CROSS_REFERENCE = Pattern.compile("xref:([^\\[\\s]+?)(?:\\.adoc)?(?:#[^\\[\\s]*)?\\[([^\\]]*)]");
+    private static final Pattern LINK = Pattern.compile("(?:link:)?(?:https?://)?[^\\s\\[]*\\[([^\\]]+)]");
+    private static final Pattern STRONG = Pattern.compile("\\*([^*\\s](?:[^*]*[^*\\s])?)\\*");
+    private static final Pattern EMPHASIS = Pattern.compile("(?<![\\w])_([^_\\s](?:[^_]*[^_\\s])?)_(?![\\w])");
+
+    /** A line of AsciiDoc as read: cross references, links and emphasis as their text. */
+    private static String plain(String line) {
+        Matcher reference = CROSS_REFERENCE.matcher(line);
+        StringBuilder out = new StringBuilder();
+        while (reference.find()) {
+            String text = reference.group(2).isBlank() ? reference.group(1) : reference.group(2);
+            reference.appendReplacement(out, Matcher.quoteReplacement(text));
+        }
+        reference.appendTail(out);
+        String read = LINK.matcher(out).replaceAll("$1");
+        read = STRONG.matcher(read).replaceAll("$1");
+        read = EMPHASIS.matcher(read).replaceAll("$1");
+        return read.strip();
+    }
+
+    private static String shortened(String line) {
+        if (line.length() <= SUMMARY_LENGTH) {
+            return line;
+        }
+        int space = line.lastIndexOf(' ', SUMMARY_LENGTH - 1);
+        return line.substring(0, space > 0 ? space : SUMMARY_LENGTH - 1).stripTrailing() + "…";
+    }
+
+    /**
      * Opens a resource of the book's module.
      *
      * @param path the resource's path from the module's root

@@ -64,4 +64,41 @@ class KlResourceHelpProviderTest {
         assertEquals(Optional.of("Title"), KlResourceHelpProvider.documentTitle(":toc:\n= Title\n\nText"));
         assertEquals(Optional.empty(), KlResourceHelpProvider.documentTitle("== Section only"));
     }
+
+    @Test
+    void aTopicsSummaryIsItsDescription() {
+        assertEquals(Optional.of("Says what a card is for."), KlResourceHelpProvider.documentSummary("""
+                = Title
+                :description: Says what a card is *for*.
+
+                The first line of the first paragraph.
+                """));
+    }
+
+    @Test
+    void withoutADescriptionATopicsSummaryIsTheFirstLineOfItsFirstParagraph() {
+        assertEquals(Optional.of("See the second."), book.summary("first"));
+        assertEquals(Optional.of("The card reads documents from git."), KlResourceHelpProvider.documentSummary("""
+                = Opening a document
+                :toc:
+                // a comment
+
+                [NOTE]
+                ----
+                Not this.
+                ----
+                .A block title
+                The card reads documents from git.
+                It reads folders without git too.
+                """));
+        assertEquals(Optional.empty(), book.summary("missing"));
+        assertEquals(Optional.empty(), KlResourceHelpProvider.documentSummary("= Title only\n\n== A section\n"));
+    }
+
+    @Test
+    void aLongSummaryIsCutAtAWord() {
+        String summary = KlResourceHelpProvider.documentSummary("= T\n\n" + "word ".repeat(80)).orElseThrow();
+        assertTrue(summary.length() <= KlResourceHelpProvider.SUMMARY_LENGTH, summary);
+        assertTrue(summary.endsWith("word…"), summary);
+    }
 }
