@@ -2,6 +2,7 @@
 
 <?import dev.ikm.komet.kview.controls.CountBadge?>
 <?import dev.ikm.komet.kview.controls.KLWorkspace?>
+<?import dev.ikm.komet.kview.mvvm.view.journal.SidebarMoreButton?>
 <?import java.lang.String?>
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.Group?>
@@ -194,18 +195,7 @@
             <String fx:value="journal-side-bar" />
          </styleClass>
          <children>
-            <Button mnemonicParsing="false" styleClass="home-button" text="Button">
-               <graphic>
-                  <Region>
-                     <styleClass>
-                        <String fx:value="icon" />
-                        <String fx:value="home" />
-                     </styleClass>
-                  </Region>
-               </graphic>
-               <tooltip><Tooltip text="Home" /></tooltip>
-            </Button>
-            <Region styleClass="divider" />
+            <!-- The panels in use, each with its own button. The ones they replaced are behind More. -->
             <ToggleButton fx:id="nextGenSearchToggleButton" mnemonicParsing="false" text="ToggleButton">
                <graphic>
                   <Region prefHeight="200.0" prefWidth="200.0">
@@ -218,7 +208,7 @@
                <toggleGroup>
                   <ToggleGroup fx:id="sidebarToggleGroup" />
                </toggleGroup>
-               <tooltip><Tooltip text="Nextgen Search" /></tooltip>
+               <tooltip><Tooltip text="Search" /></tooltip>
             </ToggleButton>
             <ToggleButton fx:id="navigatorToggleButton" mnemonicParsing="false" text="ToggleButton" toggleGroup="$sidebarToggleGroup">
                <graphic>
@@ -229,9 +219,9 @@
                      </styleClass>
                   </Region>
                </graphic>
-               <tooltip><Tooltip text="Nextgen Navigator" /></tooltip>
+               <tooltip><Tooltip text="Navigator" /></tooltip>
             </ToggleButton>
-            <ToggleButton fx:id="reasonerToggleButton" mnemonicParsing="false" styleClass="reasoner" text="ToggleButton" toggleGroup="$sidebarToggleGroup">
+            <ToggleButton fx:id="nextGenReasonerToggleButton" mnemonicParsing="false" text="ToggleButton" toggleGroup="$sidebarToggleGroup">
                <graphic>
                   <Region prefHeight="200.0" prefWidth="200.0">
                      <styleClass>
@@ -260,40 +250,10 @@
                <tooltip><Tooltip text="Unpublished Changes" /></tooltip>
             </ToggleButton>
             <Region styleClass="divider" />
-            <ToggleButton fx:id="searchToggleButton" mnemonicParsing="false" text="ToggleButton" toggleGroup="$sidebarToggleGroup">
-               <graphic>
-                  <Region prefHeight="200.0" prefWidth="200.0">
-                     <styleClass>
-                        <String fx:value="icon" />
-                        <String fx:value="heart" />
-                     </styleClass>
-                  </Region>
-               </graphic>
-               <tooltip><Tooltip text="Search" /></tooltip>
-            </ToggleButton>
-            <Region styleClass="divider" />
-            <ToggleButton fx:id="conceptNavigatorToggleButton" mnemonicParsing="false" text="ToggleButton" toggleGroup="$sidebarToggleGroup">
-               <graphic>
-                  <Region prefHeight="200.0" prefWidth="200.0">
-                     <styleClass>
-                        <String fx:value="icon" />
-                        <String fx:value="comment" />
-                     </styleClass>
-                  </Region>
-               </graphic>
-               <tooltip><Tooltip text="Navigator" /></tooltip>
-            </ToggleButton>
-            <ToggleButton fx:id="nextGenReasonerToggleButton" mnemonicParsing="false" text="ToggleButton" toggleGroup="$sidebarToggleGroup">
-               <graphic>
-                  <Region prefHeight="200.0" prefWidth="200.0">
-                     <styleClass>
-                        <String fx:value="icon" />
-                        <String fx:value="notification" />
-                     </styleClass>
-                  </Region>
-               </graphic>
-               <tooltip><Tooltip text="NextGen Reasoner" /></tooltip>
-            </ToggleButton>
+            <!-- The controller puts the plugins' toggles here, before More. -->
+            <!-- More: the legacy Search, Navigator and Reasoner, which have no button of their own. Selected
+                 while one of their trays is open. -->
+            <SidebarMoreButton fx:id="moreToggleButton" mnemonicParsing="false" toggleGroup="$sidebarToggleGroup" />
             <Region styleClass="flex-space" VBox.vgrow="ALWAYS" />
             <ToggleButton fx:id="progressToggleButton" mnemonicParsing="false" text="ToggleButton" toggleGroup="$sidebarToggleGroup">
                <graphic>

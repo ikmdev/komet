@@ -10968,3 +10968,78 @@ Styling a context menu for kview ui/ux controls
 .journal-side-bar .progress-graphic Circle {
     -fx-stroke: -Grey-4;
 }
+
+/* The sidebar's More button (SidebarMoreButton): three dots, drawn at their own size in the middle
+   of the icon's 20px box. */
+.more-icon {
+    -width-size: 16;
+    -height-size: 4;
+    -fx-min-height: -height-size;
+    -fx-min-width: -width-size;
+    -fx-max-height: -height-size;
+    -fx-max-width: -width-size;
+    -fx-shape: "M1.8 0a1.8 1.8 0 1 0 0 3.6a1.8 1.8 0 0 0 0-3.6Zm6 0a1.8 1.8 0 1 0 0 3.6a1.8 1.8 0 0 0 0-3.6Zm6 0a1.8 1.8 0 1 0 0 3.6a1.8 1.8 0 0 0 0-3.6Z";
+}
+
+/* The context menu More opens: the panels with no button of their own, on a white sheet under one
+   heading. Its styleable parent is the More button, so its text starts from the
+   button's 14px, and the sizes in em here are of those 14px. The skin gives its content the menu's
+   style classes too, so a text size set on this class would be taken twice: the labels set theirs. */
+.sidebar-more-context-menu {
+    -fx-background-color: -Grey-White;
+    -fx-background-insets: 0;
+    -fx-background-radius: 8;
+    -fx-border-color: -Grey-4;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-padding: 6;
+    -fx-min-width: 15.285714em; /* 214px */
+    -fx-effect: dropshadow(gaussian, rgba(33, 36, 48, 0.2), 22, 0, 0, 8);
+}
+
+.sidebar-more-context-menu .menu-item {
+    -fx-background-color: transparent;
+    -fx-background-radius: 6;
+    -fx-padding: 0.5em 0.571429em 0.5em 0.571429em; /* 7 8 7 8 */
+}
+
+.sidebar-more-context-menu .menu-item:focused {
+    -fx-background-color: -Grey-2;
+}
+
+.sidebar-more-context-menu .menu-item > .label,
+.sidebar-more-context-menu .menu-item:focused > .label {
+    -fx-font-family: "Noto Sans";
+    -fx-font-size: 0.928571em; /* 13px */
+    -fx-text-fill: -Grey-11;
+}
+
+.sidebar-more-context-menu .menu-item > .graphic-container {
+    -fx-padding: 0 0.714286em 0 0; /* 10px between the icon and the name */
+}
+
+/* A panel's icon: its own path at the size it was drawn at, in the middle of a 20px box, so the
+   names line up whatever the icon's size. */
+.sidebar-more-context-menu .sidebar-more-panel-icon {
+    -fx-background-color: -Grey-9;
+    -fx-scale-shape: false;
+    -fx-min-width: 20;
+    -fx-max-width: 20;
+    -fx-min-height: 20;
+    -fx-max-height: 20;
+}
+
+/* The heading is no choice: it never takes the highlight, and being disabled does not fade it. */
+.sidebar-more-context-menu .menu-item.sidebar-more-heading,
+.sidebar-more-context-menu .menu-item.sidebar-more-heading:focused,
+.sidebar-more-context-menu .menu-item.sidebar-more-heading:disabled {
+    -fx-background-color: transparent;
+    -fx-padding: 0.357143em 0.571429em 0.5em 0.571429em; /* 5 8 7 8 */
+    -fx-opacity: 1;
+}
+
+.sidebar-more-context-menu .menu-item.sidebar-more-heading .label {
+    -fx-font-family: "Noto Sans SemiBold";
+    -fx-font-size: 0.75em; /* 10.5px */
+    -fx-text-fill: -Grey-8;
+}

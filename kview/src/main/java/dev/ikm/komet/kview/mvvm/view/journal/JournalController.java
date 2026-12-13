@@ -365,17 +365,15 @@ public class JournalController {
     @FXML
     private Menu windowCoordinates;
 
+    /** The sidebar's More button: stands for the legacy Search, Navigator and Reasoner trays, and is selected while one is open. */
     @FXML
-    private ToggleButton reasonerToggleButton;
+    private SidebarMoreButton moreToggleButton;
 
-    @FXML
-    private ToggleButton conceptNavigatorToggleButton;
+    /** The legacy tray the More button stands for now: the one last chosen from its context menu. */
+    private Pane legacyTrayPane;
 
     @FXML
     private ToggleButton navigatorToggleButton;
-
-    @FXML
-    private ToggleButton searchToggleButton;
 
     @FXML
     private ToggleButton progressToggleButton;
@@ -661,6 +659,7 @@ public class JournalController {
         progressPopupPane.getStyleClass().add("progress-popup-pane");
 
         createTrayPanes();
+        setupMoreButton();
         loadWindowsPanel();
 
         // The assistant sidebar: collapsed, a button over the workspace's top-right corner; expanded, a
@@ -1478,10 +1477,10 @@ public class JournalController {
 
     /**
      * Adds a sidebar toggle and a tray for each {@link dev.ikm.komet.layout.tray.KlSidebarTrayProvider},
-     * below the journal's own trays. A tray that cannot be made is logged and left out.
+     * below the journal's own trays and before the More button. A tray that cannot be made is logged and left out.
      */
     private void loadPluginTrays() {
-        int at = sidebarVBox.getChildren().indexOf(nextGenReasonerToggleButton) + 1;
+        int at = sidebarVBox.getChildren().indexOf(moreToggleButton);
         for (dev.ikm.komet.layout.tray.KlSidebarTrayProvider provider : dev.ikm.komet.layout.tray.KlSidebarTrays.providers()) {
             try {
                 addSidebarTray(provider.toggleId(), provider.tooltip(), provider.iconShape(), provider.create(journalTopic), at++);
@@ -1997,12 +1996,8 @@ public class JournalController {
     private Pane getCurrentSideBarSelection(Toggle selectedToggleButton) {
         if (navigatorToggleButton.equals(selectedToggleButton)) {
             return navSlideoutTrayPane;
-        } else if (searchToggleButton.equals(selectedToggleButton)) {
-            return searchSlideoutTrayPane;
-        } else if (reasonerToggleButton.equals(selectedToggleButton)) {
-            return reasonerSlideoutTrayPane;
-        } else if (conceptNavigatorToggleButton.equals(selectedToggleButton)) {
-            return conceptNavigatorSlideoutTrayPane;
+        } else if (moreToggleButton.equals(selectedToggleButton)) {
+            return legacyTrayPane;
         } else if (nextGenSearchToggleButton.equals(selectedToggleButton)) {
             return nexGenSearchSlideoutTrayPane;
         } else if (nextGenReasonerToggleButton.equals(selectedToggleButton)) {
@@ -2987,19 +2982,40 @@ public class JournalController {
 
     private Consumer<ToggleButton> createReasonerToggleConsumer() {
         return (detailToggleReasonerButton) -> {
-            if (detailToggleReasonerButton.isSelected() && reasonerToggleButton.isSelected()) {
-                // if global button is already selected don't do anything
-            } else if (detailToggleReasonerButton.isSelected() && !reasonerToggleButton.isSelected()) {
-                // if global is not selected fire an event to trigger it.
-                slideOut(reasonerToggleButton);
-                reasonerToggleButton.setSelected(true);
-            } else if (!detailToggleReasonerButton.isSelected() && !reasonerToggleButton.isSelected()) {
-                // if details is not selected and the global is not selected ignore
-            } else if (!detailToggleReasonerButton.isSelected() && reasonerToggleButton.isSelected()) {
-                slideIn(reasonerToggleButton);
-                reasonerToggleButton.setSelected(false);
+            // The legacy reasoner's tray is one of the More button's: open while More is selected for it.
+            boolean reasonerTrayOpen = moreToggleButton.isSelected() && legacyTrayPane == reasonerSlideoutTrayPane;
+            if (detailToggleReasonerButton.isSelected() && !reasonerTrayOpen) {
+                showLegacyTray(reasonerSlideoutTrayPane);
+            } else if (!detailToggleReasonerButton.isSelected() && reasonerTrayOpen) {
+                sidebarToggleGroup.selectToggle(null);
             }
         };
+    }
+
+    /**
+     * Puts the legacy Search, Navigator and Reasoner on the More button's context menu. Each has a next-gen
+     * panel with a button of its own on the sidebar, so these are reached from More alone.
+     */
+    private void setupMoreButton() {
+        moreToggleButton.setHeading("LEGACY PANELS");
+        moreToggleButton.addPanel("Search", "search", () -> showLegacyTray(searchSlideoutTrayPane));
+        moreToggleButton.addPanel("Navigator", "navigator", () -> showLegacyTray(conceptNavigatorSlideoutTrayPane));
+        moreToggleButton.addPanel("Reasoner", "reasoner-icon", () -> showLegacyTray(reasonerSlideoutTrayPane));
+    }
+
+    /**
+     * Opens a legacy tray under the More button, which is selected for as long as the tray is open.
+     * Whatever tray is open goes in first, another legacy tray included.
+     *
+     * @param trayPane the legacy tray to open
+     */
+    private void showLegacyTray(Pane trayPane) {
+        if (moreToggleButton.isSelected() && legacyTrayPane == trayPane) {
+            return;
+        }
+        sidebarToggleGroup.selectToggle(null);
+        legacyTrayPane = trayPane;
+        sidebarToggleGroup.selectToggle(moreToggleButton);
     }
 
     /**
