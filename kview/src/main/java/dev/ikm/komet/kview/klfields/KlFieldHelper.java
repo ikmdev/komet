@@ -48,6 +48,7 @@ import dev.ikm.tinkar.entity.EntityVersion;
 import dev.ikm.tinkar.entity.FieldRecord;
 import dev.ikm.tinkar.entity.PatternEntityVersion;
 import dev.ikm.tinkar.entity.PatternVersionRecord;
+import dev.ikm.tinkar.entity.SemanticEntityVersion;
 import dev.ikm.tinkar.terms.EntityFacade;
 import dev.ikm.tinkar.terms.PatternFacade;
 import javafx.embed.swing.SwingFXUtils;
@@ -57,6 +58,8 @@ import javafx.scene.layout.Region;
 import org.eclipse.collections.api.factory.Lists;
 import org.eclipse.collections.api.list.ImmutableList;
 import org.eclipse.collections.api.list.MutableList;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -67,6 +70,8 @@ import java.util.*;
 import java.util.concurrent.atomic.*;
 
 public class KlFieldHelper {
+
+    private static final Logger LOG = LoggerFactory.getLogger(KlFieldHelper.class);
 
     /**
      * The currently supported field data types when editing a semantic.
@@ -396,7 +401,15 @@ public class KlFieldHelper {
     }
 
     /**
-     * Create default semantic fields value based on the provided pattern
+     * Create default semantic fields value based on the provided pattern.
+     * <p>
+     * A pattern may carry an authored default value semantic — a complete semantic of
+     * the pattern whose fields hold the starting values an editor offers — resolved by
+     * computed identity through this view's calculator ({@code StampCalculator#getDefault},
+     * per-path preference included). When present it wins whole: every field value, in
+     * declared order, verbatim — loud defaults deliberately read as needing revision.
+     * Without one (or if its arity does not match the pattern's field definitions),
+     * falls back to the per-datatype generated values.
      * @param pattern
      * @param viewProperties
      * @return fieldValues.toImmutable() - returns list of immutable field values.
@@ -405,7 +418,35 @@ public class KlFieldHelper {
         ObservableEntity observableEntity = ObservableEntityHandle.get(pattern.nid()).expectPattern();
         ObservablePatternSnapshot observablePatternSnapshot = (ObservablePatternSnapshot) observableEntity.getSnapshot(viewProperties.calculator());
         ObservablePatternVersion observablePatternVersion = observablePatternSnapshot.getLatestVersion().get();
-        MutableList<Object> fieldsValues = generateDefaultFieldValues(observablePatternVersion);
+        return resolveInitialFieldValues(PatternFacade.make(pattern.nid()),
+                viewProperties.calculator(), observablePatternVersion);
+    }
+
+    /**
+     * Resolve the starting field values a fresh semantic of the pattern is offered:
+     * the pattern's authored default value semantic when one resolves at this
+     * calculator's position (whole and verbatim, declared field order), otherwise
+     * the per-datatype generated values.
+     * @param pattern the pattern being instantiated
+     * @param stampCalculator the calculator from this view's context
+     * @param patternVersion the pattern version whose field definitions apply
+     * @return the starting field values, one per declared field
+     */
+    public static ImmutableList<Object> resolveInitialFieldValues(PatternFacade pattern,
+                                                                  StampCalculator stampCalculator,
+                                                                  PatternEntityVersion patternVersion) {
+        Latest<SemanticEntityVersion> authoredDefault = stampCalculator.getDefault(pattern);
+        if (authoredDefault.isPresent()) {
+            ImmutableList<Object> authoredValues = authoredDefault.get().fieldValues();
+            if (authoredValues.size() == patternVersion.fieldDefinitions().size()) {
+                return authoredValues;
+            }
+            LOG.warn("Default value semantic of {} has {} field(s) but the pattern declares {}"
+                            + " - falling back to generated defaults",
+                    pattern.description(), authoredValues.size(),
+                    patternVersion.fieldDefinitions().size());
+        }
+        MutableList<Object> fieldsValues = generateDefaultFieldValues(patternVersion);
         return fieldsValues.toImmutable();
     }
 

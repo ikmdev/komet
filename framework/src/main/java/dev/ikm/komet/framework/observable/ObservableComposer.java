@@ -45,6 +45,7 @@ import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.ObservableList;
 import org.eclipse.collections.api.factory.Lists;
+import org.eclipse.collections.api.list.ImmutableList;
 import org.eclipse.collections.api.list.MutableList;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -1887,6 +1888,33 @@ public final class ObservableComposer {
             }
         }
 
+        /**
+         * The starting field values for a fresh semantic of the pattern: the pattern's
+         * authored default value semantic when one resolves at the composer's view
+         * position ({@code StampCalculator#getDefault} — computed identity, per-path
+         * preference), offered whole and verbatim in declared order; otherwise — or when
+         * the authored default's arity disagrees with the pattern's field definitions —
+         * the per-datatype generated values.
+         *
+         * @param patternVersion the pattern version whose field definitions apply
+         * @return one starting value per declared field
+         */
+        private Object[] initialFieldValues(ObservablePatternVersion patternVersion) {
+            Latest<SemanticEntityVersion> authoredDefault = ObservableComposer.this.viewCalculator
+                    .getDefault(PatternFacade.make(pattern.nid()));
+            if (authoredDefault.isPresent()) {
+                ImmutableList<Object> authoredValues = authoredDefault.get().fieldValues();
+                if (authoredValues.size() == patternVersion.fieldDefinitions().size()) {
+                    return authoredValues.toArray();
+                }
+                LOG.warn("Default value semantic of {} has {} field(s) but the pattern declares {}"
+                                + " - falling back to generated defaults",
+                        pattern.description(), authoredValues.size(),
+                        patternVersion.fieldDefinitions().size());
+            }
+            return generateDefaultFieldValues(patternVersion).toArray();
+        }
+
         private void makeEmptyVersion(SemanticRecord semanticRecord, ObservableStamp stampEntity, RecordListBuilder versions) {
             Latest<PatternEntityVersion> latestPattern = ObservableComposer.this.viewCalculator.latestPatternEntityVersion(this.pattern);
             latestPattern.ifPresentOrElse(version -> {
@@ -1895,7 +1923,7 @@ public final class ObservableComposer {
                 ObservablePattern observablePattern = ObservableEntityHandle.get(pattern.nid()).expectPattern();
                 ObservablePatternSnapshot observablePatternSnapshot = observablePattern.getSnapshot(viewCalculator);
                 ObservablePatternVersion observablePatternVersion = observablePatternSnapshot.getLatestVersion().get();
-                Object[] fieldValues = generateDefaultFieldValues(observablePatternVersion).toArray();
+                Object[] fieldValues = initialFieldValues(observablePatternVersion);
                // Fields are NOT initialized as null - applications DO NOT NEED TO set all field values before saving
                // Attempting to save with null fields will throw IllegalArgumentException
                SemanticVersion semanticVersion = new SemanticVersionRecord(semanticRecord, stampEntity.nid(), Lists.immutable.of(fieldValues));

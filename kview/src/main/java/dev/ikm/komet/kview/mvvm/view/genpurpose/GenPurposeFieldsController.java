@@ -288,10 +288,11 @@ public class GenPurposeFieldsController {
             currentEditStamp = editableVersion.getEditStamp();
 
             ObservableList<ObservableField.Editable<?>> editables = editableVersion.getEditableFields();
-            // Generate UI nodes from editable fields. A new semantic's component fields already
-            // start as BLANK_CONCEPT (ObservableComposer.generateDefaultFieldValues); any other
-            // value was set deliberately — e.g. seeded from a section's display filter — so no
-            // create-mode blanking here.
+            // Generate UI nodes from editable fields. The composer owns a fresh semantic's
+            // starting values (an authored pattern default when one resolves, generated values
+            // otherwise), and any other value was set deliberately — e.g. seeded from a
+            // section's display filter — so no create-mode blanking here: re-blanking
+            // EntityProxy fields would clobber the authored default.
             view.getFields().setAll(editables);
             view.setSubmitDisabled(true);
             view.setClearOrResetDisabled(true);

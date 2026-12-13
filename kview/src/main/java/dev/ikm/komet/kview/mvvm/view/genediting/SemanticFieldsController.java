@@ -81,7 +81,6 @@ import dev.ikm.tinkar.events.Subscriber;
 import dev.ikm.tinkar.terms.ConceptFacade;
 import dev.ikm.tinkar.terms.EntityBinding;
 import dev.ikm.tinkar.terms.EntityFacade;
-import dev.ikm.tinkar.terms.EntityProxy;
 import dev.ikm.tinkar.terms.State;
 import javafx.application.Platform;
 import javafx.beans.property.BooleanProperty;
@@ -431,14 +430,10 @@ public class SemanticFieldsController {
 
             ObservableList<ObservableField.Editable<?>> editables =  editableVersion.getEditableFields();
             // Generate UI nodes from editable fields
+            // The composer owns a fresh semantic's starting values (an authored pattern
+            // default when one resolves, generated values otherwise) — re-blanking
+            // EntityProxy fields here would clobber the authored default.
             for (ObservableField.Editable editableField : editables) {
-                if (genEditingViewModel.getPropertyValue(MODE) == CREATE && editableField.getValue() instanceof EntityFacade) {
-                    // Set default blank concept for new semantics
-                    @SuppressWarnings("unchecked")
-                    ObservableField.Editable<EntityProxy> proxyField = (ObservableField.Editable<EntityProxy>) editableField;
-                    proxyField.setValue(BLANK_CONCEPT.toProxy());
-                }
-
                 Field field = editableField.field();
                 KlField<?> klField = createEditableKlField(
                         (FieldRecord<?>) field,
