@@ -359,9 +359,39 @@ public enum KometConcept implements ConceptEnumerationFacade<KometConcept> {
     NAVIGATION_CONCEPT_SET("Navigation concept set (SOLOR)", "fc965c5d-ad17-555e-bcb5-b78fd45c8c5f"),
 
     /**
+     * A concept field whose value is the purpose that one field definition of a pattern declares: why a value in that field is recorded.
+     */
+    FIELD_DEFINITION_PURPOSE_FIELD("Field definition purpose field", "93239959-50e6-4645-b5fc-6d47da92e666"),
+
+    /**
+     * The field kind naming a semantic version's field-value slot: each value is one field the version actually carries, as distinct from the field definition its pattern declares.
+     */
+    SEMANTIC_FIELD_FIELD("Semantic field field", "f6572c76-b5c0-41da-99c0-4344694e7e3c"),
+
+    /**
      * A sentinel concept used as a field value in place of a real concept reference — a placeholder meaning no meaningful value applies here, not a modeled domain concept itself.
      */
     BLANK_CONCEPT("Blank Concept", "cd23d88d-2fcd-4007-8829-97e37bf336aa"),
+
+    /**
+     * A concept field whose value is a pattern version's declared meaning concept — naming what a semantic of the pattern is about.
+     */
+    PATTERN_MEANING_FIELD("Pattern meaning field", "996d0023-a355-422f-a84d-16dda6ece1b0"),
+
+    /**
+     * The field kind for the data type that one field definition of a pattern declares: the kind of value the field takes, such as text, a whole number or a component. The parent of the field kinds that are named for a data type.
+     */
+    FIELD_DEFINITION_DATA_TYPE_FIELD("Field definition data type field", "02273b53-fce7-4cbe-921d-2cff67e81ad5"),
+
+    /**
+     * A concept field whose value is a pattern version's declared purpose concept — naming why semantics of the pattern are captured.
+     */
+    PATTERN_PURPOSE_FIELD("Pattern purpose field", "352c821b-7a11-454c-a127-48ad3206573d"),
+
+    /**
+     * A concept field whose value is the meaning that one field definition of a pattern declares: what a value in that field is about.
+     */
+    FIELD_DEFINITION_MEANING_FIELD("Field definition meaning field", "74dffbed-0bef-44a4-8ad6-8cff84fe47ae"),
 
     /**
      * The run did what it was asked, and its result says what it wrote or found.
@@ -382,6 +412,11 @@ public enum KometConcept implements ConceptEnumerationFacade<KometConcept> {
      * Something a person or the assistant does to the knowledge base through Komet, with a defined input and result: offered in a menu by the rules that decide when it makes sense, and offered to the assistant as a tool under the same rules.
      */
     KOMET_ACTION("Komet action (IkeFoundation)", "bc394f75-e8c9-5f9e-aa30-d9db1523fb32"),
+
+    /**
+     * An action that changes what a person sees — focus, window, layout — and nothing in the knowledge base.
+     */
+    NAVIGATE_ACTION("Navigate action (IkeFoundation)", "3fccca1d-3321-5c74-b663-405c5efc7063"),
 
     /**
      * Makes an inactive component active again: writes a new version of the subject with state active and every field as the latest version has it. Earlier versions, including the inactive one, remain.
@@ -434,7 +469,7 @@ public enum KometConcept implements ConceptEnumerationFacade<KometConcept> {
     PROMOTE_TO_COMPLEX_CONCEPT("Promote to complex concept (IkeFoundation)", "11602b2b-1b19-5fdb-b67b-e7d0e9977a54"),
 
     /**
-     * Adds a block to a document materialized from git: a new paragraph or listing after a block whose members are lines, with the given text. Its lines and the block itself land as provisional elements under the document's one pending edit, written into the parent block's members in place; the person's git commit of the file settles them, and the commit's own identities stand in theirs. The input's subject is the block to insert after; its fields are the new block's kind and its text.
+     * Adds a block to a document materialized from git: a new paragraph, listing, literal, admonition, image, structured open block or include line after a block whose members are lines, with the given text. Its lines and the block itself land as provisional elements under the document's one pending edit, written into the parent block's members in place; the person's git commit of the file settles them, and the commit's own identities stand in theirs. The input's subject is the block to insert after; its fields are the new block's kind and its text.
      */
     ADD_DOCUMENT_BLOCK("Add document block (IkeFoundation)", "35f59e27-9fef-52a9-b9cf-0baa0848e27f"),
 
@@ -447,6 +482,21 @@ public enum KometConcept implements ConceptEnumerationFacade<KometConcept> {
      * Replaces the text of one sentence of a document materialized from git as semantic vertices (IKE-Network/ike-issues#1313): the sentence goes on a line of its own, a part of it on one line whose words survive keeps that line, and only changed text is broken anew, after a clause or a comma. The block's lines are then edited as Edit document block edits them, and the sentence gets a new version under its own identity. The input's subject is the sentence; its text is the replacement.
      */
     EDIT_DOCUMENT_SENTENCE("Edit document sentence (IkeFoundation)", "cd4f4488-ca4c-5e44-904e-ca91b5399c6d"),
+
+    /**
+     * Opens a concept, a pattern or a semantic in a new window of a journal, under a given view, so the window shows the component as that view shows it. A concept or a pattern opens in its standard window, and a semantic in the window for a semantic. Opening writes nothing to the knowledge base. The assistant opens a window this way, and so does a request from outside Komet, such as a link.
+     */
+    OPEN_COMPONENT("Open component (IkeFoundation)", "d0bcbede-c903-58ac-a4cc-e9bba50844d1"),
+
+    /**
+     * Opens a stored document on a card of a journal, at one of its blocks, under a given view, so the card shows the document as that view shows it and the block is in sight. The subject is the block. Opening writes nothing to the knowledge base. A request from outside Komet, such as a link to a block, asks for it.
+     */
+    OPEN_DOCUMENT("Open document (IkeFoundation)", "3fe482aa-1959-519c-9c5f-590122e889d0"),
+
+    /**
+     * Makes a Komet link to a concept, a pattern or a semantic, under a given view: a web link that opens the same component, in the same view, in the Komet of whoever clicks it, to be posted in a message. The link names the knowledge base and its build. When what the link shows has changes that are not yet shared, the person who copies it is told that the recipient will not see them. Making a link writes nothing to the knowledge base. It is not a navigate action, so a link cannot ask for it.
+     */
+    COPY_LINK("Copy link (IkeFoundation)", "f98967ea-cfa9-5270-8acb-07d9272e83a4"),
 
     /**
      * Removes documents saved in files from the knowledge base, each with its annotations and narrations, in one step. Their files stay where they are, and opening a file again reads the document back in under the same identities. A single document or a whole folder of them can be removed. The removal is refused when an edit of one of them is not yet saved to its file, when something outside them refers to one of them, or when the data is not saved in a file.

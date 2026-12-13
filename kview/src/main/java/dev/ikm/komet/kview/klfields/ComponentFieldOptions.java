@@ -15,7 +15,6 @@
  */
 package dev.ikm.komet.kview.klfields;
 
-import dev.ikm.komet.layout.KlTerms;
 import dev.ikm.komet.terms.KometConcept;
 import dev.ikm.tinkar.component.FeatureDefinition;
 import dev.ikm.tinkar.coordinate.view.calculator.ViewCalculator;
@@ -97,7 +96,7 @@ public final class ComponentFieldOptions {
         // The data type of a pattern field (the Fields pattern of the pattern-definition patterns) is
         // one of the data types the field editors support: the same fixed set the classic Pattern
         // window offers in its data type drop-down (SUPPORTED_FIELD_DATA_TYPES).
-        if (conceptNid == KlTerms.FIELD_DATA_TYPE.nid()) {
+        if (conceptNid == KometConcept.FIELD_DEFINITION_DATA_TYPE_FIELD.nid()) {
             return Optional.of(sortedByName(viewCalculator,
                     SUPPORTED_FIELD_DATA_TYPES.stream()));
         }

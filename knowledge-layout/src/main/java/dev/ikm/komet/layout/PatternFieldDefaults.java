@@ -1,5 +1,6 @@
 package dev.ikm.komet.layout;
 
+import dev.ikm.tinkar.terms.DefaultsTemplateTerm;
 import dev.ikm.komet.framework.observable.ObservableComposer;
 import dev.ikm.komet.framework.observable.ObservableEntityHandle;
 import dev.ikm.komet.framework.observable.ObservableField;
@@ -33,8 +34,10 @@ import java.util.UUID;
  * pattern itself, referencing the pattern, whose fields hold the defaults. A field left
  * {@linkplain #isBlank blank} in the defaults semantic has no default. The defaults semantic's identity is derived
  * from the pattern's ({@link #defaultsSemanticId}), so there is at most one per pattern, and its versions
- * carry the {@link KlTerms#FIELD_DEFAULTS_MODULE} module so views can keep it apart from
- * terminology content. The defaults semantic must not be displayed as content ({@link #isDefaultsSemantic} tells it
+ * carry the starter set's {@link DefaultsTemplateTerm#DEFAULTS_AND_TEMPLATES_MODULE Defaults and
+ * templates module}, so an operation that goes over a pattern's semantics leaves it out
+ * (IKE-Network/ike-issues#1468, row KC1). Defaults written before that carry Komet's former module
+ * ({@link KlTerms#FORMER_FIELD_DEFAULTS_MODULE}) and are still read as defaults. The defaults semantic must not be displayed as content ({@link #isDefaultsSemantic} tells it
  * from the pattern's real semantics).
  */
 public final class PatternFieldDefaults {
@@ -58,7 +61,8 @@ public final class PatternFieldDefaults {
     /**
      * Whether the semantic is a pattern's defaults semantic rather than one of its real
      * semantics: it carries the {@linkplain #defaultsSemanticId derived identity} and every one of
-     * its versions is stamped with the {@link KlTerms#FIELD_DEFAULTS_MODULE defaults module}.
+     * its versions is stamped with a defaults module: the starter set's Defaults and templates
+     * module, or the module Komet stamped defaults with before it used that one.
      * The identity is how the code reaches the defaults; the module is what marks them as defaults
      * in the data — a semantic with the identity but written to a content module is not trusted.
      */
@@ -68,9 +72,16 @@ public final class PatternFieldDefaults {
     }
 
     private static boolean isInDefaultsModule(SemanticEntity<?> semantic) {
-        long defaultsModuleNid = KlTerms.FIELD_DEFAULTS_MODULE.nid();
+        long defaultsModuleNid = DefaultsTemplateTerm.DEFAULTS_AND_TEMPLATES_MODULE.nid();
+        // Komet's former module is asked for only where the knowledge base has it: asking for the
+        // nid of an identity the store has never seen would mint one with no record behind it.
+        boolean hasFormerModule = PrimitiveData.get().hasPublicId(KlTerms.FORMER_FIELD_DEFAULTS_MODULE.publicId());
+        long formerModuleNid = hasFormerModule ? KlTerms.FORMER_FIELD_DEFAULTS_MODULE.nid() : defaultsModuleNid;
         return !semantic.versions().isEmpty()
-                && semantic.versions().stream().allMatch(version -> version.stamp().moduleNid() == defaultsModuleNid);
+                && semantic.versions().stream().allMatch(version -> {
+                    long moduleNid = version.stamp().moduleNid();
+                    return moduleNid == defaultsModuleNid || moduleNid == formerModuleNid;
+                });
     }
 
     /**

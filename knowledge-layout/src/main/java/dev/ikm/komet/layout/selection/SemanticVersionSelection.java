@@ -1,6 +1,6 @@
 package dev.ikm.komet.layout.selection;
 
-import dev.ikm.komet.layout.KlTerms;
+import dev.ikm.komet.terms.KometConcept;
 import dev.ikm.komet.layout.selection.element.FieldValueSelection;
 import dev.ikm.komet.layout.selection.element.StampElementSelection;
 import dev.ikm.tinkar.common.binary.Decoder;
@@ -32,7 +32,7 @@ public record SemanticVersionSelection(PublicId componentPublicId, PublicId stam
 
     public enum FieldValue implements ConceptEnumerationFacade<FieldValue> {
 
-        FIELD_VALUE(KlTerms.FIELD_VALUE);
+        FIELD_VALUE(KometConcept.SEMANTIC_FIELD_FIELD);
 
         final ConceptFacade conceptForEnum;
 

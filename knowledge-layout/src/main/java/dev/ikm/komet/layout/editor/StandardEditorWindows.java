@@ -1,7 +1,7 @@
 package dev.ikm.komet.layout.editor;
 
+import dev.ikm.komet.terms.KometConcept;
 import dev.ikm.komet.layout.KlPatternSemanticsFactories;
-import dev.ikm.komet.layout.KlTerms;
 import dev.ikm.komet.layout.PatternDefinitionSeeder;
 import dev.ikm.komet.layout.PatternDefinitionTerms;
 import dev.ikm.komet.layout.editor.model.EditorFieldModel;
@@ -451,7 +451,7 @@ public final class StandardEditorWindows {
      */
     private static void fixFieldDataType(EditorPatternModel fieldsPattern, ViewCalculator viewCalculator) {
         viewCalculator.latestPatternEntityVersion(PatternDefinitionTerms.FIELDS_PATTERN).ifPresent(patternVersion ->
-                fieldsPattern.fieldEditableProperty(patternVersion.indexForMeaning(KlTerms.FIELD_DATA_TYPE)).set(false));
+                fieldsPattern.fieldEditableProperty(patternVersion.indexForMeaning(KometConcept.FIELD_DEFINITION_DATA_TYPE_FIELD)).set(false));
     }
 
     /**
@@ -462,10 +462,10 @@ public final class StandardEditorWindows {
     private static void arrangeFieldColumns(EditorPatternModel fieldsPattern,
                                             ViewCalculator viewCalculator) {
         viewCalculator.latestPatternEntityVersion(PatternDefinitionTerms.FIELDS_PATTERN).ifPresent(patternVersion -> {
-            int purposeFieldIndex = patternVersion.indexForMeaning(KlTerms.FIELD_PURPOSE);
+            int purposeFieldIndex = patternVersion.indexForMeaning(KometConcept.FIELD_DEFINITION_PURPOSE_FIELD);
             fieldsPattern.getVisibleFields().removeIf(field -> field.getIndex() == purposeFieldIndex);
 
-            int meaningFieldIndex = patternVersion.indexForMeaning(KlTerms.FIELD_MEANING);
+            int meaningFieldIndex = patternVersion.indexForMeaning(KometConcept.FIELD_DEFINITION_MEANING_FIELD);
             fieldsPattern.getVisibleFields().sort(Comparator.comparingInt(
                     field -> field.getIndex() == meaningFieldIndex ? -1 : field.getIndex()));
         });

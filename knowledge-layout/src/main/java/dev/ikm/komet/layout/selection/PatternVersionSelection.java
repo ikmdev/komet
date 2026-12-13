@@ -1,6 +1,6 @@
 package dev.ikm.komet.layout.selection;
 
-import dev.ikm.komet.layout.KlTerms;
+import dev.ikm.komet.terms.KometConcept;
 import dev.ikm.komet.layout.selection.element.FieldDefinitionSelection;
 import dev.ikm.komet.layout.selection.element.PatternAttributeSelection;
 import dev.ikm.komet.layout.selection.element.StampElementSelection;
@@ -41,13 +41,13 @@ public record PatternVersionSelection(PublicId componentPublicId, PublicId stamp
      * additional context and metadata for the pattern.
      *
      * It includes the following constants:
-     * - PATTERN_MEANING_ATTRIBUTE: Represents the meaning attribute of the pattern.
-     * - PATTERN_PURPOSE_ATTRIBUTE: Represents the purpose attribute of the pattern.
+     * - PATTERN_MEANING: the meaning the pattern declares.
+     * - PATTERN_PURPOSE: the purpose the pattern declares.
      */
     public enum PatternAttribute implements ConceptEnumerationFacade<PatternAttribute> {
 
-            PATTERN_MEANING(KlTerms.PATTERN_MEANING_ATTRIBUTE),
-            PATTERN_PURPOSE(KlTerms.PATTERN_PURPOSE_ATTRIBUTE);
+            PATTERN_MEANING(KometConcept.PATTERN_MEANING_FIELD),
+            PATTERN_PURPOSE(KometConcept.PATTERN_PURPOSE_FIELD);
 
             final ConceptFacade conceptForEnum;
 
@@ -69,9 +69,9 @@ public record PatternVersionSelection(PublicId componentPublicId, PublicId stamp
 
     public enum FieldAttribute implements ConceptEnumerationFacade<FieldAttribute> {
 
-        FIELD_MEANING(KlTerms.FIELD_MEANING),
-        FIELD_PURPOSE(KlTerms.FIELD_PURPOSE),
-        FIELD_DATA_TYPE(KlTerms.FIELD_DATA_TYPE);
+        FIELD_MEANING(KometConcept.FIELD_DEFINITION_MEANING_FIELD),
+        FIELD_PURPOSE(KometConcept.FIELD_DEFINITION_PURPOSE_FIELD),
+        FIELD_DATA_TYPE(KometConcept.FIELD_DEFINITION_DATA_TYPE_FIELD);
 
         final ConceptFacade conceptForEnum;
 

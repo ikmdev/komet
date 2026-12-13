@@ -81,25 +81,25 @@ public final class PatternDefinitionSeeder {
         ensureConcept(composer, PatternDefinitionTerms.PATTERN_DEFINITION);
         ensureConcept(composer, PatternDefinitionTerms.MEANING_AND_PURPOSE);
         ensureConcept(composer, PatternDefinitionTerms.FIELD_DEFINITION);
-        ensureConcept(composer, KlTerms.PATTERN_MEANING_ATTRIBUTE);
-        ensureConcept(composer, KlTerms.PATTERN_PURPOSE_ATTRIBUTE);
-        ensureConcept(composer, KlTerms.FIELD_DATA_TYPE);
-        ensureConcept(composer, KlTerms.FIELD_PURPOSE);
-        ensureConcept(composer, KlTerms.FIELD_MEANING);
-        ensureConcept(composer, KlTerms.FIELD_DEFAULTS_MODULE);
-
-        ensurePattern(composer, PatternDefinitionTerms.MEANING_AND_PURPOSE_PATTERN,
+        // The fields of the two patterns are named with the starter set's terms for the parts of a
+        // pattern, which every knowledge base has (IKE-Network/ike-issues#1468, row KC1). Komet
+        // once made six concepts of its own for them; a knowledge base seeded then has its two
+        // patterns brought up to these terms below.
+        ensurePattern(composer, viewCalculator, PatternDefinitionTerms.MEANING_AND_PURPOSE_PATTERN,
                 PatternDefinitionTerms.MEANING_AND_PURPOSE, PatternDefinitionTerms.PATTERN_DEFINITION,
                 "Meaning and Purpose Pattern",
-                List.of(new FieldSpec(KometConcept.MEANING, KlTerms.PATTERN_MEANING_ATTRIBUTE),
-                        new FieldSpec(KometConcept.PURPOSE, KlTerms.PATTERN_PURPOSE_ATTRIBUTE)));
+                List.of(new FieldSpec(KometConcept.MEANING, KometConcept.PATTERN_MEANING_FIELD),
+                        new FieldSpec(KometConcept.PURPOSE, KometConcept.PATTERN_PURPOSE_FIELD)));
 
-        ensurePattern(composer, PatternDefinitionTerms.FIELDS_PATTERN,
+        ensurePattern(composer, viewCalculator, PatternDefinitionTerms.FIELDS_PATTERN,
                 PatternDefinitionTerms.FIELD_DEFINITION, PatternDefinitionTerms.PATTERN_DEFINITION,
                 "Fields Pattern",
-                List.of(new FieldSpec(KlTerms.FIELD_DATA_TYPE, KlTerms.FIELD_DATA_TYPE),
-                        new FieldSpec(KlTerms.FIELD_PURPOSE, KlTerms.FIELD_PURPOSE),
-                        new FieldSpec(KlTerms.FIELD_MEANING, KlTerms.FIELD_MEANING)));
+                List.of(new FieldSpec(KometConcept.FIELD_DEFINITION_DATA_TYPE_FIELD,
+                                KometConcept.FIELD_DEFINITION_DATA_TYPE_FIELD),
+                        new FieldSpec(KometConcept.FIELD_DEFINITION_PURPOSE_FIELD,
+                                KometConcept.FIELD_DEFINITION_PURPOSE_FIELD),
+                        new FieldSpec(KometConcept.FIELD_DEFINITION_MEANING_FIELD,
+                                KometConcept.FIELD_DEFINITION_MEANING_FIELD)));
 
         projectStoredPatternDefinitions(composer, viewCalculator);
 
@@ -245,9 +245,9 @@ public final class PatternDefinitionSeeder {
 
         PatternEntityVersion fieldsPattern = viewCalculator
                 .latestPatternEntityVersion(PatternDefinitionTerms.FIELDS_PATTERN).get();
-        int dataTypeIndex = fieldsPattern.indexForMeaning(KlTerms.FIELD_DATA_TYPE);
-        int purposeIndex = fieldsPattern.indexForMeaning(KlTerms.FIELD_PURPOSE);
-        int meaningIndex = fieldsPattern.indexForMeaning(KlTerms.FIELD_MEANING);
+        int dataTypeIndex = fieldsPattern.indexForMeaning(KometConcept.FIELD_DEFINITION_DATA_TYPE_FIELD);
+        int purposeIndex = fieldsPattern.indexForMeaning(KometConcept.FIELD_DEFINITION_PURPOSE_FIELD);
+        int meaningIndex = fieldsPattern.indexForMeaning(KometConcept.FIELD_DEFINITION_MEANING_FIELD);
         List<FieldFromSemantic> fields = new ArrayList<>();
         for (SemanticEntityVersion fieldSemantic : latestActiveSemantics(patternNid,
                 PatternDefinitionTerms.FIELDS_PATTERN, viewCalculator)) {
@@ -360,10 +360,18 @@ public final class PatternDefinitionSeeder {
                 KernelConcept.FULLY_QUALIFIED_NAME_DESCRIPTION_TYPE, "fqn");
     }
 
-    private static void ensurePattern(ObservableComposer composer, PatternFacade pattern,
+    /**
+     * Writes the pattern when the knowledge base lacks it, and writes a new version of it when the
+     * knowledge base has it with other fields than these: a knowledge base seeded before the
+     * fields were named with the starter set's terms (IKE-Network/ike-issues#1468, row KC1). A
+     * semantic of the pattern has its values by position, so it reads the same under either.
+     */
+    private static void ensurePattern(ObservableComposer composer, ViewCalculator viewCalculator,
+                                      PatternFacade pattern,
                                       ConceptFacade meaning, ConceptFacade purpose,
                                       String synonym, List<FieldSpec> fields) {
-        if (isPresent(pattern)) {
+        boolean present = isPresent(pattern);
+        if (present && !hasOtherFields(viewCalculator, pattern, fields)) {
             return;
         }
         var patternComposer = composer.composePattern(pattern.publicId());
@@ -381,6 +389,10 @@ public final class PatternDefinitionSeeder {
         }
         patternEditable.setFieldDefinitions(fieldDefinitions.toImmutable());
         patternComposer.save();
+        if (present) {
+            // Its names are already written; only its fields were out of date.
+            return;
+        }
 
         writeDescription(composer, patternComposer.getEntity(), pattern.description(),
                 KernelConcept.FULLY_QUALIFIED_NAME_DESCRIPTION_TYPE, "fqn");
@@ -415,6 +427,29 @@ public final class PatternDefinitionSeeder {
     private static PublicId semanticId(PublicId referencedId, String discriminator) {
         UUID namespace = referencedId.leastUuid();
         return PublicIds.of(UuidT5Generator.get(namespace, discriminator));
+    }
+
+    /**
+     * Whether the view reads a version of the pattern whose fields are not these, in this order.
+     * A view that reads no version of it answers {@code false}: nothing is rewritten on the word
+     * of a view that cannot see what is there.
+     */
+    private static boolean hasOtherFields(ViewCalculator viewCalculator, PatternFacade pattern, List<FieldSpec> fields) {
+        Latest<PatternEntityVersion> latest = viewCalculator.latestPatternEntityVersion(pattern);
+        if (!latest.isPresent()) {
+            return false;
+        }
+        var definitions = latest.get().fieldDefinitions();
+        if (definitions.size() != fields.size()) {
+            return true;
+        }
+        for (int i = 0; i < fields.size(); i++) {
+            if (definitions.get(i).meaningNid() != fields.get(i).meaning().nid()
+                    || definitions.get(i).purposeNid() != fields.get(i).purpose().nid()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean isPresent(EntityFacade facade) {

@@ -15,18 +15,18 @@ public class KlTerms {
     public static final EntityProxy.Concept COMMITTED_CHANGE = EntityProxy.Concept.make( "Commited Change", UUID.fromString("6b9c9f6f-558d-497a-b638-91ef029b5158"));
     public static final EntityProxy.Concept UNCOMMITTED_CHANGE = EntityProxy.Concept.make( "Uncommitted Change", UUID.fromString("5265e678-99de-4707-8522-658fd2d60b76"));
 
-    public static final EntityProxy.Concept PATTERN_MEANING_ATTRIBUTE = EntityProxy.Concept.make("Pattern meaning attribute", UUID.fromString("b39eb788-a8ba-4a82-8d29-884feab1f323"));
-    public static final EntityProxy.Concept PATTERN_PURPOSE_ATTRIBUTE = EntityProxy.Concept.make("Pattern purpose attribute", UUID.fromString("7e718b8b-5017-40b3-8631-4b190fe139ac"));
-    public static final EntityProxy.Concept FIELD_MEANING = EntityProxy.Concept.make("Field meaning", UUID.fromString("728fa99a-4392-45b8-bfaf-084171cbed08"));
-    public static final EntityProxy.Concept FIELD_PURPOSE = EntityProxy.Concept.make("Field purpose", UUID.fromString("6da9d3ab-35dd-4046-a417-3473e8f7043b"));
-    public static final EntityProxy.Concept FIELD_DATA_TYPE = EntityProxy.Concept.make("Field data type", UUID.fromString("acc001dd-3430-42fb-ad6c-bf787a0211b9"));
-    public static final EntityProxy.Concept FIELD_VALUE = EntityProxy.Concept.make("Field value", UUID.fromString("7249ce90-c93d-45b6-91eb-7b3674440a5e"));
+    // The parts of a pattern and of a semantic that the pattern editor names are the starter set's:
+    // KometConcept.PATTERN_MEANING_FIELD, PATTERN_PURPOSE_FIELD, FIELD_DEFINITION_MEANING_FIELD,
+    // FIELD_DEFINITION_PURPOSE_FIELD, FIELD_DEFINITION_DATA_TYPE_FIELD and SEMANTIC_FIELD_FIELD
+    // (IKE-Network/ike-issues#1468, row KC1). Komet had six concepts of its own for them here.
 
     /**
-     * STAMP module of a pattern's defaults semantic (see {@code PatternFieldDefaults}):
-     * the semantic holding the values new semantics of that pattern start with. Keeping the defaults semantics
-     * in their own module keeps them apart from terminology content — a view can leave the module out.
+     * The module Komet once stamped a pattern's defaults semantic with (see {@code PatternFieldDefaults}).
+     * Defaults are written in the starter set's Defaults and templates module now
+     * ({@code DefaultsTemplateTerm.DEFAULTS_AND_TEMPLATES_MODULE}, IKE-Network/ike-issues#1468, row KC1).
+     * This identity stays only so that the defaults a knowledge base already has from before are
+     * still read as defaults; nothing is written with it.
      */
-    public static final EntityProxy.Concept FIELD_DEFAULTS_MODULE = EntityProxy.Concept.make("Field defaults module", UUID.fromString("ac383ac9-6b2f-48f7-aa7d-5f7ce27b7ab7"));
+    public static final EntityProxy.Concept FORMER_FIELD_DEFAULTS_MODULE = EntityProxy.Concept.make("Field defaults module", UUID.fromString("ac383ac9-6b2f-48f7-aa7d-5f7ce27b7ab7"));
 
 }

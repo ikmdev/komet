@@ -36,6 +36,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -47,7 +48,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * semantic on its concept; the categories above the actions (read, change, check, navigate) carry
  * none. Only the actions on this module's path are checked: an action a plugin implements is
  * listed in {@link #IMPLEMENTED_BY_PLUGINS}, has no implementation here, and is checked where the
- * plugin is built.
+ * plugin is built. An action the starter set defines before Komet has a {@code KometAction} for it
+ * is listed by name in {@link #DEFINED_AHEAD_OF_KOMET}, and has no implementation yet.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class KometActionConsistencyIT {
@@ -76,6 +78,44 @@ class KometActionConsistencyIT {
             Map.entry(KometConcept.DELETE_DOCUMENT, "komet-stamped-document-plugin"),
             Map.entry(KometConcept.EXPORT_TO_FILE, "kview"),
             Map.entry(KometConcept.IMPORT_FROM_FILE, "kview"));
+
+    /**
+     * Actions the starter set defines ahead of Komet, by name (IKE-Network/ike-issues#1468): each
+     * has its concept, its definition and its input pattern there, and none has a
+     * {@link KometAction} yet. The work is done in an earlier form, or not yet at all:
+     * <ul>
+     *   <li>the actions the rules engine offers on a menu are its generated actions
+     *       ({@code komet/rules});
+     *   <li>the Zulip actions are generated actions of komet-claude-plugin;
+     *   <li>reading a document, reading a block and finding in a document are tools of the
+     *       Assistant ({@code DocumentGraphTools}), and saving the members of a concept set is a
+     *       class behind the editor's menu ({@code ConceptSetMemberSave}), both in
+     *       komet-claude-plugin; moving a block of a document is not written;
+     *   <li>the three link actions are written in the sibling working set komet-links
+     *       (IKE-Network/ike-issues#1397), which has not landed.
+     * </ul>
+     * A name leaves this list when its {@code KometAction} is written: the check then reports the
+     * action as implemented here, and it is left out or moved to {@link #IMPLEMENTED_BY_PLUGINS}.
+     * A name that the starter set does not define is reported too, so the list cannot go stale.
+     */
+    private static final Set<String> DEFINED_AHEAD_OF_KOMET = Set.of(
+            // The rules engine's menu.
+            "Add data property set", "Add feature", "Add interval property set", "Add interval role", "Add is-a",
+            "Add necessary set", "Add property set", "Add role", "Add role group", "Add sufficient set",
+            "Add to IKE base model", "Add to Komet base model", "Change comparison", "Change feature type",
+            "Change interval role type", "Change is-a", "Change role restriction", "Change role type",
+            "Change to necessary set", "Change to sufficient set", "Change unit of measure", "Close lower bound",
+            "Close upper bound", "New concept from text", "New pattern from text", "Open lower bound",
+            "Open upper bound", "Remove axiom", "Remove from IKE base model", "Remove from Komet base model",
+            "Set decimal value", "Set integer value", "Set lower bound", "Set text value", "Set truth value",
+            "Set upper bound",
+            // Zulip.
+            "Configure Zulip connection", "Copy component as HTML", "Post component to Zulip",
+            // A document, and the members of a concept set.
+            "Read document", "Read document block", "Find in document", "Move document block",
+            "Save concept set members",
+            // Links.
+            "Open component", "Open document", "Copy link");
 
     private ViewCalculator view;
     private Set<Long> definedActions;
@@ -167,13 +207,21 @@ class KometActionConsistencyIT {
     void everyDefinedActionHasExactlyOneImplementation() {
         List<String> problems = new ArrayList<>();
         Set<Long> inPlugins = IMPLEMENTED_BY_PLUGINS.keySet().stream().map(KometConcept::nid).collect(Collectors.toSet());
+        Set<String> definedAhead = new TreeSet<>();
         for (long action : definedActions) {
+            String name = view.getDescriptionTextOrNid(action);
+            boolean ahead = DEFINED_AHEAD_OF_KOMET.contains(name);
+            if (ahead) {
+                definedAhead.add(name);
+            }
             long implementations = KometActions.all().stream().filter(a -> a.concept().nid() == action).count();
-            long expected = inPlugins.contains(action) ? 0 : 1;
+            long expected = inPlugins.contains(action) || ahead ? 0 : 1;
             if (implementations != expected) {
-                problems.add(view.getDescriptionTextOrNid(action) + " has " + implementations + " implementations here, not " + expected);
+                problems.add(name + " has " + implementations + " implementations here, not " + expected);
             }
         }
+        new TreeSet<>(DEFINED_AHEAD_OF_KOMET).stream().filter(name -> !definedAhead.contains(name))
+                .forEach(name -> problems.add(name + " is listed as defined ahead of Komet but has no Action definition"));
         IMPLEMENTED_BY_PLUGINS.keySet().stream().filter(action -> !definedActions.contains(action.nid()))
                 .forEach(action -> problems.add(action + " is listed as a plugin's action but has no Action definition"));
         assertEquals(List.of(), problems);

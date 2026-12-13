@@ -15,6 +15,7 @@
  */
 package dev.ikm.komet.kview.mvvm.view.genpurpose;
 
+import dev.ikm.tinkar.terms.DefaultsTemplateTerm;
 import dev.ikm.komet.framework.observable.ObservableComposer;
 import dev.ikm.komet.framework.observable.ObservableEntity;
 import dev.ikm.komet.framework.observable.ObservableEntityHandle;
@@ -25,7 +26,6 @@ import dev.ikm.komet.framework.observable.ObservableSemantic;
 import dev.ikm.komet.framework.observable.ObservableSemanticVersion;
 import dev.ikm.komet.framework.view.ViewProperties;
 import dev.ikm.komet.kview.mvvm.viewmodel.FormViewModel.FormMode;
-import dev.ikm.komet.layout.KlTerms;
 import dev.ikm.komet.layout.PatternDefinitionSeeder;
 import dev.ikm.komet.layout.PatternFieldDefaults;
 import dev.ikm.tinkar.common.id.PublicIds;
@@ -457,7 +457,7 @@ public final class WindowEditSession {
                     viewProperties.calculator(),
                     State.ACTIVE,
                     editCoordinate.getAuthorForChanges(),
-                    KlTerms.FIELD_DEFAULTS_MODULE,
+                    DefaultsTemplateTerm.DEFAULTS_AND_TEMPLATES_MODULE,
                     editCoordinate.getDefaultPath(),
                     "Edit pattern field defaults"
             );
