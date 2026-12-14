@@ -15,6 +15,8 @@
  */
 package dev.ikm.komet.markdown.richtext;
 
+import javafx.beans.binding.Bindings;
+import javafx.beans.value.ObservableDoubleValue;
 import javafx.geometry.Insets;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
@@ -84,6 +86,8 @@ public final class MarkdownRichTextRenderer {
     private final BlockRenderer blockRenderer;
     private TableColumnWidths columnWidths;
     private double blockSpacing;
+    /** The width images are fitted to; {@code null} draws them 24 em wide. */
+    private ObservableDoubleValue imageWidth;
 
     /**
      * Sets the store for user-chosen table column widths ({@code IKE-Network/ike-issues#1034}).
@@ -95,6 +99,16 @@ public final class MarkdownRichTextRenderer {
      */
     public void setColumnWidths(TableColumnWidths columnWidths) {
         this.columnWidths = columnWidths;
+    }
+
+    /**
+     * Fits images to a width that can change, such as the width of the text they are read in: each image is drawn
+     * at that width, or at its own when it is narrower. Without one, an image is drawn 24 em wide.
+     *
+     * @param imageWidth the width in pixels
+     */
+    public void setImageWidth(ObservableDoubleValue imageWidth) {
+        this.imageWidth = imageWidth;
     }
 
     /**
@@ -779,15 +793,26 @@ public final class MarkdownRichTextRenderer {
         };
     }
 
-    /** A deferred, size-capped inline image; falls back to an empty node if the URL is unusable. */
+    /** A deferred, size-capped inline image ({@link #setImageWidth}); falls back to an empty node if the URL is unusable. */
     private ImageView imageNode(String url) {
         try {
             if (url == null || url.isBlank()) {
                 return new ImageView();
             }
-            ImageView view = new ImageView(new javafx.scene.image.Image(url, true));
+            // A picture on this machine, such as one in a help book, is read at once, so its paragraph has its height
+            // when it is first laid out; one on the network is read in the background.
+            boolean local = url.startsWith("jrt:") || url.startsWith("jar:") || url.startsWith("file:");
+            javafx.scene.image.Image image = new javafx.scene.image.Image(url, !local);
+            ImageView view = new ImageView(image);
             view.setPreserveRatio(true);
-            view.setFitWidth(base * 24);
+            ObservableDoubleValue width = imageWidth;
+            if (width == null) {
+                view.setFitWidth(base * 24);
+            } else {
+                view.fitWidthProperty().bind(Bindings.createDoubleBinding(
+                        () -> image.getWidth() > 0 ? Math.min(image.getWidth(), width.get()) : width.get(),
+                        image.widthProperty(), width));
+            }
             return view;
         } catch (RuntimeException e) {
             return new ImageView();

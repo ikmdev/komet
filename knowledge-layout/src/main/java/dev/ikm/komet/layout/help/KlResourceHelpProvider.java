@@ -18,6 +18,7 @@ package dev.ikm.komet.layout.help;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,8 +41,9 @@ import java.util.regex.Pattern;
  *
  * <p>The resources are read through the subclass's module. A resource in a package of a named
  * module is encapsulated, so the root is a directory that is not a package, such as one under
- * {@code META-INF}; {@link #defaultRoot(String)} names the conventional one. A subclass that
- * keeps its help elsewhere overrides {@link #open(String)}.
+ * {@code META-INF}; {@link #defaultRoot(String)} names the conventional one. A topic names its
+ * pictures relative to the root, {@code image::images/trash-window.png[...]}. A subclass that
+ * keeps its help elsewhere overrides {@link #open(String)} and {@link #locate(String)}.
  */
 public abstract class KlResourceHelpProvider implements KlHelpProvider {
 
@@ -224,6 +226,37 @@ public abstract class KlResourceHelpProvider implements KlHelpProvider {
      */
     protected InputStream open(String path) throws IOException {
         return getClass().getModule().getResourceAsStream(path);
+    }
+
+    /**
+     * A file of the book, such as a picture under {@code images/}. Only a path within the book is read: one that
+     * is relative, has no step up and names no scheme.
+     */
+    @Override
+    public Optional<URL> resource(String path) {
+        return withinBook(path) ? Optional.ofNullable(locate(root + path)) : Optional.empty();
+    }
+
+    /**
+     * Locates a resource of the book's module, for a viewer that reads it by its address.
+     *
+     * @param path the resource's path from the module's root
+     * @return its address, or {@code null} when there is no such resource
+     */
+    protected URL locate(String path) {
+        return getClass().getResource("/" + path);
+    }
+
+    private static boolean withinBook(String path) {
+        if (path == null || path.isBlank() || path.startsWith("/") || path.contains("\\") || path.contains(":")) {
+            return false;
+        }
+        for (String step : path.split("/")) {
+            if (step.equals("..")) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private Optional<String> read(String name) {

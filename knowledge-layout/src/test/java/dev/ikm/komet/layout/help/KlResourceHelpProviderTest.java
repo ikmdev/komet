@@ -17,6 +17,10 @@ package dev.ikm.komet.layout.help;
 
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
 
@@ -56,6 +60,24 @@ class KlResourceHelpProviderTest {
     void aTopicsSourceIsItsAsciiDoc() {
         assertTrue(book.source("first").orElseThrow().contains("xref:second.adoc[the second]"));
         assertEquals(Optional.empty(), book.source("missing"));
+    }
+
+    @Test
+    void aPictureOfTheBookIsReadByItsPathWithinTheBook() throws IOException {
+        URL picture = book.resource("images/two-dots.png").orElseThrow();
+        try (InputStream in = picture.openStream()) {
+            byte[] bytes = in.readAllBytes();
+            assertEquals("PNG", new String(bytes, 1, 3, StandardCharsets.US_ASCII), "the picture's own bytes");
+        }
+        assertEquals(Optional.empty(), book.resource("images/no-such.png"));
+    }
+
+    @Test
+    void onlyAPathWithinTheBookIsRead() {
+        for (String outside : List.of("", "/META-INF/komet-help/test-book/images/two-dots.png", "../test-book/images/two-dots.png",
+                "images/../../test-book/images/two-dots.png", "jar:images/two-dots.png", "images\\two-dots.png")) {
+            assertEquals(Optional.empty(), book.resource(outside), outside);
+        }
     }
 
     @Test

@@ -15,6 +15,7 @@
  */
 package dev.ikm.komet.layout.help;
 
+import java.net.URL;
 import java.util.List;
 import java.util.Optional;
 
@@ -66,5 +67,16 @@ public interface KlHelpProvider {
      */
     default Optional<String> summary(String topicId) {
         return source(topicId).flatMap(KlResourceHelpProvider::documentSummary);
+    }
+
+    /**
+     * A file of the book other than a topic, such as a picture a topic shows, as an address a viewer can read it
+     * from.
+     *
+     * @param path the file's path within the book, as a topic names it: {@code images/trash-window.png}
+     * @return its address, or empty when the book has no such file
+     */
+    default Optional<URL> resource(String path) {
+        return Optional.empty();
     }
 }
