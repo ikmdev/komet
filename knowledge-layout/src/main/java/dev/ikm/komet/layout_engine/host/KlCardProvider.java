@@ -43,6 +43,18 @@ public interface KlCardProvider {
     String cardName();
 
     /**
+     * The icon of the workspace "+" menu entry that creates this card: an SVG path drawn on a
+     * 16 by 16 grid, which the menu shows filled in its own colour. An outline drawn with strokes
+     * has to be given as the filled shape of those strokes. {@link dev.ikm.komet.layout.KlMenuIcons}
+     * holds the icons in use, ready to return.
+     *
+     * @return the icon's SVG path, or an empty string, the default, for an entry with no icon
+     */
+    default String getMenuIconShape() {
+        return "";
+    }
+
+    /**
      * Creates a fresh card shell to add to the workspace. The provider allocates the card's preferences node
      * under {@code windowPreferences} (so the card's per-instance sandboxed storage lives there) and injects
      * its inputs; realization is deferred to the card's {@code knowledgeLayoutBind()} by the host window.

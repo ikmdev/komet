@@ -87,6 +87,7 @@ import dev.ikm.komet.framework.view.ViewMenuTask;
 import dev.ikm.komet.framework.view.ViewProperties;
 import dev.ikm.komet.framework.window.WindowSettings;
 import dev.ikm.komet.layout.expand.KlExpansionHost;
+import dev.ikm.komet.layout.KlMenuIcons;
 import dev.ikm.komet.layout.KlPeerable;
 import dev.ikm.komet.layout.body.KlJournalBodies;
 import dev.ikm.komet.layout.body.KlJournalBody;
@@ -239,6 +240,7 @@ import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.shape.SVGPath;
 import javafx.stage.Stage;
 import javafx.stage.WindowEvent;
 import org.carlfx.cognitive.loader.Config;
@@ -281,6 +283,26 @@ public class JournalController {
     /** Opens the faded legacy-window group at the end of the "+" menu. */
     @FXML
     private SeparatorMenuItem legacySeparator;
+
+    /** The "+" menu's New Concept. */
+    @FXML
+    private MenuItem newMenuConceptItem;
+
+    /** The "+" menu's New Pattern. */
+    @FXML
+    private MenuItem newMenuPatternItem;
+
+    /** The "+" menu's New Concept (legacy). */
+    @FXML
+    private MenuItem newMenuLegacyConceptItem;
+
+    /** The "+" menu's New Pattern (legacy). */
+    @FXML
+    private MenuItem newMenuLegacyPatternItem;
+
+    /** The "+" menu's New LIDR Record (legacy). */
+    @FXML
+    private MenuItem newMenuLegacyLidrItem;
 
     @FXML
     private StackPane trayPaneContainer;
@@ -835,6 +857,13 @@ public class JournalController {
     }
 
     private void initContextMenuWithKLWindows() {
+        // The fixed entries' icons; a legacy entry shows the icon of the entry that supersedes it.
+        newMenuConceptItem.setGraphic(createNewMenuIcon(KlMenuIcons.CONCEPT));
+        newMenuPatternItem.setGraphic(createNewMenuIcon(KlMenuIcons.PATTERN));
+        newMenuLegacyConceptItem.setGraphic(createNewMenuIcon(KlMenuIcons.CONCEPT));
+        newMenuLegacyPatternItem.setGraphic(createNewMenuIcon(KlMenuIcons.PATTERN));
+        newMenuLegacyLidrItem.setGraphic(createNewMenuIcon(KlMenuIcons.FLASK));
+
         final KometPreferences appPreferences = KometPreferencesImpl.getConfigurationRootPreferences();
         final KometPreferences klEditorAppPreferences = appPreferences.node(KL_EDITOR_APP);
 
@@ -876,7 +905,8 @@ public class JournalController {
         boolean anyToolArea = false;
         for (var toolAreaFactory : PluggableService.load(KlToolArea.Factory.class)) {
             anyToolArea = true;
-            MenuItem toolMenuItem = new MenuItem(toolAreaFactory.toolName());
+            MenuItem toolMenuItem = new MenuItem(toolAreaFactory.toolName(),
+                    createNewMenuIcon(toolAreaFactory.getMenuIconShape()));
             toolMenuItem.setOnAction(actionEvent -> createToolAreaWindow(toolAreaFactory));
             dynamicItems.add(toolMenuItem);
         }
@@ -885,7 +915,8 @@ public class JournalController {
         // its own chrome + sandboxed prefs-node storage — via the generic CardKlWindow.
         for (var cardProvider : PluggableService.load(KlCardProvider.class)) {
             anyToolArea = true;
-            MenuItem cardMenuItem = new MenuItem(cardProvider.cardName());
+            MenuItem cardMenuItem = new MenuItem(cardProvider.cardName(),
+                    createNewMenuIcon(cardProvider.getMenuIconShape()));
             cardMenuItem.setOnAction(actionEvent -> createCardWindow(cardProvider));
             dynamicItems.add(cardMenuItem);
         }
@@ -897,11 +928,30 @@ public class JournalController {
         // Journal tile lifecycle (ike-issues#1047): every card tile registered under this
         // journal — open or closed — with front, reopen, and true deletion. Content is
         // rebuilt on every popup so the states are live.
-        tilesMenu = new Menu("Tiles");
+        tilesMenu = new Menu("Tiles", createNewMenuIcon(KlMenuIcons.TILES));
         addContextMenu.getItems().addAll(new SeparatorMenuItem(), tilesMenu);
     }
 
     private Menu tilesMenu;
+
+    /**
+     * The icon of an entry in the "+" menu.
+     *
+     * @param shape the icon's SVG path on a 16 by 16 grid, one of {@link KlMenuIcons} or a plugin's own,
+     *              or an empty string for no icon
+     * @return the icon, or {@code null} for an empty shape
+     */
+    private static Region createNewMenuIcon(String shape) {
+        if (shape.isEmpty()) {
+            return null;
+        }
+        SVGPath path = new SVGPath();
+        path.setContent(shape);
+        Region icon = new Region();
+        icon.getStyleClass().add("new-menu-icon");
+        icon.setShape(path);
+        return icon;
+    }
 
     /** Rebuilds the Tiles menu from the journal's card-window preference nodes. */
     private void rebuildTilesMenu() {

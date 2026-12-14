@@ -63,63 +63,18 @@
                      <tooltip><Tooltip text="Create" /></tooltip>
                      <contextMenu>
                         <!-- Styled like the field-level context menus (e.g. Edit Text / Remove): klcontext-menu
-                             box + 12px icon-klcontext-menu graphics. -->
-                        <ContextMenu fx:id="addContextMenu" opacity="0.99" styleClass="klcontext-menu">
+                             box. The controller gives each item its 16px icon, from KlMenuIcons. -->
+                        <ContextMenu fx:id="addContextMenu" opacity="0.99" styleClass="klcontext-menu, new-menu">
                           <items>
-                            <MenuItem mnemonicParsing="false" onAction="#newCreateConcept2Window" text="New Concept">
-                                 <graphic>
-                                    <Region>
-                                       <styleClass>
-                                          <String fx:value="add-notepad" />
-                                          <String fx:value="icon-klcontext-menu" />
-                                       </styleClass>
-                                    </Region>
-                                 </graphic>
-                            </MenuItem>
-                            <MenuItem mnemonicParsing="false" onAction="#newCreatePattern2Window" text="New Pattern">
-                                <graphic>
-                                   <Region>
-                                      <styleClass>
-                                         <String fx:value="add-chapter" />
-                                         <String fx:value="icon-klcontext-menu" />
-                                      </styleClass>
-                                   </Region>
-                                </graphic>
-                            </MenuItem>
+                            <MenuItem fx:id="newMenuConceptItem" mnemonicParsing="false" onAction="#newCreateConcept2Window" text="New Concept" />
+                            <MenuItem fx:id="newMenuPatternItem" mnemonicParsing="false" onAction="#newCreatePattern2Window" text="New Pattern" />
                               <SeparatorMenuItem fx:id="addContextMenuSeparator" visible="false"/>
                               <!-- Legacy windows: superseded by the KL-editor-driven windows above; slated for removal.
                                    The controller inserts the dynamic (editor/tool/card) entries before this separator. -->
                               <SeparatorMenuItem fx:id="legacySeparator"/>
-                            <MenuItem mnemonicParsing="false" onAction="#newCreateConceptWindow" text="New Concept (legacy)" styleClass="legacy-menu-item">
-                                 <graphic>
-                                    <Region>
-                                       <styleClass>
-                                          <String fx:value="add-notepad" />
-                                          <String fx:value="icon-klcontext-menu" />
-                                       </styleClass>
-                                    </Region>
-                                 </graphic>
-                            </MenuItem>
-                            <MenuItem mnemonicParsing="false" onAction="#newCreatePatternWindow" text="New Pattern (legacy)" styleClass="legacy-menu-item">
-                                <graphic>
-                                   <Region>
-                                      <styleClass>
-                                         <String fx:value="add-chapter" />
-                                         <String fx:value="icon-klcontext-menu" />
-                                      </styleClass>
-                                   </Region>
-                                </graphic>
-                            </MenuItem>
-                            <MenuItem mnemonicParsing="false" onAction="#newCreateLidrWindow" text="New LIDR Record (legacy)" styleClass="legacy-menu-item">
-                                 <graphic>
-                                    <Region>
-                                       <styleClass>
-                                          <String fx:value="add-chapter" />
-                                          <String fx:value="icon-klcontext-menu" />
-                                       </styleClass>
-                                    </Region>
-                                 </graphic>
-                            </MenuItem>
+                            <MenuItem fx:id="newMenuLegacyConceptItem" mnemonicParsing="false" onAction="#newCreateConceptWindow" text="New Concept (legacy)" styleClass="legacy-menu-item" />
+                            <MenuItem fx:id="newMenuLegacyPatternItem" mnemonicParsing="false" onAction="#newCreatePatternWindow" text="New Pattern (legacy)" styleClass="legacy-menu-item" />
+                            <MenuItem fx:id="newMenuLegacyLidrItem" mnemonicParsing="false" onAction="#newCreateLidrWindow" text="New LIDR Record (legacy)" styleClass="legacy-menu-item" />
                           </items>
                         </ContextMenu>
                      </contextMenu>

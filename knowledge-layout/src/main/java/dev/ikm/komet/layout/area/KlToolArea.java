@@ -85,5 +85,17 @@ public interface KlToolArea<FX extends Region> extends KlSupplementalArea<FX> {
          * @return the menu label, for example {@code "Claude Assistant"}
          */
         String toolName();
+
+        /**
+         * The icon of the workspace "+" menu entry that creates this tool: an SVG path drawn on a
+         * 16 by 16 grid, which the menu shows filled in its own colour. An outline drawn with strokes
+         * has to be given as the filled shape of those strokes. {@link dev.ikm.komet.layout.KlMenuIcons}
+         * holds the icons in use, ready to return.
+         *
+         * @return the icon's SVG path, or an empty string, the default, for an entry with no icon
+         */
+        default String getMenuIconShape() {
+            return "";
+        }
     }
 }

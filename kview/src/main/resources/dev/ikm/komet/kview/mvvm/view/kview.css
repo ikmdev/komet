@@ -6408,6 +6408,31 @@ Styling a context menu for kview ui/ux controls
     -fx-background-color: white;
 }
 
+/* Icons of the journal "+" menu. Each shape is drawn on a 16px grid and shown as drawn, neither
+   scaled nor centred, so every icon keeps its place on the grid. The shapes are set in code, from
+   KlMenuIcons: Komet's own entries by JournalController, a plugin's by its getMenuIconShape. */
+.new-menu-icon {
+    size: 16px;
+
+    -fx-pref-width: size;
+    -fx-max-width: size;
+    -fx-min-width: size;
+
+    -fx-pref-height: size;
+    -fx-max-height: size;
+    -fx-min-height: size;
+
+    -fx-background-color: white;
+    -fx-scale-shape: false;
+    -fx-position-shape: false;
+}
+
+/* The 16px icon is nearly as tall as the name beside it, so a row with an icon is no taller than
+   one without: the field-level menus pad their 12px icons by 5px above and below. */
+.new-menu .menu-item > .graphic-container {
+    -fx-padding: 0.083333em 0.666667em 0.083333em 0em; /* 1 8 1 0 */
+}
+
 /*******************************************************************************
  *                                                                             *
  * KL Boolean Control (Popup)                                                  *
