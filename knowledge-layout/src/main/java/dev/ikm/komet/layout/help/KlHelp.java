@@ -32,6 +32,14 @@ import java.util.Optional;
 public final class KlHelp {
 
     /**
+     * The identifier of <em>Using Komet</em>, the book of the IKE user guide that Komet's desktop provides
+     * (released as {@code network.ike.guides:using-komet}, the jar with the {@code komet-help} classifier).
+     * Every help topic is written there, so a card names its topic in this book: {@code komet-} and the
+     * topic's name.
+     */
+    public static final String USING_KOMET = "using-komet";
+
+    /**
      * What shows the person a topic of a book where they read help: the application gives one as it starts,
      * Komet's desktop its help windows, so a plugin such as the Komet Assistant can open a topic without knowing
      * which windows the application has.
