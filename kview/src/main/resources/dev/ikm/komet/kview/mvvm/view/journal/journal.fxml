@@ -27,7 +27,11 @@
 <?import javafx.scene.shape.SVGPath?>
 
 <?import javafx.scene.control.SeparatorMenuItem?>
-<BorderPane fx:id="journalRootPane" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" xmlns="http://javafx.com/javafx/24.0.1" xmlns:fx="http://javafx.com/fxml/1" fx:controller="dev.ikm.komet.kview.mvvm.view.journal.JournalController">
+<!-- The root's minimum width is computed, never its preferred width: the header (a HeaderBar) gives as its
+     preferred width the width it was last laid out at, so a root no narrower than its preferred width could
+     never be narrower than it had once been. A journal opened maximized and then made smaller kept its
+     maximized layout, and its name, centred on that, stood at the window's right edge. -->
+<BorderPane fx:id="journalRootPane" maxHeight="-Infinity" minHeight="-Infinity" xmlns="http://javafx.com/javafx/24.0.1" xmlns:fx="http://javafx.com/fxml/1" fx:controller="dev.ikm.komet.kview.mvvm.view.journal.JournalController">
    <top>
       <!-- The journal's header. Where the platform lets a window draw into its own title bar (a stage of
            the EXTENDED style), this is the title bar, and the window's buttons sit at its end; elsewhere
