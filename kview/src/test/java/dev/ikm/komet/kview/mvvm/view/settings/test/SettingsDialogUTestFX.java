@@ -23,7 +23,7 @@ import dev.ikm.komet.kview.controls.ShortcutKeys;
 import dev.ikm.komet.kview.mvvm.view.settings.SettingsDialog;
 import dev.ikm.komet.kview.mvvm.view.settings.SettingsDialogController;
 import dev.ikm.komet.preferences.KometPreferences;
-import dev.ikm.komet.preferences.PreferencesServiceFactory;
+import dev.ikm.komet.preferences.MemoryPreferences;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -77,7 +77,7 @@ class SettingsDialogUTestFX {
 
     @BeforeAll
     static void settingsOnThrowAwayNode() throws BackingStoreException {
-        preferences = PreferencesServiceFactory.provider().getUserPreferences().node(TEST_NODE);
+        preferences = MemoryPreferences.root().node(TEST_NODE);
         preferences.clear();
         settings = KometSettings.backedBy(preferences);
     }

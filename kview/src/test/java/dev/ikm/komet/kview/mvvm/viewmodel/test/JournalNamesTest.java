@@ -17,7 +17,7 @@ package dev.ikm.komet.kview.mvvm.viewmodel.test;
 
 import dev.ikm.komet.kview.mvvm.model.JournalNames;
 import dev.ikm.komet.preferences.KometPreferences;
-import dev.ikm.komet.preferences.PreferencesServiceFactory;
+import dev.ikm.komet.preferences.MemoryPreferences;
 import javafx.beans.property.ReadOnlyStringProperty;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -54,7 +54,7 @@ class JournalNamesTest {
 
     @BeforeAll
     static void throwAwayNode() throws BackingStoreException {
-        root = PreferencesServiceFactory.provider().getUserPreferences().node(TEST_NODE);
+        root = MemoryPreferences.root().node(TEST_NODE);
     }
 
     @AfterAll

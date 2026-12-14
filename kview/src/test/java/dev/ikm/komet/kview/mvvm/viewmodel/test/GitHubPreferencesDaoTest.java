@@ -18,7 +18,7 @@ package dev.ikm.komet.kview.mvvm.viewmodel.test;
 import dev.ikm.komet.kview.mvvm.model.GitHubPreferences;
 import dev.ikm.komet.kview.mvvm.model.GitHubPreferencesDao;
 import dev.ikm.komet.preferences.KometPreferences;
-import dev.ikm.komet.preferences.PreferencesServiceFactory;
+import dev.ikm.komet.preferences.MemoryPreferences;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,7 +51,7 @@ class GitHubPreferencesDaoTest {
 
     @BeforeEach
     void freshKnowledgeBase() {
-        root = PreferencesServiceFactory.provider().getUserPreferences().node(TEST_NODE);
+        root = MemoryPreferences.root().node(TEST_NODE);
         knowledgeBase = root.node("one");
         dao = daoOver(knowledgeBase);
         dao.forgetPassword();

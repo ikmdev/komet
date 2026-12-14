@@ -19,6 +19,7 @@ import dev.ikm.tinkar.terms.KernelConcept;
 import dev.ikm.komet.kview.klwindows.EntityKlWindowState;
 import dev.ikm.komet.kview.klwindows.EntityKlWindowTypes;
 import dev.ikm.komet.preferences.KometPreferences;
+import dev.ikm.komet.preferences.MemoryPreferences;
 import dev.ikm.komet.preferences.PreferencesWrapper;
 import dev.ikm.tinkar.common.service.CachingService;
 import dev.ikm.tinkar.common.service.PrimitiveData;
@@ -71,7 +72,7 @@ class WindowStateEntityTest {
 
     @BeforeEach
     void setUp() {
-        testRootNode = Preferences.userRoot().node("ike-test/" + getClass().getSimpleName() + "-" + UUID.randomUUID());
+        testRootNode = new MemoryPreferences().node(getClass().getSimpleName());
         preferences = new PreferencesWrapper(testRootNode);
     }
 

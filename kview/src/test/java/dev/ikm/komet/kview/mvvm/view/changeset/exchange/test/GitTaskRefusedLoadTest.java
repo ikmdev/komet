@@ -18,7 +18,7 @@ package dev.ikm.komet.kview.mvvm.view.changeset.exchange.test;
 import dev.ikm.komet.kview.mvvm.model.GitHubPreferencesDao;
 import dev.ikm.komet.kview.mvvm.view.changeset.exchange.GitTask;
 import dev.ikm.komet.preferences.KometPreferences;
-import dev.ikm.komet.preferences.PreferencesServiceFactory;
+import dev.ikm.komet.preferences.MemoryPreferences;
 import dev.ikm.tinkar.common.alert.AlertLog;
 import dev.ikm.tinkar.common.alert.AlertType;
 import dev.ikm.tinkar.common.service.CachingService;
@@ -95,7 +95,7 @@ class GitTaskRefusedLoadTest {
         PrimitiveData.start();
         assertTrue(new LoadEntitiesFromProtobufFile(STARTER_DATA).compute().getTotalCount() > 0);
 
-        node = PreferencesServiceFactory.provider().getUserPreferences().node(TEST_NODE);
+        node = MemoryPreferences.root().node(TEST_NODE);
         dao = GitHubPreferencesDao.backedBy(() -> node);
         changeSets = Files.createDirectories(knowledgeBase.resolve("changeSets"));
         remote = root.resolve("remote.git");

@@ -20,7 +20,7 @@ import dev.ikm.komet.framework.settings.KonceptGlyphSettings;
 import dev.ikm.komet.framework.testing.JavaFXThreadExtension;
 import dev.ikm.komet.framework.testing.JavaFXThreadExtension.RunOnJavaFXThread;
 import dev.ikm.komet.preferences.KometPreferences;
-import dev.ikm.komet.preferences.PreferencesServiceFactory;
+import dev.ikm.komet.preferences.MemoryPreferences;
 import dev.ikm.tinkar.common.id.PublicIds;
 import javafx.scene.Scene;
 import javafx.scene.layout.HBox;
@@ -60,7 +60,7 @@ class KonceptBadgeGlyphSettingsUTestFX {
 
     @BeforeEach
     void installSettingsOnThrowAwayNode() throws BackingStoreException {
-        preferences = PreferencesServiceFactory.provider().getUserPreferences().node(TEST_NODE);
+        preferences = MemoryPreferences.root().node(TEST_NODE);
         preferences.clear();
         settings = KometSettings.backedBy(preferences);
         installed = KonceptGlyphSettings.install(settings);

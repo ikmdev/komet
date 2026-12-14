@@ -16,13 +16,13 @@
 package dev.ikm.komet.pluginresolver;
 
 import dev.ikm.komet.preferences.KometPreferences;
+import dev.ikm.komet.preferences.MemoryPreferences;
 import dev.ikm.komet.preferences.PreferencesWrapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
-import java.util.UUID;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 
@@ -37,8 +37,8 @@ class KometPreferencesCredentialStoreTest {
 
     @BeforeEach
     void setUp() {
-        // A uniquely-named node under the real java.util.prefs user root, isolated per test run.
-        testRootNode = Preferences.userRoot().node("ike-test/" + getClass().getSimpleName() + "-" + UUID.randomUUID());
+        // A node kept in memory only, which no other test run reads or changes.
+        testRootNode = new MemoryPreferences().node(getClass().getSimpleName());
         KometPreferences userPreferences = new PreferencesWrapper(testRootNode);
         store = new KometPreferencesCredentialStore(userPreferences);
     }

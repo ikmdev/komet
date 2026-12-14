@@ -16,13 +16,13 @@
 package dev.ikm.komet.pluginresolver;
 
 import dev.ikm.komet.preferences.KometPreferences;
+import dev.ikm.komet.preferences.MemoryPreferences;
 import dev.ikm.komet.preferences.PreferencesWrapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
-import java.util.UUID;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 
@@ -36,7 +36,7 @@ class KometPreferencesDialogSelectionStoreTest {
 
     @BeforeEach
     void setUp() {
-        testRootNode = Preferences.userRoot().node("ike-test/" + getClass().getSimpleName() + "-" + UUID.randomUUID());
+        testRootNode = new MemoryPreferences().node(getClass().getSimpleName());
         KometPreferences userPreferences = new PreferencesWrapper(testRootNode);
         store = new KometPreferencesDialogSelectionStore(userPreferences);
     }

@@ -19,7 +19,7 @@ import dev.ikm.komet.framework.settings.KometSettings;
 import dev.ikm.komet.framework.settings.TextSize;
 import dev.ikm.komet.framework.settings.TextSizeStylesheet;
 import dev.ikm.komet.preferences.KometPreferences;
-import dev.ikm.komet.preferences.PreferencesServiceFactory;
+import dev.ikm.komet.preferences.MemoryPreferences;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
@@ -65,7 +65,7 @@ class TextSizeStylesheetUTestFX {
 
     @BeforeAll
     static void settingsOnThrowAwayNode() throws BackingStoreException {
-        preferences = PreferencesServiceFactory.provider().getUserPreferences().node(TEST_NODE);
+        preferences = MemoryPreferences.root().node(TEST_NODE);
         preferences.clear();
         settings = KometSettings.backedBy(preferences);
     }

@@ -16,7 +16,7 @@
 package dev.ikm.komet.framework.settings;
 
 import dev.ikm.komet.preferences.KometPreferences;
-import dev.ikm.komet.preferences.PreferencesServiceFactory;
+import dev.ikm.komet.preferences.MemoryPreferences;
 import javafx.util.Subscription;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -49,7 +49,7 @@ class KonceptGlyphSettingsTest {
 
     @BeforeAll
     static void settingsOnThrowAwayNode() throws BackingStoreException {
-        preferences = PreferencesServiceFactory.provider().getUserPreferences().node(TEST_NODE);
+        preferences = MemoryPreferences.root().node(TEST_NODE);
         preferences.clear();
         settings = KometSettings.backedBy(preferences);
     }
