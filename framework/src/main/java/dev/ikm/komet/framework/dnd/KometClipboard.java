@@ -47,7 +47,7 @@ import java.util.stream.Collectors;
 public class KometClipboard extends ClipboardContent {
     public static final DataFormat MULTI_PARENT_GRAPH_DRAG_FORMAT = new DataFormat("application/multi-parent-graph-format");
     public static final DataFormat KOMET_PROXY_LIST = new DataFormat("application/komet-proxy-list");
-    /** A drag of several concepts at once: each concept's {@code PublicId} as a {@code UUID[]}, in order. */
+    /** A drag of several concepts at once: each concept's {@code PublicId}, in order, as {@link #encodeUuidArrays} writes them. */
     public static final DataFormat KOMET_CONCEPT_LIST = new DataFormat("application/komet-concept-list");
     public static final DataFormat KOMET_CONCEPT_PROXY = new DataFormat("application/komet-concept-proxy");
     public static final DataFormat KOMET_PATTERN_PROXY = new DataFormat("application/komet-pattern-proxy");
@@ -108,6 +108,50 @@ public class KometClipboard extends ClipboardContent {
         return Arrays.stream(encoded.split(","))
                 .map(UUID::fromString)
                 .toArray(UUID[]::new);
+    }
+
+    /**
+     * Encodes several public ids, each given as its {@code UUID[]}, as one string: the ids in
+     * order, separated by {@code ;}, each one as {@link #encodePublicId} writes it. A dragboard
+     * hands back only a {@code String} put on it under a custom format (anything else arrives as
+     * raw bytes), so a drag of several components carries them as this text.
+     *
+     * @param uuidArrays the public ids to encode, in order
+     * @return the encoded string, empty for no ids
+     */
+    public static String encodeUuidArrays(List<UUID[]> uuidArrays) {
+        return uuidArrays.stream()
+                .map(uuids -> Arrays.stream(uuids).map(UUID::toString).collect(Collectors.joining(",")))
+                .collect(Collectors.joining(";"));
+    }
+
+    /**
+     * Decodes a string produced by {@link #encodeUuidArrays} back into the public ids, in order.
+     *
+     * @param encoded the encoded string
+     * @return one {@code UUID[]} per public id, empty for an empty string
+     * @throws IllegalArgumentException if any token is not a valid UUID
+     */
+    public static List<UUID[]> decodeUuidArrays(String encoded) {
+        if (encoded.isEmpty()) {
+            return List.of();
+        }
+        return Arrays.stream(encoded.split(";"))
+                .map(KometClipboard::decodeUuids)
+                .toList();
+    }
+
+    /**
+     * The public ids a dragboard carries under one of the formats written with
+     * {@link #encodeUuidArrays}: {@link #KOMET_CONCEPT_LIST} and the next gen
+     * concept navigator's own format.
+     *
+     * @param dragboard the dragboard, which has content of the given format
+     * @param format    the format to read
+     * @return one {@code UUID[]} per public id dragged, in order
+     */
+    public static List<UUID[]> uuidArraysFrom(Dragboard dragboard, DataFormat format) {
+        return decodeUuidArrays((String) dragboard.getContent(format));
     }
 
     //~--- static initializers -------------------------------------------------
@@ -377,7 +421,7 @@ public class KometClipboard extends ClipboardContent {
         for (long nid : nids) {
             ids.add(PrimitiveData.publicId(nid).asUuidArray());
         }
-        content.put(KOMET_CONCEPT_LIST, ids);
+        content.put(KOMET_CONCEPT_LIST, encodeUuidArrays(ids));
     }
 
     /**
@@ -392,9 +436,7 @@ public class KometClipboard extends ClipboardContent {
         if (dragboard == null || !dragboard.hasContent(KOMET_CONCEPT_LIST)) {
             return new long[0];
         }
-        @SuppressWarnings("unchecked")
-        List<UUID[]> ids = (List<UUID[]>) dragboard.getContent(KOMET_CONCEPT_LIST);
-        return ids.stream()
+        return uuidArraysFrom(dragboard, KOMET_CONCEPT_LIST).stream()
                 .filter(uuids -> uuids != null && uuids.length > 0)
                 .mapToLong(uuids -> PrimitiveData.nid(PublicIds.of(uuids)))
                 .toArray();

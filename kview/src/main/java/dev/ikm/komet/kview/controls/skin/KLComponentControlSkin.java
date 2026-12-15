@@ -8,7 +8,6 @@ import dev.ikm.komet.framework.search.SearchResultCell;
 import dev.ikm.komet.kview.controls.AutoCompleteTextField;
 import dev.ikm.komet.kview.controls.ComponentItem;
 import dev.ikm.komet.kview.controls.ComponentItemActions;
-import dev.ikm.komet.kview.controls.ConceptTile;
 import dev.ikm.komet.kview.controls.KLComponentControl;
 import dev.ikm.komet.kview.controls.KLComponentCollectionControl;
 import dev.ikm.komet.kview.mvvm.model.DragAndDropInfo;
@@ -48,6 +47,7 @@ import java.util.function.Function;
 
 import static dev.ikm.komet.framework.dnd.KometClipboard.COMPONENT_DRAG_FORMAT;
 import static dev.ikm.komet.framework.dnd.KometClipboard.decodePublicId;
+import static dev.ikm.komet.framework.dnd.KometClipboard.uuidArraysFrom;
 import static dev.ikm.komet.kview.controls.KLConceptNavigatorTreeCell.CONCEPT_NAVIGATOR_DRAG_FORMAT;
 
 /**
@@ -264,15 +264,14 @@ public class KLComponentControlSkin extends SkinBase<KLComponentControl> {
             }
 
             if (event.getDragboard().hasContent(CONCEPT_NAVIGATOR_DRAG_FORMAT) ) {
-                List list = (List) event.getDragboard().getContent(CONCEPT_NAVIGATOR_DRAG_FORMAT);
-                if (!list.isEmpty() && list.get(0) instanceof List) {
+                List<UUID[]> uuidArrays = uuidArraysFrom(event.getDragboard(), CONCEPT_NAVIGATOR_DRAG_FORMAT);
+                if (uuidArrays.size() > 1 && getSkinnable().getOnDroppingMultipleConcepts() != null) {
                     // Dropping multiple concepts
-                    if (getSkinnable().getOnDroppingMultipleConcepts() != null) {
-                        getSkinnable().getOnDroppingMultipleConcepts().accept(list);
-                        event.setDropCompleted(true);
-                        event.consume();
-                        return;
-                    }
+                    getSkinnable().getOnDroppingMultipleConcepts().accept(
+                            uuidArrays.stream().map(uuids -> List.<UUID[]>of(uuids)).toList());
+                    event.setDropCompleted(true);
+                    event.consume();
+                    return;
                 }
             }
 
@@ -361,8 +360,9 @@ public class KLComponentControlSkin extends SkinBase<KLComponentControl> {
             }
         }
         if (isFromNexGenConceptNav(dragEvent)) {
-            ConceptTile conceptTile = (ConceptTile) dragEvent.getGestureSource();
-            return conceptTile.getConcept().getValue().nid();
+            // The first of the concepts dragged: a drag of several replaces with its first one.
+            return EntityService.get().nidForUuids(
+                    uuidArraysFrom(dragEvent.getDragboard(), CONCEPT_NAVIGATOR_DRAG_FORMAT).getFirst());
         }
         return Integer.MIN_VALUE;
     }
@@ -403,16 +403,13 @@ public class KLComponentControlSkin extends SkinBase<KLComponentControl> {
     @SuppressWarnings("removal")
     private boolean isFromNexGenConceptNav(DragEvent dragEvent) {
         if (dragEvent.getDragboard().hasContent(CONCEPT_NAVIGATOR_DRAG_FORMAT)) {
-            Object uuidsContent = dragEvent.getDragboard().getContent(CONCEPT_NAVIGATOR_DRAG_FORMAT);
-            if (uuidsContent instanceof List list) {
-                if (!list.isEmpty() && list.get(0) instanceof UUID[]) {
-                    Entity<?> entity = EntityHandle.get(EntityService.get().nidForUuids((UUID[]) list.get(0))).expectEntity();
-                    return getSkinnable().getComponentAllowedFilter().test(entity.publicId());
-                } else if (uuidsContent instanceof List<?>) {
-                    // Drag & dropping multiple concepts
-                    return true;
-                }
+            List<UUID[]> uuidArrays = uuidArraysFrom(dragEvent.getDragboard(), CONCEPT_NAVIGATOR_DRAG_FORMAT);
+            if (uuidArrays.size() == 1) {
+                Entity<?> entity = EntityHandle.get(EntityService.get().nidForUuids(uuidArrays.getFirst())).expectEntity();
+                return getSkinnable().getComponentAllowedFilter().test(entity.publicId());
             }
+            // Drag & dropping multiple concepts
+            return !uuidArrays.isEmpty();
         }
 
         return false;

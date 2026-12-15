@@ -87,6 +87,7 @@ import dev.ikm.komet.framework.view.ViewMenuTask;
 import dev.ikm.komet.framework.view.ViewProperties;
 import dev.ikm.komet.framework.window.WindowSettings;
 import dev.ikm.komet.layout.expand.KlExpansionHost;
+import dev.ikm.komet.layout.KlMenuIcons;
 import dev.ikm.komet.layout.KlPeerable;
 import dev.ikm.komet.layout.body.KlJournalBodies;
 import dev.ikm.komet.layout.body.KlJournalBody;
@@ -239,6 +240,7 @@ import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.shape.SVGPath;
 import javafx.stage.Stage;
 import javafx.stage.WindowEvent;
 import org.carlfx.cognitive.loader.Config;
@@ -281,6 +283,26 @@ public class JournalController {
     /** Opens the faded legacy-window group at the end of the "+" menu. */
     @FXML
     private SeparatorMenuItem legacySeparator;
+
+    /** The "+" menu's New Concept. */
+    @FXML
+    private MenuItem newMenuConceptItem;
+
+    /** The "+" menu's New Pattern. */
+    @FXML
+    private MenuItem newMenuPatternItem;
+
+    /** The "+" menu's New Concept (legacy). */
+    @FXML
+    private MenuItem newMenuLegacyConceptItem;
+
+    /** The "+" menu's New Pattern (legacy). */
+    @FXML
+    private MenuItem newMenuLegacyPatternItem;
+
+    /** The "+" menu's New LIDR Record (legacy). */
+    @FXML
+    private MenuItem newMenuLegacyLidrItem;
 
     @FXML
     private StackPane trayPaneContainer;
@@ -365,17 +387,15 @@ public class JournalController {
     @FXML
     private Menu windowCoordinates;
 
+    /** The sidebar's More button: stands for the legacy Search, Navigator and Reasoner trays, and is selected while one is open. */
     @FXML
-    private ToggleButton reasonerToggleButton;
+    private SidebarMoreButton moreToggleButton;
 
-    @FXML
-    private ToggleButton conceptNavigatorToggleButton;
+    /** The legacy tray the More button stands for now: the one last chosen from its context menu. */
+    private Pane legacyTrayPane;
 
     @FXML
     private ToggleButton navigatorToggleButton;
-
-    @FXML
-    private ToggleButton searchToggleButton;
 
     @FXML
     private ToggleButton progressToggleButton;
@@ -661,6 +681,7 @@ public class JournalController {
         progressPopupPane.getStyleClass().add("progress-popup-pane");
 
         createTrayPanes();
+        setupMoreButton();
         loadWindowsPanel();
 
         // The assistant sidebar: collapsed, a button over the workspace's top-right corner; expanded, a
@@ -836,6 +857,13 @@ public class JournalController {
     }
 
     private void initContextMenuWithKLWindows() {
+        // The fixed entries' icons; a legacy entry shows the icon of the entry that supersedes it.
+        newMenuConceptItem.setGraphic(createNewMenuIcon(KlMenuIcons.CONCEPT));
+        newMenuPatternItem.setGraphic(createNewMenuIcon(KlMenuIcons.PATTERN));
+        newMenuLegacyConceptItem.setGraphic(createNewMenuIcon(KlMenuIcons.CONCEPT));
+        newMenuLegacyPatternItem.setGraphic(createNewMenuIcon(KlMenuIcons.PATTERN));
+        newMenuLegacyLidrItem.setGraphic(createNewMenuIcon(KlMenuIcons.FLASK));
+
         final KometPreferences appPreferences = KometPreferencesImpl.getConfigurationRootPreferences();
         final KometPreferences klEditorAppPreferences = appPreferences.node(KL_EDITOR_APP);
 
@@ -877,7 +905,8 @@ public class JournalController {
         boolean anyToolArea = false;
         for (var toolAreaFactory : PluggableService.load(KlToolArea.Factory.class)) {
             anyToolArea = true;
-            MenuItem toolMenuItem = new MenuItem(toolAreaFactory.toolName());
+            MenuItem toolMenuItem = new MenuItem(toolAreaFactory.toolName(),
+                    createNewMenuIcon(toolAreaFactory.getMenuIconShape()));
             toolMenuItem.setOnAction(actionEvent -> createToolAreaWindow(toolAreaFactory));
             dynamicItems.add(toolMenuItem);
         }
@@ -886,7 +915,8 @@ public class JournalController {
         // its own chrome + sandboxed prefs-node storage — via the generic CardKlWindow.
         for (var cardProvider : PluggableService.load(KlCardProvider.class)) {
             anyToolArea = true;
-            MenuItem cardMenuItem = new MenuItem(cardProvider.cardName());
+            MenuItem cardMenuItem = new MenuItem(cardProvider.cardName(),
+                    createNewMenuIcon(cardProvider.getMenuIconShape()));
             cardMenuItem.setOnAction(actionEvent -> createCardWindow(cardProvider));
             dynamicItems.add(cardMenuItem);
         }
@@ -898,11 +928,30 @@ public class JournalController {
         // Journal tile lifecycle (ike-issues#1047): every card tile registered under this
         // journal — open or closed — with front, reopen, and true deletion. Content is
         // rebuilt on every popup so the states are live.
-        tilesMenu = new Menu("Tiles");
+        tilesMenu = new Menu("Tiles", createNewMenuIcon(KlMenuIcons.TILES));
         addContextMenu.getItems().addAll(new SeparatorMenuItem(), tilesMenu);
     }
 
     private Menu tilesMenu;
+
+    /**
+     * The icon of an entry in the "+" menu.
+     *
+     * @param shape the icon's SVG path on a 16 by 16 grid, one of {@link KlMenuIcons} or a plugin's own,
+     *              or an empty string for no icon
+     * @return the icon, or {@code null} for an empty shape
+     */
+    private static Region createNewMenuIcon(String shape) {
+        if (shape.isEmpty()) {
+            return null;
+        }
+        SVGPath path = new SVGPath();
+        path.setContent(shape);
+        Region icon = new Region();
+        icon.getStyleClass().add("new-menu-icon");
+        icon.setShape(path);
+        return icon;
+    }
 
     /** Rebuilds the Tiles menu from the journal's card-window preference nodes. */
     private void rebuildTilesMenu() {
@@ -1478,10 +1527,10 @@ public class JournalController {
 
     /**
      * Adds a sidebar toggle and a tray for each {@link dev.ikm.komet.layout.tray.KlSidebarTrayProvider},
-     * below the journal's own trays. A tray that cannot be made is logged and left out.
+     * below the journal's own trays and before the More button. A tray that cannot be made is logged and left out.
      */
     private void loadPluginTrays() {
-        int at = sidebarVBox.getChildren().indexOf(nextGenReasonerToggleButton) + 1;
+        int at = sidebarVBox.getChildren().indexOf(moreToggleButton);
         for (dev.ikm.komet.layout.tray.KlSidebarTrayProvider provider : dev.ikm.komet.layout.tray.KlSidebarTrays.providers()) {
             try {
                 addSidebarTray(provider.toggleId(), provider.tooltip(), provider.iconShape(), provider.create(journalTopic), at++);
@@ -1578,7 +1627,7 @@ public class JournalController {
                 Optional<Dragboard> dragboardOpt = Optional.of(event.getDragboard());
                 success = dragboardOpt
                         .filter(db -> db.hasContent(CONCEPT_NAVIGATOR_DRAG_FORMAT))
-                        .map(db -> handleUuidArrayDrag(db, CONCEPT_NAVIGATOR_DRAG_FORMAT))
+                        .map(db -> handleConceptNavigatorDrag(db))
                         .or(() -> dragboardOpt
                                 .filter(db -> db.hasContent(MULTI_PARENT_GRAPH_DRAG_FORMAT))
                                 .map(db -> handleUuidArrayDrag(db, MULTI_PARENT_GRAPH_DRAG_FORMAT)))
@@ -1587,7 +1636,7 @@ public class JournalController {
                                 .map(db -> handleComponentDrag(db)))
                         .or(() -> dragboardOpt
                                 .filter(Dragboard::hasString)
-                                .map(db -> handleEntityDrag(event.getGestureSource())))
+                                .map(db -> handleEntityDrag(event.getGestureSource(), db)))
                         .orElse(false);
             } catch (Exception ex) {
                 LOG.error("Error while processing drag and drop: ", ex);
@@ -1683,7 +1732,20 @@ public class JournalController {
     }
 
     /**
-     * Processes drag operations containing UUID arrays from concept navigator or proxy list formats.
+     * Handles a drop from the next gen concept navigator: the dragboard carries the public id of each
+     * concept dragged, as text, and a window opens for each.
+     *
+     * @param dragboard the dragboard of the drop
+     * @return true if the dragboard carried at least one public id
+     */
+    private boolean handleConceptNavigatorDrag(Dragboard dragboard) {
+        List<UUID[]> uuidArrays = KometClipboard.uuidArraysFrom(dragboard, CONCEPT_NAVIGATOR_DRAG_FORMAT);
+        uuidArrays.forEach(this::createWindowFromUuids);
+        return !uuidArrays.isEmpty();
+    }
+
+    /**
+     * Processes drag operations containing UUID arrays from the classic navigator.
      * Extracts nested UUID arrays from the drag board content and creates corresponding windows
      * for each valid UUID array found.
      *
@@ -1728,19 +1790,43 @@ public class JournalController {
 
     /**
      * Processes entity-based drag operations from UI components like search results or tree cells.
-     * Extracts the EntityFacade from the gesture source and creates an appropriate window
-     * if a valid entity is found.
+     * The entity is the one the gesture source names; a source that names none (a koncept badge,
+     * which drags itself whatever row it sits in) leaves it to the component proxy on the dragboard.
      *
      * @param gestureSource the UI component that initiated the drag operation
+     * @param dragboard the dragboard of the drop
      * @return true if a window was successfully created, false if no valid entity was found
      */
-    private boolean handleEntityDrag(Object gestureSource) {
+    private boolean handleEntityDrag(Object gestureSource, Dragboard dragboard) {
         EntityFacade entity = extractEntityFromSource(gestureSource);
+        if (entity == null) {
+            entity = componentOnDragboard(dragboard);
+        }
         if (entity != null) {
             createWindowFromEntity(entity);
             return true;
         }
         return false;
+    }
+
+    /** The component proxy formats a drop on the workspace reads, the dragged component's own kind first. */
+    private static final List<DataFormat> DROPPED_COMPONENT_FORMATS = List.of(KometClipboard.KOMET_PATTERN_PROXY,
+            KometClipboard.KOMET_SEMANTIC_PROXY, KometClipboard.KOMET_CONCEPT_PROXY);
+
+    /**
+     * The component a dragboard carries as a proxy, in the kind it was dragged as: a dragged semantic
+     * also carries the concept it describes, so the concept is read last.
+     *
+     * @param dragboard the dragboard of the drop
+     * @return the dragged pattern, semantic or concept, or null if the dragboard carries no proxy
+     */
+    private static EntityFacade componentOnDragboard(Dragboard dragboard) {
+        for (DataFormat format : DROPPED_COMPONENT_FORMATS) {
+            if (dragboard.hasContent(format)) {
+                return ProxyFactory.fromXmlFragment((String) dragboard.getContent(format));
+            }
+        }
+        return null;
     }
 
     /**
@@ -1997,12 +2083,8 @@ public class JournalController {
     private Pane getCurrentSideBarSelection(Toggle selectedToggleButton) {
         if (navigatorToggleButton.equals(selectedToggleButton)) {
             return navSlideoutTrayPane;
-        } else if (searchToggleButton.equals(selectedToggleButton)) {
-            return searchSlideoutTrayPane;
-        } else if (reasonerToggleButton.equals(selectedToggleButton)) {
-            return reasonerSlideoutTrayPane;
-        } else if (conceptNavigatorToggleButton.equals(selectedToggleButton)) {
-            return conceptNavigatorSlideoutTrayPane;
+        } else if (moreToggleButton.equals(selectedToggleButton)) {
+            return legacyTrayPane;
         } else if (nextGenSearchToggleButton.equals(selectedToggleButton)) {
             return nexGenSearchSlideoutTrayPane;
         } else if (nextGenReasonerToggleButton.equals(selectedToggleButton)) {
@@ -2987,19 +3069,40 @@ public class JournalController {
 
     private Consumer<ToggleButton> createReasonerToggleConsumer() {
         return (detailToggleReasonerButton) -> {
-            if (detailToggleReasonerButton.isSelected() && reasonerToggleButton.isSelected()) {
-                // if global button is already selected don't do anything
-            } else if (detailToggleReasonerButton.isSelected() && !reasonerToggleButton.isSelected()) {
-                // if global is not selected fire an event to trigger it.
-                slideOut(reasonerToggleButton);
-                reasonerToggleButton.setSelected(true);
-            } else if (!detailToggleReasonerButton.isSelected() && !reasonerToggleButton.isSelected()) {
-                // if details is not selected and the global is not selected ignore
-            } else if (!detailToggleReasonerButton.isSelected() && reasonerToggleButton.isSelected()) {
-                slideIn(reasonerToggleButton);
-                reasonerToggleButton.setSelected(false);
+            // The legacy reasoner's tray is one of the More button's: open while More is selected for it.
+            boolean reasonerTrayOpen = moreToggleButton.isSelected() && legacyTrayPane == reasonerSlideoutTrayPane;
+            if (detailToggleReasonerButton.isSelected() && !reasonerTrayOpen) {
+                showLegacyTray(reasonerSlideoutTrayPane);
+            } else if (!detailToggleReasonerButton.isSelected() && reasonerTrayOpen) {
+                sidebarToggleGroup.selectToggle(null);
             }
         };
+    }
+
+    /**
+     * Puts the legacy Search, Navigator and Reasoner on the More button's context menu. Each has a next-gen
+     * panel with a button of its own on the sidebar, so these are reached from More alone.
+     */
+    private void setupMoreButton() {
+        moreToggleButton.setHeading("LEGACY PANELS");
+        moreToggleButton.addPanel("Search", "search", () -> showLegacyTray(searchSlideoutTrayPane));
+        moreToggleButton.addPanel("Navigator", "navigator", () -> showLegacyTray(conceptNavigatorSlideoutTrayPane));
+        moreToggleButton.addPanel("Reasoner", "reasoner-icon", () -> showLegacyTray(reasonerSlideoutTrayPane));
+    }
+
+    /**
+     * Opens a legacy tray under the More button, which is selected for as long as the tray is open.
+     * Whatever tray is open goes in first, another legacy tray included.
+     *
+     * @param trayPane the legacy tray to open
+     */
+    private void showLegacyTray(Pane trayPane) {
+        if (moreToggleButton.isSelected() && legacyTrayPane == trayPane) {
+            return;
+        }
+        sidebarToggleGroup.selectToggle(null);
+        legacyTrayPane = trayPane;
+        sidebarToggleGroup.selectToggle(moreToggleButton);
     }
 
     /**

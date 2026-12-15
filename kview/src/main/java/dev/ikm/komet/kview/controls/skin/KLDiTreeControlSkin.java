@@ -86,6 +86,7 @@ import java.util.function.UnaryOperator;
 
 import static dev.ikm.komet.framework.dnd.KometClipboard.COMPONENT_DRAG_FORMAT;
 import static dev.ikm.komet.framework.dnd.KometClipboard.decodePublicId;
+import static dev.ikm.komet.framework.dnd.KometClipboard.uuidArraysFrom;
 import static dev.ikm.komet.kview.controls.KLConceptNavigatorTreeCell.CONCEPT_NAVIGATOR_DRAG_FORMAT;
 import static dev.ikm.komet.terms.KometConcept.BLANK_CONCEPT;
 
@@ -285,14 +286,10 @@ public class KLDiTreeControlSkin extends KLReadOnlyDiTreeControlSkin {
             return EntityService.get().nidForPublicId(publicId);
         }
         if (dragboard.hasContent(CONCEPT_NAVIGATOR_DRAG_FORMAT)) {
-            List<?> list = (List<?>) dragboard.getContent(CONCEPT_NAVIGATOR_DRAG_FORMAT);
-            Object first = list.isEmpty() ? null : list.getFirst();
-            if (first instanceof List<?> firstList && !firstList.isEmpty()) {
+            List<UUID[]> uuidArrays = uuidArraysFrom(dragboard, CONCEPT_NAVIGATOR_DRAG_FORMAT);
+            if (!uuidArrays.isEmpty()) {
                 // A multi-concept drag replaces with its first concept.
-                first = firstList.getFirst();
-            }
-            if (first instanceof UUID[] uuids) {
-                return EntityService.get().nidForPublicId(PublicIds.of(uuids));
+                return EntityService.get().nidForPublicId(PublicIds.of(uuidArrays.getFirst()));
             }
         }
         if (event.getGestureSource() instanceof Node source

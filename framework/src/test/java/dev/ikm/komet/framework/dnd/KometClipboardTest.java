@@ -22,9 +22,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
 import java.util.Set;
+import java.util.UUID;
 
 import static dev.ikm.komet.framework.dnd.KometClipboard.COMPONENT_DRAG_FORMAT;
 import static dev.ikm.komet.framework.dnd.KometClipboard.KOMET_CONCEPT_PROXY;
@@ -33,6 +35,7 @@ import static dev.ikm.komet.framework.dnd.KometClipboard.KOMET_SEMANTIC_PROXY;
 import static dev.ikm.komet.framework.dnd.KometClipboard.KOMET_STAMP_PROXY;
 import static dev.ikm.komet.framework.dnd.KometClipboard.KOMET_STAMP_VERSION_PROXY;
 import static dev.ikm.komet.framework.dnd.KometClipboard.STAMP_TYPES;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -129,6 +132,32 @@ class KometClipboardTest {
         @DisplayName("unparseable fragment → empty (not thrown)")
         void malformedIsEmpty() {
             assertEquals(OptionalLong.empty(), KometClipboard.nidFromProxyXml("not-a-proxy"));
+        }
+    }
+    @Nested
+    @DisplayName("several public ids travel as one string")
+    class UuidArrays {
+
+        @Test
+        @DisplayName("encode then decode gives back each public id, in order")
+        void roundTrip() {
+            UUID[] first = {UUID.fromString("00000000-0000-0000-0000-000000000001"),
+                    UUID.fromString("00000000-0000-0000-0000-000000000002")};
+            UUID[] second = {UUID.fromString("00000000-0000-0000-0000-000000000003")};
+
+            List<UUID[]> decoded = KometClipboard.decodeUuidArrays(
+                    KometClipboard.encodeUuidArrays(List.of(first, second)));
+
+            assertEquals(2, decoded.size());
+            assertArrayEquals(first, decoded.get(0));
+            assertArrayEquals(second, decoded.get(1));
+        }
+
+        @Test
+        @DisplayName("no public ids → empty string → no public ids")
+        void emptyRoundTrip() {
+            assertEquals("", KometClipboard.encodeUuidArrays(List.of()));
+            assertTrue(KometClipboard.decodeUuidArrays("").isEmpty());
         }
     }
 }

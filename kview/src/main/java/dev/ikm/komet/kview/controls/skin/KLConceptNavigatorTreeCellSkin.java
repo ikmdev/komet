@@ -53,6 +53,8 @@ public class KLConceptNavigatorTreeCellSkin extends TreeCellSkin<ConceptFacade> 
     private final TextFlow loadingText = new TextFlow();
     private double cellHeight, expandedHeight, loadingHeight;
     private List<ConnectionSpec> connectionSpecs = List.of();
+    /** The lines drawn for {@link #connectionSpecs}. */
+    private List<Path> connectionPaths = List.of();
 
     /**
      * <p>Creates a new KLConceptNavigatorTreeCellSkin instance.
@@ -290,7 +292,9 @@ public class KLConceptNavigatorTreeCellSkin extends TreeCellSkin<ConceptFacade> 
         // Paths are recreated each pass; comparing the Path nodes themselves is always
         // false (Node never overrides equals()), so compare on this value-based spec instead
         // to avoid rebuilding the child list — and re-triggering CSS/layout — every pulse.
-        if (specs.equals(connectionSpecs)) {
+        // #238: The lines also have to be in the cell still: it drops them when it is emptied, and so does
+        // the label when its graphic changes, and a reused cell often needs the very same lines again.
+        if (specs.equals(connectionSpecs) && getChildren().containsAll(connectionPaths)) {
             return;
         }
         connectionSpecs = specs;
@@ -298,13 +302,13 @@ public class KLConceptNavigatorTreeCellSkin extends TreeCellSkin<ConceptFacade> 
                 .filter(Path.class::isInstance)
                 .map(Path.class::cast)
                 .toList();
-        List<Path> paths = specs.stream()
+        connectionPaths = specs.stream()
                 .map(spec -> spec.curved()
                         ? getCurvedLine(spec.x(), spec.isLastSibling(), spec.styleClass())
                         : getLine(spec.x(), spec.styleClass()))
                 .toList();
         getChildren().removeAll(oldPaths);
-        getChildren().addAll(paths);
+        getChildren().addAll(connectionPaths);
     }
 
     /**
