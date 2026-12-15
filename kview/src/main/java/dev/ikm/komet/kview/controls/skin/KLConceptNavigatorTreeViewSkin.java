@@ -267,13 +267,14 @@ public class KLConceptNavigatorTreeViewSkin extends TreeViewSkin<ConceptFacade> 
                         .toList());
             }
             if (!draggedItems.isEmpty()) {
-                List<List<UUID[]>> list = draggedItems.stream()
+                List<UUID[]> list = draggedItems.stream()
                         .filter(i -> i.getValue() != null && i.getValue().publicId() != null)
-                        .map(i -> List.<UUID[]>of(i.getValue().publicId().asUuidArray()))
+                        .map(i -> i.getValue().publicId().asUuidArray())
                         .toList();
                 Dragboard dragboard = getSkinnable().startDragAndDrop(TransferMode.COPY_OR_MOVE);
                 ClipboardContent clipboardContent = new ClipboardContent();
-                clipboardContent.put(KLConceptNavigatorTreeCell.CONCEPT_NAVIGATOR_DRAG_FORMAT, list);
+                clipboardContent.put(KLConceptNavigatorTreeCell.CONCEPT_NAVIGATOR_DRAG_FORMAT,
+                        KometClipboard.encodeUuidArrays(list));
                 // Also advertise the standard multi-concept format (ike-issues#854) so any target —
                 // the assistant compose box, another list — can read all dragged concepts, not just
                 // the navigator's own format.

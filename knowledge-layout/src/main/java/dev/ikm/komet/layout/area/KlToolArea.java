@@ -72,7 +72,7 @@ public interface KlToolArea<FX extends Region> extends KlSupplementalArea<FX> {
     /**
      * Factory for {@link KlToolArea} instances, discovered via {@code ServiceLoader}
      * under the service type {@code dev.ikm.komet.layout.area.KlToolArea.Factory}.
-     *
+     *4
      * @param <FX> the JavaFX {@link Region} backing the created area
      * @param <KL> the concrete tool-area type produced by this factory
      */

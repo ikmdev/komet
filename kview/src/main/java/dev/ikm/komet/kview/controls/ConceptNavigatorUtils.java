@@ -517,7 +517,8 @@ public class ConceptNavigatorUtils {
                                              ViewCalculator viewCalculator) {
         ClipboardContent clipboardContent = new ClipboardContent();
         if (concept != null && concept.publicId() != null) {
-            clipboardContent.put(CONCEPT_NAVIGATOR_DRAG_FORMAT, List.<UUID[]>of(concept.publicId().asUuidArray()));
+            clipboardContent.put(CONCEPT_NAVIGATOR_DRAG_FORMAT,
+                    KometClipboard.encodeUuidArrays(List.<UUID[]>of(concept.publicId().asUuidArray())));
             clipboardContent.putAll(KometClipboard.forComponent(concept.nid()));
         }
         clipboardContent.putString(text);

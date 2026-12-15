@@ -100,8 +100,9 @@ public class KLConceptNavigatorTreeCell extends TreeCell<ConceptFacade> {
     /**
      * <p>Custom data format identifier used as means of identifying the data stored on a dragboard
      * when one or more concept items are selected and dragged to a given target.
-     * <p>For each item, a list of UUID[] is added to the dragboard, from
-     * <pre><code>conceptFacade.publicId().asUuidArray()</code></pre>
+     * <p>The content is a string: the public id of each item, in order, as
+     * {@link dev.ikm.komet.framework.dnd.KometClipboard#encodeUuidArrays} writes them. Read it with
+     * {@link dev.ikm.komet.framework.dnd.KometClipboard#uuidArraysFrom}.
      */
     public static final DataFormat CONCEPT_NAVIGATOR_DRAG_FORMAT;
     static {

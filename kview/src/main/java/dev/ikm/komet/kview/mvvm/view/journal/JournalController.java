@@ -1627,7 +1627,7 @@ public class JournalController {
                 Optional<Dragboard> dragboardOpt = Optional.of(event.getDragboard());
                 success = dragboardOpt
                         .filter(db -> db.hasContent(CONCEPT_NAVIGATOR_DRAG_FORMAT))
-                        .map(db -> handleUuidArrayDrag(db, CONCEPT_NAVIGATOR_DRAG_FORMAT))
+                        .map(db -> handleConceptNavigatorDrag(db))
                         .or(() -> dragboardOpt
                                 .filter(db -> db.hasContent(MULTI_PARENT_GRAPH_DRAG_FORMAT))
                                 .map(db -> handleUuidArrayDrag(db, MULTI_PARENT_GRAPH_DRAG_FORMAT)))
@@ -1636,7 +1636,7 @@ public class JournalController {
                                 .map(db -> handleComponentDrag(db)))
                         .or(() -> dragboardOpt
                                 .filter(Dragboard::hasString)
-                                .map(db -> handleEntityDrag(event.getGestureSource())))
+                                .map(db -> handleEntityDrag(event.getGestureSource(), db)))
                         .orElse(false);
             } catch (Exception ex) {
                 LOG.error("Error while processing drag and drop: ", ex);
@@ -1732,7 +1732,20 @@ public class JournalController {
     }
 
     /**
-     * Processes drag operations containing UUID arrays from concept navigator or proxy list formats.
+     * Handles a drop from the next gen concept navigator: the dragboard carries the public id of each
+     * concept dragged, as text, and a window opens for each.
+     *
+     * @param dragboard the dragboard of the drop
+     * @return true if the dragboard carried at least one public id
+     */
+    private boolean handleConceptNavigatorDrag(Dragboard dragboard) {
+        List<UUID[]> uuidArrays = KometClipboard.uuidArraysFrom(dragboard, CONCEPT_NAVIGATOR_DRAG_FORMAT);
+        uuidArrays.forEach(this::createWindowFromUuids);
+        return !uuidArrays.isEmpty();
+    }
+
+    /**
+     * Processes drag operations containing UUID arrays from the classic navigator.
      * Extracts nested UUID arrays from the drag board content and creates corresponding windows
      * for each valid UUID array found.
      *
@@ -1777,19 +1790,43 @@ public class JournalController {
 
     /**
      * Processes entity-based drag operations from UI components like search results or tree cells.
-     * Extracts the EntityFacade from the gesture source and creates an appropriate window
-     * if a valid entity is found.
+     * The entity is the one the gesture source names; a source that names none (a koncept badge,
+     * which drags itself whatever row it sits in) leaves it to the component proxy on the dragboard.
      *
      * @param gestureSource the UI component that initiated the drag operation
+     * @param dragboard the dragboard of the drop
      * @return true if a window was successfully created, false if no valid entity was found
      */
-    private boolean handleEntityDrag(Object gestureSource) {
+    private boolean handleEntityDrag(Object gestureSource, Dragboard dragboard) {
         EntityFacade entity = extractEntityFromSource(gestureSource);
+        if (entity == null) {
+            entity = componentOnDragboard(dragboard);
+        }
         if (entity != null) {
             createWindowFromEntity(entity);
             return true;
         }
         return false;
+    }
+
+    /** The component proxy formats a drop on the workspace reads, the dragged component's own kind first. */
+    private static final List<DataFormat> DROPPED_COMPONENT_FORMATS = List.of(KometClipboard.KOMET_PATTERN_PROXY,
+            KometClipboard.KOMET_SEMANTIC_PROXY, KometClipboard.KOMET_CONCEPT_PROXY);
+
+    /**
+     * The component a dragboard carries as a proxy, in the kind it was dragged as: a dragged semantic
+     * also carries the concept it describes, so the concept is read last.
+     *
+     * @param dragboard the dragboard of the drop
+     * @return the dragged pattern, semantic or concept, or null if the dragboard carries no proxy
+     */
+    private static EntityFacade componentOnDragboard(Dragboard dragboard) {
+        for (DataFormat format : DROPPED_COMPONENT_FORMATS) {
+            if (dragboard.hasContent(format)) {
+                return ProxyFactory.fromXmlFragment((String) dragboard.getContent(format));
+            }
+        }
+        return null;
     }
 
     /**
