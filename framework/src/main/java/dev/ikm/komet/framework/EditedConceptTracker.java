@@ -35,6 +35,10 @@ import dev.ikm.tinkar.entity.SemanticEntity;
 import dev.ikm.tinkar.entity.SemanticEntityVersion;
 import dev.ikm.tinkar.coordinate.stamp.calculator.Latest;
 import dev.ikm.tinkar.common.sets.ConcurrentHashSet;
+import dev.ikm.tinkar.terms.KernelPattern;
+import org.eclipse.collections.api.factory.primitive.LongSets;
+import org.eclipse.collections.api.set.primitive.LongSet;
+import org.eclipse.collections.api.set.primitive.MutableLongSet;
 
 public class EditedConceptTracker {
 
@@ -43,12 +47,18 @@ public class EditedConceptTracker {
 	// Use ConcurrentHashMap to store edits keyed by referencedComponentNid
 	private static final ConcurrentHashMap<Long, SemanticEntityVersion> edits = new ConcurrentHashMap<>();
 	private static final ConcurrentHashSet<Long> changedEntityNids = new ConcurrentHashSet<>();
+	// The concepts whose inferred definition, navigation or equivalence semantics changed.
+	private static final ConcurrentHashSet<Long> resultsChanged = new ConcurrentHashSet<>();
 	private static final AtomicBoolean subscribed = new AtomicBoolean(false);
+	// Set when a load phase ends: anything may have changed, and the entities are not named.
+	private static final AtomicBoolean bulkChange = new AtomicBoolean(false);
 	
 	// Store subscriber as a strong reference to prevent GC - must be after changedEntityNids
 	private static final Subscriber<Long> subscriber = nid -> {
 		if (Nid.isNone(nid)) {
-			return; // Sentinel from endLoadPhase — not a real entity
+			// Sentinel from endLoadPhase — not a real entity: everything may have changed
+			bulkChange.set(true);
+			return;
 		}
 		changedEntityNids.add(nid);
 		if (LOG.isDebugEnabled()) {
@@ -92,6 +102,11 @@ public class EditedConceptTracker {
 
 	public static void addEditsFromChanges(ViewCalculator viewCalculator) {
 		long statedPatternNid = viewCalculator.logicCoordinateRecord().statedAxiomsPatternNid();
+		long inferredPatternNid = viewCalculator.logicCoordinateRecord().inferredAxiomsPatternNid();
+		long navigationPatternNid = KernelPattern.INFERRED_NAVIGATION_PATTERN.nid();
+		// Asked by public id first: a Rocks store cannot give a nid to a pattern it does not hold.
+		long equivalencePatternNid = PrimitiveData.get().hasPublicId(KernelPattern.INFERRED_EQUIVALENCE_PATTERN.publicId())
+				? KernelPattern.INFERRED_EQUIVALENCE_PATTERN.nid() : 0;
 		int changeCount = changedEntityNids.size();
 		
 		LOG.info("=== PROCESSING CHANGES ===");
@@ -137,7 +152,13 @@ public class EditedConceptTracker {
 						LOG.warn("     No latest version found for semantic nid={}", nid);
 					}
 				}
-				// Case 2: The NID is a concept - find its stated axiom semantics
+				// Case 2: The NID is a semantic of the reasoner's results: written by a classification,
+				// or brought in from elsewhere, which an incremental write is told to compare
+				else if (entity instanceof SemanticEntity<?> semantic && (semantic.patternNid() == inferredPatternNid
+						|| semantic.patternNid() == navigationPatternNid || semantic.patternNid() == equivalencePatternNid)) {
+					resultsChanged.add(semantic.referencedComponentNid());
+				}
+				// Case 3: The NID is a concept - find its stated axiom semantics
 				else if (entity instanceof ConceptEntity<?>) {
 					LOG.info("  -> Found CONCEPT: nid={}, searching for stated axiom semantics", nid);
 
@@ -190,11 +211,57 @@ public class EditedConceptTracker {
 		}
 	}
 
+	/**
+	 * The concepts whose inferred definition, inferred parents and children, or equivalents were
+	 * written since the edits were last removed, as {@link #addEditsFromChanges} found them: by a
+	 * classification, or brought in from elsewhere. An incremental write compares their results
+	 * with what the view reads, as it does those of the concepts the edits reach.
+	 *
+	 * @return the concepts
+	 */
+	public static LongSet getResultsChanged() {
+		MutableLongSet concepts = LongSets.mutable.empty();
+		resultsChanged.forEach(concepts::add);
+		return concepts;
+	}
+
+	/**
+	 * Whether a load phase has ended since the reasoner last wrote: something was written in
+	 * bulk, and which entities changed is not known, so edits can be missing.
+	 *
+	 * @return whether one has
+	 */
+	public static boolean bulkChangeSeen() {
+		return bulkChange.get();
+	}
+
+	/**
+	 * Forgets what the reasoner's own write changed, once it has returned: the results it wrote,
+	 * which are what it has, and the end of its load phase, which changed only those.
+	 *
+	 * @param viewCalculator the view the reasoner wrote at
+	 */
+	public static void reasonerResultsWritten(ViewCalculator viewCalculator) {
+		bulkChange.set(false);
+		long inferredPatternNid = viewCalculator.logicCoordinateRecord().inferredAxiomsPatternNid();
+		long navigationPatternNid = KernelPattern.INFERRED_NAVIGATION_PATTERN.nid();
+		long equivalencePatternNid = PrimitiveData.get().hasPublicId(KernelPattern.INFERRED_EQUIVALENCE_PATTERN.publicId())
+				? KernelPattern.INFERRED_EQUIVALENCE_PATTERN.nid() : 0;
+		for (Long nid : changedEntityNids.toArray(new Long[0])) {
+			if (EntityHandle.get(nid).orNull() instanceof SemanticEntity<?> semantic
+					&& (semantic.patternNid() == inferredPatternNid || semantic.patternNid() == navigationPatternNid
+							|| semantic.patternNid() == equivalencePatternNid)) {
+				changedEntityNids.remove(nid);
+			}
+		}
+	}
+
 	public static void removeEdits() {
 		int editCount = edits.size();
 		int pendingCount = changedEntityNids.size();
 		edits.clear();
 		changedEntityNids.clear();
+		resultsChanged.clear();
 		LOG.info("Cleared {} edits and {} pending changes", editCount, pendingCount);
 	}
 

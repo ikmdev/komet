@@ -15,6 +15,8 @@
  */
 package dev.ikm.komet.reasoner.ui;
 
+import dev.ikm.komet.framework.EditedConceptTracker;
+
 import java.util.concurrent.Future;
 import java.util.function.Consumer;
 
@@ -26,6 +28,7 @@ import dev.ikm.tinkar.common.service.TinkExecutor;
 import dev.ikm.tinkar.common.service.TrackingCallable;
 import dev.ikm.tinkar.reasoner.service.ClassifierResults;
 import dev.ikm.tinkar.reasoner.service.ReasonerService;
+import org.eclipse.collections.api.set.primitive.LongSet;
 
 public abstract class RunReasonerTaskBase extends TrackingCallable<ReasonerService> {
 
@@ -86,11 +89,24 @@ public abstract class RunReasonerTaskBase extends TrackingCallable<ReasonerServi
 		updateProgress(workDone);
 	}
 
+	/**
+	 * The concepts whose inferred results were written since the reasoner's last write by
+	 * something else, for the write to compare; null when that cannot be told, and every concept's
+	 * results are compared.
+	 *
+	 * @return the concepts, or null
+	 */
+	protected LongSet resultsWrittenElsewhere() {
+		return null;
+	}
+
 	protected void processResults(int workDone) throws Exception {
 		updateMessage("Step " + workDone + " of " + maxWork + ": Processing results");
-		ProcessResultsTask task = new ProcessResultsTask(reasonerService);
+		ProcessResultsTask task = new ProcessResultsTask(reasonerService, resultsWrittenElsewhere());
 		Future<ClassifierResults> future = TinkExecutor.threadPool().submit(task);
 		ClassifierResults classifierResults = future.get();
+		// What the write changed is the reasoner's results, which the next run need not compare.
+		EditedConceptTracker.reasonerResultsWritten(reasonerService.getViewCalculator());
 		updateProgress(workDone);
 		classifierResultsConsumer.accept(classifierResults);
 	}

@@ -19,6 +19,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import dev.ikm.tinkar.common.service.TrackingCallable;
+import org.eclipse.collections.api.set.primitive.LongSet;
 import dev.ikm.tinkar.reasoner.service.ClassifierResults;
 import dev.ikm.tinkar.reasoner.service.ReasonerService;
 
@@ -28,9 +29,22 @@ public class ProcessResultsTask extends TrackingCallable<ClassifierResults> {
 
 	private final ReasonerService reasonerService;
 
+	private final LongSet writtenElsewhere;
+
 	public ProcessResultsTask(ReasonerService reasonerService) {
+		this(reasonerService, null);
+	}
+
+	/**
+	 * @param reasonerService  the reasoner whose results to write
+	 * @param writtenElsewhere the concepts whose inferred results were written since the reasoner's
+	 *                         last write by something else, or null when that cannot be told and
+	 *                         every concept's results are to be compared
+	 */
+	public ProcessResultsTask(ReasonerService reasonerService, LongSet writtenElsewhere) {
 		super(false, true);
 		this.reasonerService = reasonerService;
+		this.writtenElsewhere = writtenElsewhere;
 		updateTitle("Processing and writing reasoner results");
 	}
 
@@ -38,7 +52,9 @@ public class ProcessResultsTask extends TrackingCallable<ClassifierResults> {
 	protected ClassifierResults compute() throws Exception {
 		updateMessage("Getting classified results");
 		LOG.info("Getting classified results...");
-		ClassifierResults classifierResults = reasonerService.writeInferredResults(this);
+		ClassifierResults classifierResults = writtenElsewhere == null
+				? reasonerService.writeInferredResults(this)
+				: reasonerService.writeInferredResults(this, writtenElsewhere);
 		updateMessage("Processed results in " + durationString());
 		return classifierResults;
 	}
