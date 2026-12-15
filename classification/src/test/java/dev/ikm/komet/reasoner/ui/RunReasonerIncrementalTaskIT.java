@@ -15,6 +15,7 @@ import java.util.concurrent.TimeUnit;
 
 import javafx.application.Platform;
 
+import org.eclipse.collections.api.factory.Lists;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -36,11 +37,15 @@ import dev.ikm.tinkar.entity.SemanticEntityVersion;
 import dev.ikm.tinkar.entity.builder.ActiveStamp;
 import dev.ikm.tinkar.entity.builder.InactiveStamp;
 import dev.ikm.tinkar.entity.builder.Stamp;
+import dev.ikm.tinkar.entity.graph.DiTreeEntity;
+import dev.ikm.tinkar.entity.graph.adaptor.axiom.LogicalAxiom;
+import dev.ikm.tinkar.entity.graph.adaptor.axiom.LogicalExpressionBuilder;
 import dev.ikm.tinkar.entity.load.LoadEntitiesFromProtobufFile;
 import dev.ikm.tinkar.importer.StoreWriter;
 import dev.ikm.tinkar.reasoner.elksnomed.ElkSnomedReasonerService;
 import dev.ikm.tinkar.reasoner.service.ClassifierResults;
 import dev.ikm.tinkar.reasoner.service.ReasonerService;
+import dev.ikm.tinkar.terms.EntityProxy;
 import dev.ikm.tinkar.terms.KernelConcept;
 import dev.ikm.tinkar.terms.KernelPattern;
 
@@ -200,6 +205,56 @@ class RunReasonerIncrementalTaskIT {
 		ClassifierResults afresh = fullRun(new ElkSnomedReasonerService());
 		assertEquals(0, afresh.getConceptsWithInferredChanges().size());
 		assertEquals(0, afresh.getConceptsWithNavigationChanges().size());
+	}
+
+	@Test
+	@DisplayName("A definition that uses a role no definition used before is classified, and a fresh reasoner agrees")
+	void aRoleUsedForTheFirstTime() throws Exception {
+		PublicId role = id("Role first used in an edit");
+		PublicId filler = id("Filler of the new role");
+		PublicId user = id("Concept that uses the new role");
+		Stamp first = nextStamp();
+		writer.concept(first, role);
+		writer.statedParent(first, role, KernelConcept.ROOT_VERTEX.publicId());
+		writer.concept(first, filler);
+		writer.statedParent(first, filler, KernelConcept.ROOT_VERTEX.publicId());
+		ReasonerService held = fullRun();
+
+		// Pizza at 2025-06-27T13:30: the role is a concept the model has, but no definition named it
+		// as a role, so the reasoner has no role type for it until this edit. Two of its roles, so the
+		// normal form compares them.
+		Stamp stamp = nextStamp();
+		writer.concept(stamp, user);
+		track(statedWithRoles(stamp, user, role, List.of(KernelConcept.ROOT_VERTEX.publicId(), filler)));
+
+		List<String> messages = run(new RunReasonerIncrementalTask(held, _ -> { }));
+		assertTrue(messages.stream().anyMatch(message -> message.contains("Inferences computed incrementally")),
+				"the incremental step: " + messages);
+		assertEquals(List.of(KernelConcept.ROOT_VERTEX.nid()), parents(held, user));
+
+		ClassifierResults afresh = fullRun(new ElkSnomedReasonerService());
+		assertEquals(0, afresh.getConceptsWithInferredChanges().size(),
+				"a fresh reasoner writes no inferred definition the incremental run did not");
+		assertEquals(0, afresh.getConceptsWithNavigationChanges().size(), "nor any inferred navigation");
+	}
+
+	/** States a concept to be a kind of the root with a role of one type to each filler. */
+	private long statedWithRoles(Stamp stamp, PublicId conceptId, PublicId roleType, List<PublicId> fillers) {
+		UUID conceptUuid = conceptId.leastUuid();
+		int[] ordinal = {0};
+		LogicalExpressionBuilder builder = new LogicalExpressionBuilder(
+				UuidT5Generator.get(conceptUuid, "definition root"),
+				() -> UuidT5Generator.get(conceptUuid, "axiom vertex " + ordinal[0]++));
+		List<LogicalAxiom.Atom> atoms = new ArrayList<>();
+		atoms.add(builder.ConceptAxiom(KernelConcept.ROOT_VERTEX));
+		EntityProxy.Concept type = EntityProxy.Concept.make(nid(roleType));
+		for (PublicId filler : fillers) {
+			atoms.add(builder.SomeRole(type, builder.ConceptAxiom(EntityProxy.Concept.make(nid(filler)))));
+		}
+		builder.NecessarySet(builder.And(atoms.toArray(new LogicalAxiom.Atom[0])));
+		DiTreeEntity tree = (DiTreeEntity) builder.build().sourceGraph();
+		return writer.semantic(stamp, PublicIds.of(UuidT5Generator.get(conceptUuid, "stated axioms")),
+				KernelPattern.EL_PLUS_PLUS_STATED_AXIOMS_PATTERN, nid(conceptId), Lists.immutable.of(tree));
 	}
 
 	private static String needsFullReasoner(SemanticEntityVersion edit) {
