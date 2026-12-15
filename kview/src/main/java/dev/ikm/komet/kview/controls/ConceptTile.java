@@ -87,6 +87,8 @@ public class ConceptTile extends HBox {
 
     private Subscription subscription;
     private PauseTransition hoverTransition;
+    /** This tile's concept is the long-hovered one: the trail of its ancestors is drawn. */
+    private boolean longHovered;
 
     /**
      * <p>Creates a {@link ConceptTile} instance.
@@ -245,6 +247,7 @@ public class ConceptTile extends HBox {
             if (subscription != null) {
                 subscription.unsubscribe();
             }
+            endLongHover();
             cell.tagProperty().unbind();
             cell.setTag(ConceptNavigatorTreeItem.TAG.NONE);
             cell.highlightedProperty().unbind();
@@ -267,18 +270,11 @@ public class ConceptTile extends HBox {
                 subscription = subscription.and(treeItem.expandedProperty().subscribe(ConceptTile.this::updateLoading));
                 subscription = subscription.and(treeItem.loadingProperty().subscribe(ConceptTile.this::updateLoading));
                 subscription = subscription.and(treeItem.loadingChildCountProperty().subscribe(ConceptTile.this::updateLoading));
-                subscription = subscription.and(hoverProperty().subscribe(h -> {
-                    if (h) {
-                        treeViewSkin.unhoverAllItems();
-                        if (treeView.getSelectionModel().getSelectedItem() == treeItem || treeViewSkin.isMultipleSelectionByBoundingBox()
-                                || !treeView.isFocusInside()) {
-                            // don't long-hover the selected item, or if there's a treeView dragging event, or while
-                            // the navigator has no focus (the user is working elsewhere)
-                            return;
-                        }
-                        hoverTransition = new PauseTransition(new Duration(treeView.getActivation()));
-                        hoverTransition.setOnFinished(e -> treeViewSkin.hoverAllAncestors(treeItem));
-                        hoverTransition.playFromStart();
+                subscription = subscription.and(hoverProperty().subscribe(isHover -> {
+                    if (isHover) {
+                        startLongHover(treeItem);
+                    } else {
+                        endLongHover();
                     }
                 }));
 
@@ -288,7 +284,6 @@ public class ConceptTile extends HBox {
                 cell.tagProperty().bind(treeItem.tagProperty());
                 cell.highlightedProperty().bind(treeItem.highlightedProperty());
             } else {
-                stopHoverTransition();
                 conceptLabel.setText(null);
             }
             updateLoading();
@@ -371,6 +366,34 @@ public class ConceptTile extends HBox {
                 conceptLabel.lookup(".text") instanceof Text labelledText ? labelledText.getText() : null,
                 getConcept().getValue() != null ? getDescription(getConcept().getValue().nid()) : "",
                 getConcept().isDefined() && treeView.isShowDefinitionStatus());
+    }
+
+    /**
+     * Draws the trail of ancestors of the concept once the pointer has stayed on this tile for the
+     * control's activation time, whether or not the navigator has focus.
+     */
+    private void startLongHover(ConceptNavigatorTreeItem treeItem) {
+        boolean selectionShown = treeView.isFocusInside()
+                && treeView.getSelectionModel().getSelectedItem() == treeItem;
+        if (selectionShown || treeViewSkin.isMultipleSelectionByBoundingBox()) {
+            // the selected row already shows its own trail, and a dragging event marks the rows itself
+            return;
+        }
+        hoverTransition = new PauseTransition(new Duration(treeView.getActivation()));
+        hoverTransition.setOnFinished(_ -> {
+            treeViewSkin.hoverAllAncestors(treeItem);
+            longHovered = true;
+        });
+        hoverTransition.playFromStart();
+    }
+
+    /** Removes the trail, or stops waiting to draw it: the pointer left this tile, or the tile shows another concept. */
+    private void endLongHover() {
+        stopHoverTransition();
+        if (longHovered) {
+            longHovered = false;
+            treeViewSkin.unhoverAllItems();
+        }
     }
 
     void stopHoverTransition() {

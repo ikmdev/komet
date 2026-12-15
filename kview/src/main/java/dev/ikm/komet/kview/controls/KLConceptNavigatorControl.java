@@ -195,8 +195,9 @@ public class KLConceptNavigatorControl extends TreeView<ConceptFacade> {
                 conceptNavigatorTreeViewSkin.selectAllAncestors((ConceptNavigatorTreeItem) n);
             }
         });
-        // The navigator's own marks (the selected row's trail, a long hover) show only while it has
-        // focus. Without it the user is working elsewhere, and only the active component's trail stays.
+        // The selected row and its trail show only while the navigator has focus. Without it the user is
+        // working elsewhere, and what stays is the active component's trail and the long hover, which
+        // depends on the pointer alone.
         sceneProperty().flatMap(Scene::focusOwnerProperty).subscribe(focusOwner -> {
             Node node = focusOwner;
             while (node != null && node != this) {
@@ -436,10 +437,9 @@ public class KLConceptNavigatorControl extends TreeView<ConceptFacade> {
 
     // -- focus inside
     /**
-     * Whether the scene's focus owner is the navigator or a node inside it. The navigator's own marks
-     * (the selected row and its trail, a long hover) are drawn only while it is. {@code focusWithin}
-     * does not say this for a tree: the cell of the focus model's row counts as focused whether or not
-     * the tree holds the keyboard focus.
+     * Whether the scene's focus owner is the navigator or a node inside it. The selected row and its
+     * trail are drawn only while it is. {@code focusWithin} does not say this for a tree: the cell of
+     * the focus model's row counts as focused whether or not the tree holds the keyboard focus.
      */
     private final ReadOnlyBooleanWrapper focusInside = new ReadOnlyBooleanWrapper(this, "focusInside");
     public final ReadOnlyBooleanProperty focusInsideProperty() { return focusInside.getReadOnlyProperty(); }
