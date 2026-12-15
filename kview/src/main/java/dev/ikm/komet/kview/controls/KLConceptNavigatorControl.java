@@ -279,14 +279,22 @@ public class KLConceptNavigatorControl extends TreeView<ConceptFacade> {
     /**
      * Action to perform when the user double-clicks a concept in the navigator, to open it
      * in the KL-driven general-purpose concept window. The Consumer receives the concept that was
-     * double-clicked. A alt + double-click goes through
-     * {@link #onActionProperty()} with {@link CONTEXT_MENU_ACTION#OPEN_IN_WORKSPACE} instead,
-     * opening the classic concept window.
+     * double-clicked. An alt + double-click goes through
+     * {@link #onClassicConceptWindowActionProperty()} instead.
      */
     private final ObjectProperty<Consumer<ConceptFacade>> onKLConceptWindowAction = new SimpleObjectProperty<>();
     public Consumer<ConceptFacade> getOnKLConceptWindowAction() { return onKLConceptWindowAction.get(); }
     public ObjectProperty<Consumer<ConceptFacade>> onKLConceptWindowActionProperty() { return onKLConceptWindowAction; }
     public void setOnKLConceptWindowAction(Consumer<ConceptFacade> consumer) { onKLConceptWindowAction.set(consumer); }
+
+    /**
+     * Action to perform when the user alt + double-clicks a concept in the navigator, to open it
+     * in the classic concept window. The Consumer receives the concept that was double-clicked.
+     */
+    private final ObjectProperty<Consumer<ConceptFacade>> onClassicConceptWindowAction = new SimpleObjectProperty<>();
+    public Consumer<ConceptFacade> getOnClassicConceptWindowAction() { return onClassicConceptWindowAction.get(); }
+    public ObjectProperty<Consumer<ConceptFacade>> onClassicConceptWindowActionProperty() { return onClassicConceptWindowAction; }
+    public void setOnClassicConceptWindowAction(Consumer<ConceptFacade> consumer) { onClassicConceptWindowAction.set(consumer); }
 
     /**
      * Action to perform when a concept cannot be displayed in this navigator, for example when a retired

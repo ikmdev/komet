@@ -335,7 +335,7 @@ public class ConceptPatternNavController {
                 .bind(KonceptGlyphSettings.showSidePanelIdenticons().when(navigatorOnScene));
         conceptNavigatorControl.setOnAction(action -> switch (action) {
             // single selection
-            case OPEN_IN_WORKSPACE -> journalController::createConceptWindow;
+            case OPEN_IN_WORKSPACE -> this::openInWorkspace;
             case SHOW_RELATED_CONCEPTS -> {
                 // Dummy, for now just add the parents of the selected item as related content:
                 TreeItem<ConceptFacade> selectedItem = conceptNavigatorControl.getSelectionModel().getSelectedItem();
@@ -348,7 +348,7 @@ public class ConceptPatternNavController {
                 yield i -> LOG.info("Click on {}", i.description());
             }
             // multiple selection
-            case POPULATE_SELECTION -> journalController::createConceptWindow;
+            case POPULATE_SELECTION -> this::openInWorkspace;
             case SEND_TO_JOURNAL, SEND_TO_CHAPTER, COPY, SAVE_TO_FAVORITES -> _ -> {}; // TODO: Add implementation
         });
         conceptNavigatorControl.setOnKLAction((conceptFacade, windowTitle) -> {
@@ -359,6 +359,7 @@ public class ConceptPatternNavController {
         });
         conceptNavigatorControl.setOnKLConceptWindowAction(conceptFacade ->
                 journalController.newCreateStandardKLWindow(conceptFacade, StandardEditorWindows.CONCEPT_WINDOW));
+        conceptNavigatorControl.setOnClassicConceptWindowAction(journalController::createConceptWindow);
         conceptNavigatorControl.setOnConceptNavigationFailed((conceptFacade, message) -> {
             Toast toast = JournalController.toast();
             if (toast != null) {
@@ -413,6 +414,16 @@ public class ConceptPatternNavController {
         return nodePanel;
     }
 
+    /**
+     * Opens a concept in the standard KL Concept window, from the "Open in Workspace" and
+     * "Populate Selection" menu items. Deferred until the menu has closed: a window
+     * built and attached in the same frame can corrupt the app's looked-up colours (IKE-Network/ike-komet-wsr#4).
+     */
+    private void openInWorkspace(ConceptFacade concept) {
+        Platform.runLater(() ->
+                journalController.newCreateStandardKLWindow(concept, StandardEditorWindows.CONCEPT_WINDOW));
+    }
+
     private static ConceptFacade conceptOf(ConceptMatchList.Match match) {
         return EntityHandle.get(match.nid()).expectConcept();
     }
@@ -429,7 +440,7 @@ public class ConceptPatternNavController {
                 Arrays.stream(conceptNavigatorControl.getNavigator().getParentNids(match.nid())).boxed()
                         .map(nid -> (ConceptFacade) EntityHandle.get(nid).expectConcept()).toList(),
                 related -> LOG.info("Click on {}", related.description()));
-        menu.setWorkspaceMenuItemAction(_ -> journalController.createConceptWindow(concept));
+        menu.setWorkspaceMenuItemAction(_ -> openInWorkspace(concept));
         menu.setKLWindowMenuItemAction(windowTitle -> journalController.newCreateGenPurposeKLWindow(concept, windowTitle));
         menu.setKLDynamicCardMenuItemAction(windowTitle ->
                 journalController.newCreateDynamicComponentCardWindow(concept, windowTitle));

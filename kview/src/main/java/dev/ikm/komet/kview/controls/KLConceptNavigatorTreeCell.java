@@ -21,7 +21,6 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.shape.Path;
 
 import java.util.BitSet;
-import java.util.function.Consumer;
 
 import static dev.ikm.komet.kview.controls.ConceptNavigatorTreeItem.PS_STATE;
 import static dev.ikm.komet.kview.controls.KLConceptNavigatorControl.MAX_LEVEL;
@@ -120,8 +119,8 @@ public class KLConceptNavigatorTreeCell extends TreeCell<ConceptFacade> {
      * <p>The default disclosure node of the {@link TreeCell} is removed, since the
      * conceptTile provides a custom one.
      * <p>A double click event on this cell is processed passing its concept to the
-     * {@link KLConceptNavigatorControl#onActionProperty()}, while a alt + double click passes it
-     * to the {@link KLConceptNavigatorControl#onKLConceptWindowActionProperty()}.
+     * {@link KLConceptNavigatorControl#onKLConceptWindowActionProperty()}, while an alt + double click
+     * passes it to the {@link KLConceptNavigatorControl#onClassicConceptWindowActionProperty()}.
      * @param treeView the {@link KLConceptNavigatorControl} that holds this cell
      */
     public KLConceptNavigatorTreeCell(KLConceptNavigatorControl treeView) {
@@ -144,11 +143,8 @@ public class KLConceptNavigatorTreeCell extends TreeCell<ConceptFacade> {
                 if (e.isAltDown()) {
                     // Alt + double-click opens the concept in the classic concept window
                     // instead of the KL-driven general-purpose concept window.
-                    if (treeView.getOnAction() != null) {
-                        Consumer<ConceptFacade> consumer = treeView.getOnAction().apply(KLConceptNavigatorControl.CONTEXT_MENU_ACTION.OPEN_IN_WORKSPACE);
-                        if (consumer != null) {
-                            consumer.accept(getItem());
-                        }
+                    if (treeView.getOnClassicConceptWindowAction() != null) {
+                        treeView.getOnClassicConceptWindowAction().accept(getItem());
                     }
                 } else if (treeView.getOnKLConceptWindowAction() != null) {
                     treeView.getOnKLConceptWindowAction().accept(getItem());
