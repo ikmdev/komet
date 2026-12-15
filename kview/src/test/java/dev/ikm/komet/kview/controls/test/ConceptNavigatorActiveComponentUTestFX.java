@@ -46,7 +46,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * The concept navigator marks the row of its active component (the concept in the journal's focused
- * window) and draws the trail of ancestors that leads to it.
+ * window) and draws the trail of ancestors that leads to it. It also marks the concept under
+ * the pointer, and the selected one while it has focus.
  */
 @ExtendWith(ApplicationExtension.class)
 class ConceptNavigatorActiveComponentUTestFX {
@@ -55,6 +56,8 @@ class ConceptNavigatorActiveComponentUTestFX {
     private static final PseudoClass ANCESTOR_OF_ACTIVE = PseudoClass.getPseudoClass("cn-border-active");
     private static final PseudoClass SELECTION_SHOWN = PseudoClass.getPseudoClass("selection-shown");
     private static final PseudoClass ANCESTOR_OF_SELECTED = PseudoClass.getPseudoClass("cn-border-selected");
+    private static final PseudoClass LONG_HOVER = PseudoClass.getPseudoClass("cn-long-hover");
+    private static final PseudoClass ANCESTOR_OF_LONG_HOVER = PseudoClass.getPseudoClass("cn-border-long-hover");
     private static final Map<Long, String> NAMES = new HashMap<>();
 
     private FxRobot robot = new FxRobot();
@@ -166,6 +169,67 @@ class ConceptNavigatorActiveComponentUTestFX {
     }
 
     @Test
+    void aLongHoverShowsWithoutFocusAndOnlyWhileThePointerIsOnTheConcept() {
+        robot.interact(focusTaker::requestFocus);
+
+        robot.moveTo(tileOf("Acid, Hematein"));
+        waitForLongHover();
+        assertEquals(Set.of("Acid, Hematein"), namesOfTiles(LONG_HOVER, true), "the navigator has no focus");
+        assertEquals(Set.of("Phenomenon", "Medical Devices", "Hematology"), namesOfTiles(ANCESTOR_OF_LONG_HOVER, true));
+
+        robot.moveTo(tileOf("Dental"));
+        waitForLongHover();
+        assertEquals(Set.of("Dental"), namesOfTiles(LONG_HOVER, true), "the long hover follows the pointer");
+        assertEquals(Set.of("Phenomenon", "Medical Devices"), namesOfTiles(ANCESTOR_OF_LONG_HOVER, true));
+
+        robot.moveTo(focusTaker);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals(Set.of(), namesOfTiles(LONG_HOVER, true), "the pointer left the navigator");
+        assertEquals(Set.of(), namesOfTiles(ANCESTOR_OF_LONG_HOVER, true));
+    }
+
+    @Test
+    void aLongHoverGoesWithThePointerWhileTheNavigatorHasFocusToo() {
+        robot.interact(control::requestFocus);
+
+        robot.moveTo(tileOf("Dental"));
+        waitForLongHover();
+        assertEquals(Set.of("Dental"), namesOfTiles(LONG_HOVER, true));
+
+        robot.moveTo(focusTaker);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals(Set.of(), namesOfTiles(LONG_HOVER, true), "the pointer left the navigator");
+        assertEquals(Set.of(), namesOfTiles(ANCESTOR_OF_LONG_HOVER, true));
+    }
+
+    @Test
+    void aPointerThatLeavesBeforeTheActivationTimeDrawsNoLongHover() {
+        robot.moveTo(tileOf("Dental"));
+        robot.moveTo(focusTaker);
+        waitForLongHover();
+
+        assertEquals(Set.of(), namesOfTiles(LONG_HOVER, true));
+        assertEquals(Set.of(), namesOfTiles(ANCESTOR_OF_LONG_HOVER, true));
+    }
+
+    @Test
+    void theSelectedRowLongHoversOnlyWhileItsSelectionIsNotShown() {
+        robot.interact(focusTaker::requestFocus);
+        robot.interact(() -> control.getSelectionModel().select(3)); // General Hospital, under Medical Devices
+        WaitForAsyncUtils.waitForFxEvents();
+
+        robot.moveTo(tileOf("General Hospital"));
+        waitForLongHover();
+        assertEquals(Set.of("General Hospital"), namesOfTiles(LONG_HOVER, true), "nothing else marks the row");
+
+        robot.moveTo(focusTaker);
+        robot.interact(control::requestFocus);
+        robot.moveTo(tileOf("General Hospital"));
+        waitForLongHover();
+        assertEquals(Set.of(), namesOfTiles(LONG_HOVER, true), "the selection already marks the row");
+    }
+
+    @Test
     void theIdenticonsAreLeftOutOfTheRowsWhileTheControlHidesThem() {
         assertEquals(Set.of(true), identiconsShown());
 
@@ -203,6 +267,18 @@ class ConceptNavigatorActiveComponentUTestFX {
         assertEquals("Filler 0", NAMES.get(control.getSelectionModel().getSelectedItem().getValue().nid()),
                 "the selection is left alone");
         assertEquals(true, devicesItem.isExpanded(), "nothing is collapsed");
+    }
+
+    private void waitForLongHover() {
+        WaitForAsyncUtils.sleep((long) control.getActivation() + 300, TimeUnit.MILLISECONDS);
+        WaitForAsyncUtils.waitForFxEvents();
+    }
+
+    /** The label on the tile of the row that shows the given concept. */
+    private Node tileOf(String name) {
+        return robot.lookup(".concept-tile > .concept-label")
+                .match(label -> name.equals(((Label) label).getText()) && label.getParent().getParent().isVisible())
+                .query();
     }
 
     /** The names on the tiles of the rows the tree is showing. */
