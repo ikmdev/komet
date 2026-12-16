@@ -2,6 +2,7 @@
 
 <?import dev.ikm.komet.kview.controls.CountBadge?>
 <?import dev.ikm.komet.kview.controls.KLWorkspace?>
+<?import dev.ikm.komet.kview.mvvm.view.journal.JournalAccountButton?>
 <?import dev.ikm.komet.kview.mvvm.view.journal.SidebarMoreButton?>
 <?import java.lang.String?>
 <?import javafx.geometry.Insets?>
@@ -30,28 +31,43 @@
 <?import javafx.scene.control.SeparatorMenuItem?>
 <!-- The root's minimum width is computed, never its preferred width: the header (a HeaderBar) gives as its
      preferred width the width it was last laid out at, so a root no narrower than its preferred width could
-     never be narrower than it had once been. A journal opened maximized and then made smaller kept its
-     maximized layout, and its name, centred on that, stood at the window's right edge. -->
+     never be narrower than it had once been: a journal opened maximized and then made smaller kept its
+     maximized layout. -->
 <BorderPane fx:id="journalRootPane" maxHeight="-Infinity" minHeight="-Infinity" xmlns="http://javafx.com/javafx/24.0.1" xmlns:fx="http://javafx.com/fxml/1" fx:controller="dev.ikm.komet.kview.mvvm.view.journal.JournalController">
    <top>
       <!-- The journal's header. Where the platform lets a window draw into its own title bar (a stage of
            the EXTENDED style), this is the title bar, and the window's buttons sit at its end; elsewhere
-           it is a bar under the title bar. The controller's setMenuBar puts the menu bar after the icon. -->
+           it is a bar under the title bar. The controller's setMenuBar puts the menu bar after the icon.
+           The order is the same on every platform; on the Mac the menus are in the system's menu bar. -->
       <HeaderBar fx:id="journalHeaderBar" styleClass="journal-header" BorderPane.alignment="CENTER">
-         <left>
-            <HBox fx:id="headerLeftBox" styleClass="journal-header-left">
+         <center>
+            <!-- In the header's centre, at its left, because a header's left part never gets narrower: here the
+                 journal's name gives way in a narrow window, and nothing is pushed past the window's edge. -->
+            <HBox fx:id="headerLeftBox" styleClass="journal-header-left" HeaderBar.alignment="CENTER_LEFT">
                <children>
                   <ImageView fx:id="appIconView" fitHeight="18.0" fitWidth="18.0" pickOnBounds="true" preserveRatio="true" smooth="true">
                      <HBox.margin>
                         <Insets right="6.0" />
                      </HBox.margin>
                   </ImageView>
-                  <Region fx:id="headerNewDivider" styleClass="journal-header-divider">
+                  <!-- Between the menu bar, which the controller's setMenuBar puts before it, and the name. -->
+                  <Region fx:id="headerMenusDivider" managed="false" styleClass="journal-header-divider" visible="false">
                      <HBox.margin>
-                        <Insets left="8.0" right="10.0" />
+                        <Insets left="6.0" right="8.0" />
                      </HBox.margin>
                   </Region>
-                  <Button fx:id="addButton" mnemonicParsing="false" onAction="#popupAddContextMenu" styleClass="journal-new-button" text="New">
+                  <!-- The partner control of a journal with a body goes after the name. -->
+                  <HBox fx:id="journalNameBox" styleClass="journal-header-name">
+                     <children>
+                        <TextField fx:id="journalNameField" promptText="Journal name" styleClass="journal-name-field" />
+                     </children>
+                  </HBox>
+                  <Region fx:id="headerNameDivider" styleClass="journal-header-divider">
+                     <HBox.margin>
+                        <Insets left="6.0" right="12.0" />
+                     </HBox.margin>
+                  </Region>
+                  <Button fx:id="addButton" minWidth="-Infinity" mnemonicParsing="false" onAction="#popupAddContextMenu" styleClass="journal-new-button" text="New">
                      <graphic>
                         <Region>
                            <styleClass>
@@ -81,16 +97,6 @@
                   </Button>
                </children>
             </HBox>
-         </left>
-         <center>
-            <!-- No wider than its content, so the header centres it on the whole window rather than on
-                 the space the two sides leave. The partner control of a journal with a body goes after
-                 the name. -->
-            <HBox fx:id="journalNameBox" maxWidth="-Infinity" styleClass="journal-header-center">
-               <children>
-                  <TextField fx:id="journalNameField" promptText="Journal name" styleClass="journal-name-field" />
-               </children>
-            </HBox>
          </center>
          <right>
             <HBox fx:id="headerRightBox" styleClass="journal-header-right">
@@ -106,7 +112,25 @@
                         </MenuButton>
                      </children>
                   </StackPane>
-                  <!-- Sets the journal's own control apart from the window's buttons after it; shown only
+                  <!-- What is the application's, set apart from the journal's own Coordinates. -->
+                  <Region styleClass="journal-header-divider">
+                     <HBox.margin>
+                        <Insets left="2.0" right="2.0" />
+                     </HBox.margin>
+                  </Region>
+                  <Button fx:id="settingsButton" contentDisplay="GRAPHIC_ONLY" mnemonicParsing="false" onAction="#openSettings" styleClass="journal-settings-button" text="Settings">
+                     <graphic>
+                        <Region>
+                           <styleClass>
+                              <String fx:value="icon" />
+                              <String fx:value="settings" />
+                           </styleClass>
+                        </Region>
+                     </graphic>
+                     <tooltip><Tooltip text="Settings" /></tooltip>
+                  </Button>
+                  <JournalAccountButton fx:id="accountButton" />
+                  <!-- Sets the header's controls apart from the window's buttons after them; shown only
                        where the window has buttons at this end of the header. -->
                   <Region fx:id="headerWindowButtonsDivider" styleClass="journal-header-divider">
                      <HBox.margin>
@@ -248,28 +272,6 @@
                   </StackPane>
                </graphic>
                <tooltip><Tooltip text="Windows" /></tooltip>
-            </ToggleButton>
-            <ToggleButton fx:id="settingsToggleButton" mnemonicParsing="false" onAction="#openSettings" text="ToggleButton">
-               <graphic>
-                  <Region prefHeight="200.0" prefWidth="200.0">
-                     <styleClass>
-                        <String fx:value="icon" />
-                        <String fx:value="settings" />
-                     </styleClass>
-                  </Region>
-               </graphic>
-               <tooltip><Tooltip text="Settings" /></tooltip>
-            </ToggleButton>
-            <ToggleButton mnemonicParsing="false" text="ToggleButton" toggleGroup="$sidebarToggleGroup">
-               <graphic>
-                  <Region prefHeight="200.0" prefWidth="200.0">
-                     <styleClass>
-                        <String fx:value="icon" />
-                        <String fx:value="avatar" />
-                     </styleClass>
-                  </Region>
-               </graphic>
-               <tooltip><Tooltip text="Profile" /></tooltip>
             </ToggleButton>
             <ToggleButton fx:id="trashToggleButton" mnemonicParsing="false" text="ToggleButton" toggleGroup="$sidebarToggleGroup">
                <graphic>

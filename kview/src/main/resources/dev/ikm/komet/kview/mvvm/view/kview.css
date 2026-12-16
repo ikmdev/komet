@@ -10712,7 +10712,7 @@ Styling a context menu for kview ui/ux controls
  *                                                                               *
  *********************************************************************************/
 
-/* The header: the application icon, the menu bar and New; the journal's name; the coordinates. */
+/* The header: the application icon, the menus, the journal's name and New; the coordinates, Settings and the account. */
 .journal-header {
     -fx-background-color: -Grey-1;
     -fx-border-color: transparent transparent -Grey-4 transparent;
@@ -10728,8 +10728,8 @@ Styling a context menu for kview ui/ux controls
     -fx-padding: 0 0 0 10;
 }
 
-.journal-header-center {
-    -fx-alignment: center;
+.journal-header-name {
+    -fx-alignment: center-left;
     -fx-spacing: 6;
 }
 
@@ -10835,11 +10835,10 @@ Styling a context menu for kview ui/ux controls
     -fx-highlight-text-fill: -Grey-12;
     -fx-font-family: "Noto Sans SemiBold";
     -fx-font-size: 14px;
-    -fx-alignment: center;
+    -fx-alignment: center-left;
     -fx-padding: 0 8 0 8;
-    -fx-min-width: 120;
-    -fx-pref-width: 220;
-    -fx-max-width: 220;
+    -fx-min-width: 40;
+    -fx-max-width: 320; /* as wide as the name up to here, which the controller sees to */
     -fx-min-height: 28;
     -fx-pref-height: 28;
     -fx-max-height: 28;
@@ -10907,6 +10906,108 @@ Styling a context menu for kview ui/ux controls
 .journal-header .coordinate.menu-button:filter-set,
 .journal-header .coordinate.override.menu-button {
     -fx-background-color: #ff9100;
+}
+
+/* Settings and the account: plates as large as the coordinates'. */
+.journal-header .journal-settings-button,
+.journal-header .journal-account-button {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 5;
+    -fx-padding: 0;
+    -fx-min-width: 28;
+    -fx-pref-width: 28;
+    -fx-max-width: 28;
+    -fx-min-height: 28;
+    -fx-pref-height: 28;
+    -fx-max-height: 28;
+}
+
+.journal-header .journal-settings-button:hover {
+    -fx-background-color: -Grey-3;
+}
+
+.journal-header .journal-settings-button:armed {
+    -fx-background-color: -Grey-4;
+}
+
+.journal-header .journal-settings-button .icon {
+    -fx-background-color: -Grey-10;
+    -fx-min-width: 18;
+    -fx-pref-width: 18;
+    -fx-max-width: 18;
+    -fx-min-height: 18;
+    -fx-pref-height: 18;
+    -fx-max-height: 18;
+}
+
+/* The account button: a 24px disc in the window blue, in the 28px plate of its neighbours. */
+.journal-header .journal-account-button {
+    -fx-background-color: transparent, -Secondary-06;
+    -fx-background-insets: 0, 2;
+    -fx-background-radius: 14, 12;
+    -fx-text-fill: -Grey-White;
+    -fx-font-family: "Noto Sans SemiBold";
+    -fx-font-size: 11px;
+}
+
+.journal-header .journal-account-button:hover {
+    -fx-background-color: -Secondary-02, -Secondary-06;
+}
+
+.journal-header .journal-account-button:armed {
+    -fx-background-color: -Secondary-03, -Secondary-06;
+}
+
+.journal-header .journal-settings-button:focus-visible,
+.journal-header .journal-account-button:focus-visible {
+    -fx-border-color: #8AB4F8;
+    -fx-border-width: 2;
+    -fx-border-radius: 5;
+}
+
+.journal-header .journal-account-button:focus-visible {
+    -fx-border-radius: 14;
+}
+
+/* The card the account button opens: the author's disc, name in full, and what the author is for. */
+.journal-account-card {
+    -fx-alignment: center-left;
+    -fx-spacing: 12;
+    -fx-background-color: -Grey-White;
+    -fx-background-radius: 8;
+    -fx-border-color: -Grey-4;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-padding: 12 16 12 12;
+    -fx-effect: dropshadow(gaussian, rgba(33, 36, 48, 0.2), 22, 0, 0, 8);
+}
+
+.journal-account-card .journal-account-disc {
+    -fx-alignment: center;
+    -fx-background-color: -Secondary-06;
+    -fx-background-radius: 16;
+    -fx-text-fill: -Grey-White;
+    -fx-font-family: "Noto Sans SemiBold";
+    -fx-font-size: 12px;
+    -fx-min-width: 32;
+    -fx-pref-width: 32;
+    -fx-max-width: 32;
+    -fx-min-height: 32;
+    -fx-pref-height: 32;
+    -fx-max-height: 32;
+}
+
+.journal-account-card .journal-account-name {
+    -fx-text-fill: -Grey-12;
+    -fx-font-family: "Noto Sans SemiBold";
+    -fx-font-size: 13px;
+}
+
+.journal-account-card .journal-account-caption {
+    -fx-text-fill: -Grey-9;
+    -fx-font-family: "Noto Sans";
+    -fx-font-size: 11px;
 }
 
 /* The bar of icons: a light rail of 40px plates, the open tray's plate tinted in the window blue. */

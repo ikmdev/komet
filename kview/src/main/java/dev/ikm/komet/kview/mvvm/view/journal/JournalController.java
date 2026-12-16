@@ -198,6 +198,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
 import javafx.animation.PauseTransition;
+import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.css.PseudoClass;
@@ -240,6 +241,7 @@ import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.text.Text;
 import javafx.scene.shape.SVGPath;
 import javafx.stage.Stage;
 import javafx.stage.WindowEvent;
@@ -276,6 +278,9 @@ public class JournalController {
 
     /** The height of the journal header, and of the window buttons at its end when it is the title bar. */
     private static final double JOURNAL_HEADER_HEIGHT = 40;
+
+    /** The room the caret takes past the end of the journal's name in its field. */
+    private static final double NAME_CARET_ROOM = 4;
 
     @FXML
     private SeparatorMenuItem addContextMenuSeparator;
@@ -327,7 +332,7 @@ public class JournalController {
     @FXML
     private HeaderBar journalHeaderBar;
 
-    /** The header's leading group: the application icon, the menu bar, then New. */
+    /** The header's leading group: the application icon, the menus, the journal's name, then New. */
     @FXML
     private HBox headerLeftBox;
 
@@ -335,19 +340,30 @@ public class JournalController {
     @FXML
     private ImageView appIconView;
 
-    /** The rule between the menu bar and New; there only while a menu bar is drawn in the header. */
+    /** The rule between the menu bar and the journal's name; there only while a menu bar is drawn in the header. */
     @FXML
-    private Region headerNewDivider;
+    private Region headerMenusDivider;
 
-    /** The header's centre: the journal's name, then the partner control of a journal with a body. */
+    /** The rule between the journal's name and New. */
+    @FXML
+    private Region headerNameDivider;
+
+    /** The journal's name in the header, then the partner control of a journal with a body. */
     @FXML
     private HBox journalNameBox;
 
-    /** The header's trailing group: the coordinate button, then the rule before the window's buttons. */
+    /** The header's trailing group: the coordinate button, Settings, the account, then the rule before the window's buttons. */
     @FXML
     private HBox headerRightBox;
 
-    /** The rule that sets the coordinate button apart from the window's own buttons after it. */
+    /** The header's account button: the author who is signed in. */
+    @FXML
+    private JournalAccountButton accountButton;
+
+    /** Keeps the account button on the author of this journal's changes; released at shutdown. */
+    private Subscription accountSubscription;
+
+    /** The rule that sets the header's controls apart from the window's own buttons after them. */
     @FXML
     private Region headerWindowButtonsDivider;
 
@@ -399,9 +415,6 @@ public class JournalController {
 
     @FXML
     private ToggleButton progressToggleButton;
-
-    @FXML
-    private ToggleButton settingsToggleButton;
 
     @FXML
     private ToggleButton nextGenSearchToggleButton;
@@ -710,6 +723,7 @@ public class JournalController {
         });
 
         setupJournalHeader();
+        setupAccountButton();
         setupJournalNameEditor();
         journalWindows.addListener((ListChangeListener<ChapterKlWindow<Pane>>) change -> {
             while (change.next()) {
@@ -1325,15 +1339,13 @@ public class JournalController {
         Objects.requireNonNull(menuBar, "menuBar cannot be null");
         headerLeftBox.getChildren().removeIf(MenuBar.class::isInstance);
         menuBar.getStyleClass().add("journal-menu-bar");
+        menuBar.setMinWidth(Region.USE_PREF_SIZE);       // in a narrow window the journal's name gives way instead
         // A menu bar flush with the window's top edge: its clicks are its own, not the title bar's.
         HeaderBar.setDragType(menuBar, HeaderDragType.NONE);
-        headerLeftBox.getChildren().add(headerLeftBox.getChildren().indexOf(headerNewDivider), menuBar);
+        headerLeftBox.getChildren().add(headerLeftBox.getChildren().indexOf(headerMenusDivider), menuBar);
         // A menu bar the platform shows outside the window is laid out with no width here.
-        // Nor is the rule there without New after it (a journal with a body has none).
-        final var inWindow = javafx.beans.binding.Bindings.createBooleanBinding(
-                () -> menuBar.getWidth() > 0 && addButton.isVisible(), menuBar.widthProperty(), addButton.visibleProperty());
-        headerNewDivider.visibleProperty().bind(inWindow);
-        headerNewDivider.managedProperty().bind(inWindow);
+        headerMenusDivider.visibleProperty().bind(menuBar.widthProperty().greaterThan(0));
+        headerMenusDivider.managedProperty().bind(menuBar.widthProperty().greaterThan(0));
     }
 
     /**
@@ -1363,6 +1375,26 @@ public class JournalController {
         headerWindowButtonsDivider.managedProperty().bind(buttonsAtEnd);
     }
 
+    /** Makes the name's field as wide as the name in it, so that what is after it in the header follows the name. */
+    private void fitJournalNameFieldToName() {
+        final Text name = new Text();
+        name.fontProperty().bind(journalNameField.fontProperty());
+        name.textProperty().bind(Bindings.when(journalNameField.textProperty().isEmpty())
+                .then(journalNameField.promptTextProperty())
+                .otherwise(journalNameField.textProperty()));
+        journalNameField.prefWidthProperty().bind(Bindings.createDoubleBinding(() -> {
+            final Insets insets = journalNameField.getInsets();
+            return Math.ceil(name.getLayoutBounds().getWidth()) + insets.getLeft() + insets.getRight() + NAME_CARET_ROOM;
+        }, name.layoutBoundsProperty(), journalNameField.insetsProperty()));
+    }
+
+    /** Shows the author of this journal's changes on the header's account button. */
+    private void setupAccountButton() {
+        accountSubscription = windowView.editCoordinate().authorForChangesProperty().subscribe(author ->
+                accountButton.setAuthorName(
+                        windowView.calculator().getPreferredDescriptionTextWithFallbackOrNid(author.nid())));
+    }
+
     /** Sets the header up as a bar under a title bar; {@link #useHeaderAsTitleBar} makes it the title bar. */
     private void setupJournalHeader() {
         // The gaps between the header's controls move the window, as a title bar's blank parts do; the
@@ -1375,6 +1407,18 @@ public class JournalController {
         appIconView.setManaged(false);
         headerWindowButtonsDivider.setVisible(false);
         headerWindowButtonsDivider.setManaged(false);
+
+        fitJournalNameFieldToName();
+        // No rule after the name where there is no New after it (a journal with a body has none).
+        headerNameDivider.visibleProperty().bind(addButton.visibleProperty());
+        headerNameDivider.managedProperty().bind(addButton.visibleProperty());
+
+        // A window focuses its first control when it opens, which here is the name: it would open being edited.
+        journalRootPane.sceneProperty().subscribe(scene -> {
+            if (scene != null) {
+                journalRootPane.requestFocus();
+            }
+        });
     }
 
     /**
@@ -2037,18 +2081,10 @@ public class JournalController {
         return FXMLMvvmLoader.make(config);
     }
 
-    public ToggleButton getSettingsToggleButton() {
-        return settingsToggleButton;
-    }
-
-    /**
-     * Opens the app-wide Settings dialog from the sidebar gear. The gear is a toggle only for
-     * its sidebar styling; it is released once the dialog closes rather than staying selected.
-     */
+    /** Opens the app-wide Settings dialog. */
     @FXML
     private void openSettings() {
-        SettingsDialog.show(settingsToggleButton.getScene().getWindow());
-        settingsToggleButton.setSelected(false);
+        SettingsDialog.show(journalRootPane.getScene().getWindow());
     }
 
     /**
@@ -2114,7 +2150,11 @@ public class JournalController {
             partnershipsChanged();
         }
 
-        // The journal's name outlives this window; stop the header following it.
+        // The journal's view and its name outlive this window; stop the header following them.
+        if (accountSubscription != null) {
+            accountSubscription.unsubscribe();
+            accountSubscription = null;
+        }
         if (journalNameSubscription != null) {
             journalNameSubscription.unsubscribe();
             journalNameSubscription = null;
