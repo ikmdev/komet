@@ -15,8 +15,23 @@
     -fx-background-color: transparent;
 }
 
+/* The scroll bars stay out of sight until the pointer is used over the workspace (:pointer-active, set
+   by KLWorkspaceSkin). They then show dimmed, and in full while the pointer is on one or drags it. */
 .workspace > .scroll-pane > .scroll-bar {
     -fx-background-color: transparent;
+    -fx-opacity: 0;
+    transition: -fx-opacity 0.4s;
+}
+
+.workspace > .scroll-pane:pointer-active > .scroll-bar {
+    -fx-opacity: 0.5;
+    transition: -fx-opacity 0.15s;
+}
+
+.workspace > .scroll-pane > .scroll-bar:hover,
+.workspace > .scroll-pane > .scroll-bar:pressed {
+    -fx-opacity: 1;
+    transition: -fx-opacity 0.15s;
 }
 
 .workspace > .scroll-pane > .scroll-bar:vertical {

@@ -24,11 +24,13 @@ import dev.ikm.komet.kview.klwindows.ChapterKlWindow;
 import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
+import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
 import javafx.beans.InvalidationListener;
 import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import javafx.collections.WeakListChangeListener;
+import javafx.css.PseudoClass;
 import javafx.event.EventHandler;
 import javafx.geometry.BoundingBox;
 import javafx.geometry.Bounds;
@@ -37,9 +39,11 @@ import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SkinBase;
+import javafx.scene.input.InputEvent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.input.ScrollEvent;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.StackPane;
@@ -88,6 +92,8 @@ import static dev.ikm.komet.layout_engine.window.WindowSupport.cleanupWindowSupp
  *       or as a LINE if the horizontal gap is narrower).</li>
  *   <li><strong>Panning:</strong> Enables the user to pan the workspace by holding the {@code Control} key
  *       and dragging, with visual cues (open/closed hand cursors) to enhance interaction feedback.</li>
+ *   <li><strong>Scroll Bars On Demand:</strong> Shows the desktop's scroll bars only while the pointer is
+ *       moving over the workspace, or is on one of them.</li>
  *   <li><strong>Dynamic Window Management:</strong> Listens for additions and removals of
  *       {@link ChapterKlWindow} objects in the workspace and updates the desktop pane accordingly.</li>
  *   <li><strong>Window Support:</strong> Integrates {@link WindowSupport} to make each
@@ -146,6 +152,17 @@ public class KLWorkspaceSkin extends SkinBase<KLWorkspace> {
     private static final String WINDOW_TARGET_POSITION_KEY = "windowTargetPosition";
 
     /**
+     * Set on the desktop's scroll pane while the pointer is in use over the workspace. The stylesheet
+     * shows the scroll bars, dimmed, in this state; a scroll bar under the pointer shows in full.
+     */
+    private static final PseudoClass POINTER_ACTIVE = PseudoClass.getPseudoClass("pointer-active");
+
+    /**
+     * How long the pointer has to rest before the scroll bars fade out.
+     */
+    private static final Duration POINTER_IDLE_DELAY = Duration.seconds(1.5);
+
+    /**
      * The pane that holds all {@link ChapterKlWindow} nodes within the workspace.
      * This pane is scrollable through a {@link ScrollPane}.
      */
@@ -155,6 +172,11 @@ public class KLWorkspaceSkin extends SkinBase<KLWorkspace> {
      * The {@link ScrollPane} that allows panning around the {@code desktopPane}.
      */
     private final ScrollPane desktopScrollPane;
+
+    /**
+     * Removes the handlers that show and hide the desktop's scroll bars.
+     */
+    private final Subscription scrollBarVisibilitySubscription;
 
     /**
      * The current list of {@link ChapterKlWindow} instances from the {@link KLWorkspace}.
@@ -253,6 +275,8 @@ public class KLWorkspaceSkin extends SkinBase<KLWorkspace> {
         // Setup panning handlers and store subscription for cleanup
         Subscription panningSubscription = configurePanningHandlers(workspace);
         workspace.getProperties().put(PANNING_SUBSCRIPTION_KEY, panningSubscription);
+
+        this.scrollBarVisibilitySubscription = configureScrollBarVisibility(workspace);
 
         configureDragDropHandlers(workspace);
 
@@ -388,6 +412,45 @@ public class KLWorkspaceSkin extends SkinBase<KLWorkspace> {
         });
 
         return Subscription.combine(panningSubscriptions.toArray(Subscription[]::new));
+    }
+
+    // =========================================================================
+    //                                SCROLL BARS
+    // =========================================================================
+
+    /**
+     * Keeps {@link #POINTER_ACTIVE} set on the desktop's scroll pane while the pointer moves, drags or
+     * scrolls over the workspace, and clears it when the pointer rests or leaves. These are event
+     * filters, since the windows on the desktop consume mouse events of their own.
+     *
+     * @param workspace the {@link KLWorkspace} whose pointer activity is followed
+     * @return A subscription that can be used to clean up the handlers
+     */
+    private Subscription configureScrollBarVisibility(KLWorkspace workspace) {
+        final PauseTransition idleTimer = new PauseTransition(POINTER_IDLE_DELAY);
+        idleTimer.setOnFinished(_ -> desktopScrollPane.pseudoClassStateChanged(POINTER_ACTIVE, false));
+
+        final EventHandler<InputEvent> activityFilter = _ -> {
+            desktopScrollPane.pseudoClassStateChanged(POINTER_ACTIVE, true);
+            idleTimer.playFromStart();
+        };
+        final EventHandler<MouseEvent> exitHandler = _ -> {
+            idleTimer.stop();
+            desktopScrollPane.pseudoClassStateChanged(POINTER_ACTIVE, false);
+        };
+
+        workspace.addEventFilter(MouseEvent.MOUSE_MOVED, activityFilter);
+        workspace.addEventFilter(MouseEvent.MOUSE_DRAGGED, activityFilter);
+        workspace.addEventFilter(ScrollEvent.SCROLL, activityFilter);
+        workspace.addEventHandler(MouseEvent.MOUSE_EXITED, exitHandler);
+
+        return () -> {
+            idleTimer.stop();
+            workspace.removeEventFilter(MouseEvent.MOUSE_MOVED, activityFilter);
+            workspace.removeEventFilter(MouseEvent.MOUSE_DRAGGED, activityFilter);
+            workspace.removeEventFilter(ScrollEvent.SCROLL, activityFilter);
+            workspace.removeEventHandler(MouseEvent.MOUSE_EXITED, exitHandler);
+        };
     }
 
     // =========================================================================
@@ -1631,6 +1694,7 @@ public class KLWorkspaceSkin extends SkinBase<KLWorkspace> {
             // Clean up size change subscription
             cleanupSubscription(DESKTOP_RESIZE_SUBSCRIPTION_KEY);
             cleanupSubscription(PANNING_SUBSCRIPTION_KEY);
+            scrollBarVisibilitySubscription.unsubscribe();
 
             getSkinnable().setOnDragOver(null);
             getSkinnable().setOnDragExited(null);
