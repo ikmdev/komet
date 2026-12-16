@@ -383,6 +383,7 @@ public class KonceptBadge extends HBox {
         // A hidden identicon is unmanaged too, so it leaves no gap ahead of the name.
         this.identicon.visibleProperty().bind(showIdenticon);
         this.identicon.managedProperty().bind(showIdenticon);
+        identiconMuted.subscribe(muted -> Identicon.setMuted(identicon, muted));
 
         this.nameNode.textNode().getStyleClass().add(StyleClasses.KONCEPT_LABEL.toString());
         applyNameFont();
@@ -1622,4 +1623,15 @@ public class KonceptBadge extends HBox {
     public final BooleanProperty showIdenticonProperty() { return showIdenticon; }
     public final boolean isShowIdenticon() { return showIdenticon.get(); }
     public final void setShowIdenticon(boolean value) { showIdenticon.set(value); }
+
+    // -- identicon muted
+    /**
+     * Whether this badge's identicon is muted: faded and desaturated ({@link Identicon#setMuted}).
+     * Presentation only: a list of badges binds this so that only the hovered and the selected
+     * row's identicons are in full colour. Off by default. The drag glyph is never muted.
+     */
+    private final BooleanProperty identiconMuted = new SimpleBooleanProperty(this, "identiconMuted", false);
+    public final BooleanProperty identiconMutedProperty() { return identiconMuted; }
+    public final boolean isIdenticonMuted() { return identiconMuted.get(); }
+    public final void setIdenticonMuted(boolean value) { identiconMuted.set(value); }
 }

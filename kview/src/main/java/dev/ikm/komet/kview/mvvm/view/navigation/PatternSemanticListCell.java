@@ -13,7 +13,7 @@ import javafx.scene.Node;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
-import javafx.scene.image.Image;
+import javafx.scene.control.ListView;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.Dragboard;
 import javafx.scene.input.TransferMode;
@@ -40,6 +40,10 @@ public class PatternSemanticListCell extends ListCell<Object> {
     private HBox hbox;
     private Label label;
     private SemanticTooltip tooltip;
+    private final ImageView identicon = new ImageView();
+
+    /** Whether the list the cell is in has focus. */
+    private boolean listFocused;
 
     private EntityHandle currentEntityHandle;
     private String currentSemanticTitle;
@@ -78,6 +82,24 @@ public class PatternSemanticListCell extends ListCell<Object> {
         hbox.getChildren().add(stackPane);
         stackPane.getStyleClass().add("pattern-instance-hover-icon");
         label.getStyleClass().add("pattern-instance");
+
+        identicon.setFitWidth(16);
+        identicon.setFitHeight(16);
+        hoverProperty().subscribe(this::updateIdenticonEmphasis);
+        selectedProperty().subscribe(this::updateIdenticonEmphasis);
+        listViewProperty().flatMap(ListView::focusedProperty).orElse(false).subscribe(focused -> {
+            listFocused = focused;
+            updateIdenticonEmphasis();
+        });
+    }
+
+    /**
+     * As in the concept navigator: the identicon is in full colour on the hovered row, and on the
+     * selected row while its list has focus; muted on the others. Every pattern has a list of its
+     * own, so without the focus each would keep a row standing out.
+     */
+    private void updateIdenticonEmphasis() {
+        Identicon.setMuted(identicon, !(isHover() || (isSelected() && listFocused)));
     }
 
     @Override
@@ -97,11 +119,8 @@ public class PatternSemanticListCell extends ListCell<Object> {
                 label.setText(currentSemanticTitle);
 
                 currentEntityHandle.ifPresent(entity -> {
-                    Image identicon = Identicon.generateIdenticonImage(entity.publicId());
-                    ImageView imageView = new ImageView(identicon);
-                    imageView.setFitWidth(16);
-                    imageView.setFitHeight(16);
-                    label.setGraphic(imageView);
+                    identicon.setImage(Identicon.generateIdenticonImage(entity.publicId()));
+                    label.setGraphic(identicon);
                 });
 
                 setGraphic(hbox);

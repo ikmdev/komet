@@ -190,6 +190,11 @@ public class PatternNavEntryController {
         // The identicon follows the side panel's setting, for as long as the row is shown.
         patternBadge.showIdenticonProperty().bind(
                 KonceptGlyphSettings.showSidePanelIdenticons().when(KonceptGlyphSettings.liveFor(patternBadge)));
+        // As in the concept navigator: in full colour on the hovered card and on the clicked one,
+        // which a click on its title row focuses, and muted on the others.
+        semanticElementHBox.setOnMousePressed(_ -> mainVBox.requestFocus());
+        patternBadge.identiconMutedProperty().bind(
+                patternEntryHBox.hoverProperty().or(mainVBox.focusedProperty()).not());
         // Sized to this row rather than the badge's inline default, which is scaled for sitting
         // beside body text and renders far too small in a navigation list. The badge sets its
         // fonts in code, so the stylesheet's root size cannot reach it: the row follows the text

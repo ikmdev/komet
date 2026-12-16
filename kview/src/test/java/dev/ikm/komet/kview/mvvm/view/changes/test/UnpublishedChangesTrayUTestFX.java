@@ -15,6 +15,7 @@
  */
 package dev.ikm.komet.kview.mvvm.view.changes.test;
 
+import dev.ikm.komet.framework.controls.KonceptBadge;
 import dev.ikm.komet.framework.view.ObservableViewNoOverride;
 import dev.ikm.komet.framework.view.ViewProperties;
 import dev.ikm.komet.kview.mvvm.view.changes.UnpublishedChangesController;
@@ -47,6 +48,7 @@ import dev.ikm.tinkar.terms.State;
 import javafx.application.Platform;
 import javafx.css.PseudoClass;
 import javafx.fxml.FXMLLoader;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
@@ -68,6 +70,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.testfx.api.FxRobot;
 import org.testfx.api.FxToolkit;
 import org.testfx.framework.junit5.ApplicationExtension;
 import org.testfx.util.WaitForAsyncUtils;
@@ -528,5 +531,45 @@ class UnpublishedChangesTrayUTestFX {
         assertFalse(onFx(() -> section(Reach.LOCAL).isExpanded()), "folded by the person, and still folded");
         assertTrue(onFx(() -> section(Reach.UBIQUITOUS).isExpanded()));
         assertEquals(2, onFx(() -> section(Reach.LOCAL).getValue().changes().size()), "the folded section has the new change");
+    }
+
+    @Test
+    @DisplayName("A row's identicon is muted at rest, and in full colour while the row is hovered or selected")
+    void identiconsComeToLifeOnTheHoveredAndTheSelectedRow() throws Exception {
+        await("the tray's path", () -> path().getValue() != null);
+        Transaction transaction = transaction("two components");
+        long one = newConcept(transaction, ONE_MODULE, KernelConcept.DEVELOPMENT_PATH);
+        long another = newConcept(transaction, ONE_MODULE, KernelConcept.DEVELOPMENT_PATH);
+        await("both changes to be listed", () -> controller.changeCountProperty().get() == 2);
+        FxRobot robot = new FxRobot();
+
+        robot.moveTo(path());
+        assertEquals(List.of(true, true), List.of(isMuted(one), isMuted(another)), "at rest");
+
+        robot.moveTo(badge(one));
+        assertEquals(List.of(false, true), List.of(isMuted(one), isMuted(another)), "one is hovered");
+
+        robot.clickOn(badge(one)).moveTo(badge(another));
+        assertEquals(List.of(false, false), List.of(isMuted(one), isMuted(another)), "one is selected, the other hovered");
+
+        robot.moveTo(path());
+        assertEquals(List.of(false, true), List.of(isMuted(one), isMuted(another)), "one is selected");
+    }
+
+    /** The badge on a component's heading. */
+    private KonceptBadge badge(long nid) throws Exception {
+        return onFx(() -> {
+            tray.applyCss();
+            tray.layout();
+            return tray.lookupAll(".tree-cell").stream().map(node -> (TreeCell<?>) node)
+                    .filter(cell -> cell.getItem() instanceof UnpublishedGroup group && group.nid() == nid)
+                    .map(cell -> (KonceptBadge) cell.lookup(".koncept-chip")).findFirst().orElseThrow();
+        });
+    }
+
+    /** Whether the identicon drawn on a component's heading is faded and desaturated. */
+    private boolean isMuted(long nid) throws Exception {
+        Node identicon = badge(nid).lookup(".koncept-identicon");
+        return onFx(() -> identicon.getOpacity() < 1 && identicon.getEffect() != null);
     }
 }

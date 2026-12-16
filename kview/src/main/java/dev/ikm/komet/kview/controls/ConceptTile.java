@@ -18,7 +18,6 @@ import javafx.geometry.Insets;
 import javafx.geometry.Point2D;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
-import javafx.scene.effect.ColorAdjust;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
@@ -66,9 +65,6 @@ public class ConceptTile extends HBox {
     private static final PseudoClass ACTIVE_COMPONENT_PSEUDO_CLASS = PseudoClass.getPseudoClass("active-component");
     /** Side of the row's identicon, in pixels. */
     private static final double IDENTICON_SIZE = 16;
-    /** How far a resting row's identicon is faded, so a tree of them stays quieter than the journal's windows. */
-    private static final double MUTED_IDENTICON_OPACITY = 0.5;
-    private static final double MUTED_IDENTICON_SATURATION = -0.7;
     public static final PseudoClass DRAG_SELECTED_PSEUDO_CLASS = PseudoClass.getPseudoClass("drag-selected");
 
     private final KLConceptNavigatorTreeCell cell;
@@ -357,8 +353,7 @@ public class ConceptTile extends HBox {
                 && activeComponent.nid() == treeItem.getValue().nid();
         pseudoClassStateChanged(ACTIVE_COMPONENT_PSEUDO_CLASS, active);
         boolean emphasized = hovered || (selected && navigatorFocused) || active;
-        identicon.setOpacity(emphasized ? 1 : MUTED_IDENTICON_OPACITY);
-        identicon.setEffect(emphasized ? null : new ColorAdjust(0, MUTED_IDENTICON_SATURATION, 0, 0));
+        Identicon.setMuted(identicon, !emphasized);
     }
 
     void updateTooltip() {

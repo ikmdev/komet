@@ -23,6 +23,7 @@ import dev.ikm.tinkar.common.id.PublicId;
 import dev.ikm.tinkar.common.id.PublicIds;
 import javafx.application.Platform;
 import javafx.scene.Group;
+import javafx.scene.effect.ColorAdjust;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.image.PixelFormat;
@@ -43,6 +44,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class Identicon {
+
+    /** How far a muted identicon is faded, so a list of them stays quieter than the journal's windows. */
+    private static final double MUTED_OPACITY = 0.5;
+    private static final double MUTED_SATURATION = -0.7;
 
     /**
      * The LifeHash variant every identicon is rendered with. {@code DETAILED} runs a 32×32 cell
@@ -151,6 +156,18 @@ public class Identicon {
     https://github.com/davidhampgonsalves/Contact-Identicons
 
      */
+
+    /**
+     * Shows an identicon muted (faded and desaturated) or in full colour. The side panels mute the
+     * identicons of their resting rows, and bring the hovered and the selected row's to life.
+     *
+     * @param identicon the view showing the identicon
+     * @param muted     whether the identicon is muted
+     */
+    public static void setMuted(ImageView identicon, boolean muted) {
+        identicon.setOpacity(muted ? MUTED_OPACITY : 1);
+        identicon.setEffect(muted ? new ColorAdjust(0, MUTED_SATURATION, 0, 0) : null);
+    }
 
     public static ImageView generateIdenticon(PublicId publicId, int image_width, int image_height) {
 

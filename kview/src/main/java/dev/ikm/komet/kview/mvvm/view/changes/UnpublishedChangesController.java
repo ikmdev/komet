@@ -1162,6 +1162,8 @@ public class UnpublishedChangesController {
                 // The identicon follows the side panel's setting, for as long as the row is shown.
                 badge.showIdenticonProperty().bind(
                         KonceptGlyphSettings.showSidePanelIdenticons().when(KonceptGlyphSettings.liveFor(badge)));
+                // As in the concept navigator: in full colour on the hovered and the selected row only.
+                badge.identiconMutedProperty().bind(hoverProperty().or(selectedProperty()).not());
                 badgeNid = nid;
                 if (text.getChildren().isEmpty()) {
                     text.getChildren().addAll(badge, subtitle);
