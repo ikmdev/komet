@@ -158,6 +158,30 @@ class JournalHeaderUTestFX {
     }
 
     @Test
+    void theHeaderCastsAShadowOntoEverythingUnderIt(FxRobot robot) {
+        Region header = get("journalHeaderBar");
+        Region shadow = (Region) root.lookup(".journal-header-shadow");
+        Region workspaceShadow = (Region) root.lookup(".workspace-header-shadow");
+        Region workspace = get("workspace");
+        capture(robot, "journal-header-shadow.png");
+
+        assertEquals(header.getHeight(), shadow.getLayoutY(), TOLERANCE, "right under the header");
+        assertEquals(root.getWidth(), shadow.getWidth(), TOLERANCE, "across the whole window");
+        assertEquals(8, shadow.getHeight(), TOLERANCE);
+        assertTrue(shadow.getViewOrder() < -1000, "over the maximized assistant");
+        assertTrue(shadow.isMouseTransparent());
+
+        assertEquals(workspace.localToScene(0, 0), workspaceShadow.localToScene(0, 0), "from the workspace's top");
+        assertEquals(workspace.getWidth(), workspaceShadow.getWidth(), TOLERANCE);
+        assertEquals(13, workspaceShadow.getHeight(), TOLERANCE, "deeper onto the workspace");
+        assertTrue(workspaceShadow.isMouseTransparent());
+
+        robot.interact(() -> stage.setWidth(NARROW));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals(root.getWidth(), shadow.getWidth(), TOLERANCE, "the shadow follows the window's width");
+    }
+
+    @Test
     void theAccountButtonOpensAndClosesTheAuthorsCard(FxRobot robot) {
         JournalAccountButton account = get("accountButton");
         assertEquals("KU", account.getText());

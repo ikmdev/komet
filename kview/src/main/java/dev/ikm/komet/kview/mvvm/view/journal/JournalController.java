@@ -1413,12 +1413,33 @@ public class JournalController {
         headerNameDivider.visibleProperty().bind(addButton.visibleProperty());
         headerNameDivider.managedProperty().bind(addButton.visibleProperty());
 
+        addHeaderShadow();
+
         // A window focuses its first control when it opens, which here is the name: it would open being edited.
         journalRootPane.sceneProperty().subscribe(scene -> {
             if (scene != null) {
                 journalRootPane.requestFocus();
             }
         });
+    }
+
+    /**
+     * Adds the shadow the header casts onto everything under it: the sidebar, the trays, the workspace and
+     * the assistant, docked or maximized. One strip across the window, out of the root's layout and over all
+     * of them. The workspace lies a level lower, and adds its own part to the shadow, in the FXML.
+     */
+    private void addHeaderShadow() {
+        Region shadow = new Region();
+        shadow.getStyleClass().add("journal-header-shadow");
+        shadow.setMouseTransparent(true);
+        shadow.setManaged(false);
+        shadow.layoutYProperty().bind(journalHeaderBar.heightProperty());
+        shadow.prefWidthProperty().bind(journalRootPane.widthProperty());
+        // With no parent to lay it out, the strip takes its preferred size itself: its width is the
+        // window's, its height the stylesheet's.
+        shadow.prefWidthProperty().subscribe(shadow::autosize);
+        shadow.prefHeightProperty().subscribe(shadow::autosize);
+        journalRootPane.getChildren().add(shadow);
     }
 
     /**

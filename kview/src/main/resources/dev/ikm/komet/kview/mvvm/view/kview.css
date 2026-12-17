@@ -10243,6 +10243,24 @@ Styling a context menu for kview ui/ux controls
     -fx-pref-width: 13;
 }
 
+/* The header is over all three levels, and casts the one-step shadow onto whatever is under it: one strip
+   across the window, drawn over everything there, the maximized assistant (view order -1000) included. */
+.journal-header-shadow {
+    -fx-background-color: linear-gradient(to bottom, rgba(33, 36, 48, 0.09) 0%, rgba(33, 36, 48, 0.03) 38%, rgba(33, 36, 48, 0) 100%);
+    -fx-pref-height: 8;
+    -fx-view-order: -1001;
+}
+
+/* The workspace lies two steps under the header. This strip is what the two-step shadow has over the
+   one-step shadow already there: the two together look as the sidebar's does on the workspace. */
+.workspace-header-shadow {
+    -fx-background-color: linear-gradient(to bottom, rgba(33, 36, 48, 0.055) 0%, rgba(33, 36, 48, 0.056) 23%, rgba(33, 36, 48, 0.032) 38%, rgba(33, 36, 48, 0.031) 62%, rgba(33, 36, 48, 0) 100%);
+    -fx-min-height: 13;
+    -fx-pref-height: 13;
+    -fx-max-height: 13;
+    -fx-view-order: -1;
+}
+
 .journal-windows-panel {
     -fx-background-color: -Grey-White;
     -fx-border-color: -Grey-4;

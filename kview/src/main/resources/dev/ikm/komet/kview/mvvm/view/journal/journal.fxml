@@ -155,6 +155,9 @@
                         <StackPane fx:id="journalBodyStack">
                            <children>
                               <KLWorkspace fx:id="workspace" focusTraversable="true" />
+                              <!-- The workspace's own part of the header's shadow; the stylesheet keeps it
+                                   over whatever is put on the workspace or in its place. -->
+                              <Region mouseTransparent="true" styleClass="workspace-header-shadow" StackPane.alignment="TOP_CENTER" />
                            </children>
                         </StackPane>
                      </center>
