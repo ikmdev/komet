@@ -253,10 +253,14 @@ class DiTreeDefinitionPeekUTestFX {
     void menuFromAChipInsideADefinitionKeepsItOpen() throws Exception {
         robot.moveTo(chip("Concept A"));
         awaitPopovers(1);
-        moveIntoPopover(chip("Concept B"));
+        // Chip B is looked up once, while A's definition is the only one open. B's own definition
+        // shows B again, as its root chip, so a lookup by name after it has opened can give that
+        // chip instead: one in another popover, which the pointer would have to travel to.
+        Node chipB = chip("Concept B");
+        moveIntoPopover(chipB);
 
         // Chip B's own definition may have opened by now; the press closes it either way.
-        rightClickOn(chip("Concept B"));
+        rightClickOn(chipB);
         awaitMenu(true);
         awaitPopovers(1);
 
