@@ -52,7 +52,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ExtendWith(ApplicationExtension.class)
 class SidebarMoreButtonUTestFX {
 
-    private static final double TOLERANCE = 0.01;
+    /**
+     * How far a text size may be from the one its em value asks for. JavaFX keeps a size given in em
+     * to a tenth of a pixel, so it is exact only where the default text is the 12px the sizes were
+     * written for, and up to 0.05px off elsewhere (the default is 13px on macOS).
+     */
+    private static final double TOLERANCE = 0.051;
 
     private SidebarMoreButton more;
     private ToggleButton navigator;

@@ -82,9 +82,11 @@ class SearchResultCardUTestFX {
     @BeforeEach
     void showCards() throws Exception {
         FxToolkit.setupStage(stage -> {
+            // The first two descriptions fit on one line at any platform's default text size (12px on
+            // Windows, 13px on macOS), and the third wraps at any of them.
             openCard = conceptCard("<B>Testahead</B> HCG Urine <B>Test</B> Strip 25 <B>Tests</B>", false,
                     "<B>Testahead</B> HCG Urine <B>Test</B> Strip 25 <B>Tests</B>",
-                    "HCG pregnancy <B>test</B> strip, urine, box of 25 <B>tests</B>",
+                    "HCG pregnancy <B>test</B> strip, box of 25 <B>tests</B>",
                     "A rapid <B>test</B> for human chorionic gonadotropin in urine, sold as strips in a box of 25 <B>tests</B>");
             JFXNode<Pane, SortResultConceptEntryController> closedCard = conceptCard(
                     "<B>TestPlugCRF</B> CRF-<B>TEST</B>", false, "<B>TestPlugCRF</B> CRF-<B>TEST</B>");
