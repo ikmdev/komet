@@ -633,11 +633,18 @@ public interface ObservableEntityHandle {
      * @throws RuntimeException if not called on JavaFX application thread
      */
     static ObservableEntityHandle get(long nid) {
+        Entity<?> stored = dev.ikm.tinkar.entity.EntityHandle.get(nid).orNull();
+        if (stored == null) {
+            return absent();
+        }
         try {
-            ObservableEntity<?> entity = ObservableEntity.packagePrivateGet(nid);
+            ObservableEntity<?> entity = ObservableEntity.packagePrivateGet(stored);
             return entity != null ? of(entity) : absent();
         } catch (RuntimeException e) {
-            // Entity not found or thread check failed
+            // The entity is stored, so this is a failure to wrap it, not an absence: say what it was,
+            // or the caller reports an entity "absent" that the store holds.
+            org.slf4j.LoggerFactory.getLogger(ObservableEntityHandle.class)
+                    .warn("Could not make the observable of stored entity {}", nid, e);
             return absent();
         }
     }

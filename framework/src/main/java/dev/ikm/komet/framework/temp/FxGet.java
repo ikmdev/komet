@@ -15,6 +15,9 @@
  */
 package dev.ikm.komet.framework.temp;
 
+import java.util.Map;
+import java.util.LinkedHashMap;
+import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.collections.ObservableMap;
@@ -64,21 +67,42 @@ public class FxGet {
         return NAVIGATION_OPTIONS;
     }
 
+    /**
+     * The stamp paths, keyed by path concept and name.
+     *
+     * <p>On the JavaFX application thread this is the shared map, which the navigators listen to.
+     * Elsewhere (a menu built by a background task, say) it is a copy the caller may read: the
+     * shared map is filled and changed only on the JavaFX thread, since filling it there wakes its
+     * listeners, which rebuild views that only that thread may touch.</p>
+     *
+     * @param viewCalculator the view calculator that names the paths
+     * @return the paths
+     */
     public static ObservableMap<PublicIdStringKey, StampPathImmutable> pathCoordinates(ViewCalculator viewCalculator) {
-        if (PATHS.isEmpty()) {
-            //TODO add commit listener, and update when new semantic or a commit.
-            addPaths(viewCalculator);
+        if (Platform.isFxApplicationThread()) {
+            if (PATHS.isEmpty()) {
+                //TODO add commit listener, and update when new semantic or a commit.
+                PATHS.putAll(paths(viewCalculator));
+            }
+            return PATHS;
         }
-        return PATHS;
+        Map<PublicIdStringKey, StampPathImmutable> paths = paths(viewCalculator);
+        Platform.runLater(() -> {
+            if (PATHS.isEmpty()) {
+                PATHS.putAll(paths);
+            }
+        });
+        return FXCollections.unmodifiableObservableMap(FXCollections.observableMap(paths));
     }
 
-    private static void addPaths(ViewCalculator viewCalculator) {
-
+    private static Map<PublicIdStringKey, StampPathImmutable> paths(ViewCalculator viewCalculator) {
+        Map<PublicIdStringKey, StampPathImmutable> paths = new LinkedHashMap<>();
         PathService.get().getPaths().forEach(stampPathImmutable -> {
             String pathDescription = viewCalculator.getPreferredDescriptionTextOrNid(stampPathImmutable.pathConceptNid());
             PublicIdStringKey pathKey = new PublicIdStringKey(stampPathImmutable.pathConcept().publicId(), pathDescription);
-            PATHS.put(pathKey, stampPathImmutable);
+            paths.put(pathKey, stampPathImmutable);
         });
+        return paths;
     }
 
 }
