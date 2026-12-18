@@ -147,6 +147,9 @@ public class ConceptTile extends HBox {
             }
         };
         Tooltip.install(treePane, treeTooltip);
+        // The row has a tooltip too, and of two nested nodes the outer one's tooltip wins: a pointer
+        // move over this button stops here, so that the button's own tooltip is the one that shows.
+        treePane.addEventHandler(MouseEvent.MOUSE_MOVED, MouseEvent::consume);
         treePane.addEventFilter(MouseEvent.MOUSE_PRESSED, e -> {
             if (e.getButton() == MouseButton.PRIMARY) {
                 getConcept().setHighlighted(false);
@@ -185,7 +188,8 @@ public class ConceptTile extends HBox {
         getChildren().addAll(disclosurePane, identicon, ellipse, conceptLabel, spacer, selectPane, treePane);
         getStyleClass().add("concept-tile");
 
-        conceptNavigatorTooltip = new ConceptNavigatorTooltip(conceptLabel, treeView.activationProperty());
+        // On the whole row, not only on its text.
+        conceptNavigatorTooltip = new ConceptNavigatorTooltip(this, treeView.activationProperty());
 
         selectPane.addEventFilter(MouseEvent.MOUSE_PRESSED, e -> {
             e.consume();

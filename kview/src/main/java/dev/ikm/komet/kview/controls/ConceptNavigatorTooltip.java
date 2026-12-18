@@ -27,26 +27,26 @@ import static dev.ikm.komet.kview.controls.ConceptTile.DEFINED_PSEUDO_CLASS;
  * {@link ConceptNavigatorTreeItem#definedProperty() defined or primitive} concept.
  * <p>The tooltip is shown with the delay set in {@link KLConceptNavigatorControl#activationProperty()}, and its hidden
  * immediately after the mouse exits the associated node.
- * <p>For instance, this can be used to create a tooltip and installed into a label node:
- * <pre>  Label conceptLabel = new Label(entity.description());
- * ConceptNavigatorTooltip conceptNavigatorTooltip = new ConceptNavigatorTooltip(conceptLabel, new SimpleDoubleProperty(500));
+ * <p>The associated node is the whole {@link ConceptTile}, so the tooltip shows wherever the pointer rests on the
+ * row, and it is placed below that node:
+ * <pre>  ConceptNavigatorTooltip conceptNavigatorTooltip = new ConceptNavigatorTooltip(conceptTile, new SimpleDoubleProperty(500));
  * </pre>
  */
 public class ConceptNavigatorTooltip extends Tooltip {
 
-    private final Node parent;
+    private final Node node;
     private final Label typeTooltipLabel;
     private final String tooltipStylesheet = ConceptNavigatorTooltip.class.getResource("concept-navigator.css").toExternalForm();
     private final ResourceBundle resources = ResourceBundle.getBundle("dev.ikm.komet.kview.controls.concept-navigator");
 
     /**
      * <p>Creates a new custom tooltip for an associated JavaFX node, with a given delay
-     * @param node the JavaFX node that will be associated with this tooltip
+     * @param node the JavaFX node that will be associated with this tooltip, and below which it is shown
      * @param delayProperty the {@link DoubleProperty} that specifies the delay between the mouse entering the associated
      *                      node and when this tooltip will be shown
      */
     public ConceptNavigatorTooltip(Node node, DoubleProperty delayProperty) {
-        this.parent = Objects.requireNonNull(node).getParent();
+        this.node = Objects.requireNonNull(node);
 
         Region ellipse = new Region();
         ellipse.getStyleClass().add("tooltip-ellipse");
@@ -88,7 +88,7 @@ public class ConceptNavigatorTooltip extends Tooltip {
      */
     @Override
     protected void show() {
-        final Bounds bounds = parent.localToScreen(parent.getBoundsInLocal());
+        final Bounds bounds = node.localToScreen(node.getBoundsInLocal());
         Point2D anchor = new Point2D(bounds.getMinX() + 18, bounds.getMaxY());
         setAnchorX(anchor.getX());
         setAnchorY(anchor.getY());
