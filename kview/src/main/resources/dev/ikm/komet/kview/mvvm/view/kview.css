@@ -3180,8 +3180,15 @@ Timeline Year line segment (will overlay change circles)
     -fx-background-color: -Grey-White;
 }
 
+/* The field's middle is level with the tray's minimize button. */
 .next-gen-search-main-container > .search-header {
-    -fx-padding: 12 14 0 14;
+    -fx-padding: 9 14 0 14;
+}
+
+/* The field stops short of the tray's top right corner, which the tray's minimize button takes while
+   the pointer is over the tray. The room is kept all the time, so the field does not jump. */
+.next-gen-search-main-container > .search-header > .search-box {
+    -fx-padding: 0 32 0 0;
 }
 
 /* The search field. Its magnifier is laid over its left end, and the divider and the filter glyph
@@ -10243,6 +10250,58 @@ Styling a context menu for kview ui/ux controls
     -fx-pref-width: 13;
 }
 
+/* A sidebar panel's minimize button: the line of a title bar's minimize button, in the panel's top
+   right corner. It is there only while the pointer is over the panel, and has no plate until the
+   pointer is on the button itself. */
+.panel-minimize-button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 4;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+    -fx-min-width: 26;
+    -fx-pref-width: 26;
+    -fx-max-width: 26;
+    -fx-min-height: 26;
+    -fx-pref-height: 26;
+    -fx-max-height: 26;
+    -fx-opacity: 0;
+    transition: -fx-opacity 0.15s;
+}
+
+/* The corner of the top tray that the column lays the tray's minimize button in. Its padding is how
+   far the button is from the tray's top, level with a tray's first row, and from the tray's right
+   edge, in line with its content. */
+.journal-tray-column > .tray-minimize-corner {
+    -fx-padding: 11 14 0 0;
+}
+
+.panel-minimize-button:shown {
+    -fx-opacity: 1;
+}
+
+.panel-minimize-button:hover {
+    -fx-background-color: -Grey-3;
+}
+
+.panel-minimize-button:pressed {
+    -fx-background-color: -Grey-4;
+}
+
+.panel-minimize-button > .icon {
+    -fx-background-color: -Grey-8;
+    -fx-background-radius: 1;
+    -fx-min-width: 10;
+    -fx-pref-width: 10;
+    -fx-max-width: 10;
+    -fx-min-height: 1.5;
+    -fx-pref-height: 1.5;
+    -fx-max-height: 1.5;
+}
+
+.panel-minimize-button:hover > .icon {
+    -fx-background-color: -Grey-12;
+}
+
 /* The header is over all three levels, and casts the one-step shadow onto whatever is under it: one strip
    across the window, drawn over everything there, the maximized assistant (view order -1000) included. */
 .journal-header-shadow {
@@ -10279,6 +10338,12 @@ Styling a context menu for kview ui/ux controls
     -fx-max-height: 40;
     -fx-border-color: -Grey-3;
     -fx-border-width: 0 0 1 0;
+}
+
+/* The header's buttons stand closer together than its other parts. */
+.journal-windows-panel > .header > .header-buttons {
+    -fx-alignment: center;
+    -fx-spacing: 2;
 }
 
 .journal-windows-panel > .header > .title-label {

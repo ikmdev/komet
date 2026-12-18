@@ -719,6 +719,9 @@ public class JournalController {
 
             // the Windows panel under the tray is as wide as the tray
             followTopTrayWidth(newValue);
+
+            // the tray has a minimize button in its corner while the pointer is over it
+            trayColumn.setTopMinimizable(takesMinimizeButton(newValue));
         });
 
         setupJournalHeader();
@@ -2354,8 +2357,10 @@ public class JournalController {
         windowsPanel.setOnCloseKind(item -> closeWindows(window -> describeWindow(window).kind().equals(item.kind())));
         windowsPanel.setOnCloseAll(() -> closeWindows(window -> true));
         windowsPanel.setOnPanTo(this::panJournalTo);
+        windowsPanel.setOnMinimize(() -> windowsToggleButton.setSelected(false));
 
         trayColumn = new JournalTrayColumn();
+        trayColumn.setOnMinimizeTop(() -> sidebarToggleGroup.selectToggle(null));
         BorderPane trayHolder = (BorderPane) trayPaneContainer.getParent();
         trayHolder.setLeft(trayColumn);
         trayColumn.setTop(trayPaneContainer);
@@ -2637,6 +2642,17 @@ public class JournalController {
             }
         }
         closing.forEach(ChapterKlWindow::close);
+    }
+
+    /**
+     * Says whether the tray a sidebar toggle opens takes the column's minimize button. The reasoner's
+     * tray does not: it has a close button of its own in that corner. Nor do the legacy trays behind
+     * More, which are left as they were.
+     */
+    private boolean takesMinimizeButton(Toggle selected) {
+        return getCurrentSideBarSelection(selected) != null
+                && selected != nextGenReasonerToggleButton
+                && selected != moreToggleButton;
     }
 
     /**

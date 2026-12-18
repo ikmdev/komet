@@ -19,8 +19,10 @@ import dev.ikm.komet.kview.mvvm.view.journal.JournalTrayColumn;
 import dev.ikm.komet.kview.mvvm.view.journal.JournalWindowItem;
 import dev.ikm.komet.kview.mvvm.view.journal.JournalWindowItem.Glyph;
 import dev.ikm.komet.kview.mvvm.view.journal.JournalWindowsPanel;
+import dev.ikm.komet.kview.mvvm.view.journal.PanelMinimizeButton;
 import javafx.css.PseudoClass;
 import javafx.geometry.BoundingBox;
+import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -416,6 +418,90 @@ class JournalWindowsPanelUTestFX {
         assertFalse(edgeShadow.isVisible());
         assertFalse(castShadow.isVisible());
         assertTrue(sidebarShadow.isVisible());
+    }
+
+    @Test
+    void aPanelsMinimizeButtonIsThereOnlyWhileThePointerIsOverThePanel(FxRobot robot) {
+        List<String> minimized = new ArrayList<>();
+        Region tray = new Region();
+        tray.setPrefWidth(TRAY_WIDTH);
+        tray.setStyle("-fx-background-color: white;");
+        robot.interact(() -> {
+            trays.getChildren().add(tray);
+            column.setTopPanelWidth(TRAY_WIDTH);
+            column.setBottomOpen(true);
+            column.setOnMinimizeTop(() -> minimized.add("tray"));
+            panel.setOnMinimize(() -> minimized.add("windows"));
+        });
+        WaitForAsyncUtils.waitForFxEvents();
+        PanelMinimizeButton trayButton = (PanelMinimizeButton) column.lookup("#trayMinimizeButton");
+        Node trayCorner = column.lookup(".tray-minimize-corner");
+        PanelMinimizeButton panelButton = (PanelMinimizeButton) panel.lookup("#journalWindowsMinimize");
+
+        // A tray that takes no button has none, wherever the pointer is.
+        robot.moveTo(tray);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertFalse(trayCorner.isVisible());
+
+        // The pointer over the workspace: neither panel shows its button.
+        robot.interact(() -> column.setTopMinimizable(true));
+        robot.moveTo(root.getCenter());
+        robot.sleep(400);
+        assertTrue(trayCorner.isVisible());
+        assertFalse(trayButton.isShown());
+        assertFalse(panelButton.isShown());
+        assertEquals(0, trayButton.getOpacity(), 0.01);
+        assertEquals(0, panelButton.getOpacity(), 0.01);
+
+        // Over the tray: its button comes up in its top right corner, and the Windows panel's does not.
+        robot.moveTo(tray);
+        robot.sleep(400);
+        FxService.serviceContext().getCaptureSupport().saveImage(robot.capture(root).getImage(),
+                Path.of("target", "journal-panel-minimize-tray.png"));
+        assertTrue(trayButton.isShown());
+        assertFalse(panelButton.isShown());
+        assertEquals(1, trayButton.getOpacity(), 0.01);
+        assertEquals(0, panelButton.getOpacity(), 0.01);
+        // The stylesheet puts it 11 down from the tray's top and 14 in from its right edge.
+        Bounds inColumn = column.sceneToLocal(trayButton.localToScene(trayButton.getBoundsInLocal()));
+        assertEquals(TRAY_WIDTH - 14, inColumn.getMaxX(), TOLERANCE);
+        assertEquals(11, inColumn.getMinY(), TOLERANCE);
+        assertEquals(26, trayButton.getWidth(), TOLERANCE);
+
+        // On the button itself, which lies over the tray, it stays; a press asks to minimize the tray.
+        robot.moveTo(trayButton);
+        robot.sleep(400);
+        FxService.serviceContext().getCaptureSupport().saveImage(robot.capture(root).getImage(),
+                Path.of("target", "journal-panel-minimize-tray-pointed.png"));
+        assertTrue(trayButton.isShown());
+        robot.clickOn(trayButton);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals(List.of("tray"), minimized);
+
+        // Over the Windows panel: its own button, at the end of its header, and the tray's goes.
+        robot.moveTo(panel);
+        robot.sleep(400);
+        FxService.serviceContext().getCaptureSupport().saveImage(robot.capture(root).getImage(),
+                Path.of("target", "journal-panel-minimize-windows.png"));
+        assertTrue(panelButton.isShown());
+        assertFalse(trayButton.isShown());
+        assertEquals(1, panelButton.getOpacity(), 0.01);
+        assertEquals(0, trayButton.getOpacity(), 0.01);
+        Node more = panel.lookup("#journalWindowsMore");
+        assertEquals(more.getBoundsInParent().getMaxX() + 2, panelButton.getBoundsInParent().getMinX(), TOLERANCE,
+                "after the header's More button");
+        robot.clickOn(panelButton);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals(List.of("tray", "windows"), minimized);
+
+        // A tray part of the way in, too narrow to hold the button: there is none, so it cannot lie
+        // over the sidebar.
+        robot.interact(() -> {
+            column.setTopPanelWidth(0);
+            tray.setPrefWidth(30);
+        });
+        WaitForAsyncUtils.waitForFxEvents();
+        assertFalse(trayCorner.isVisible());
     }
 
     private Node row(String title) {

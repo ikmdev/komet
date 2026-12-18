@@ -21,10 +21,12 @@ import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleDoubleProperty;
 import javafx.beans.property.SimpleObjectProperty;
+import javafx.beans.value.ObservableValue;
 import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.input.MouseButton;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -43,6 +45,10 @@ import java.util.List;
  * panel asks to be; while a top tray is open the bottom panel takes that tray's width
  * ({@link #topPanelWidthProperty()}), so the two line up.
  * <p>
+ * While the pointer is over the top tray, the column lays a {@link PanelMinimizeButton minimize
+ * button} over the tray's top right corner, if the tray {@link #topMinimizableProperty() takes one};
+ * the bottom panel has its own.
+ * <p>
  * The column draws the shadows that show which of the journal's three levels is over which: the
  * sidebar on top, then the column, then the workspace. Each is a strip the pointer goes through.
  * While anything is open, the sidebar's shadow falls onto the column's left edge, laid over whatever
@@ -59,6 +65,14 @@ public class JournalTrayColumn extends Region {
     private final Region edgeShadow = new Region();
     private final Region castShadow = new Region();
     private final Region sidebarShadow = new Region();
+    private final PanelMinimizeButton topMinimizeButton = new PanelMinimizeButton();
+    /**
+     * Holds the top tray's minimize button. Its padding, from the stylesheet, is how far the button
+     * is in from the tray's corner.
+     */
+    private final StackPane topMinimizeCorner = new StackPane(topMinimizeButton);
+    /** Whether the pointer is over whatever fills the top slot. */
+    private final ObservableValue<Boolean> topHovered;
     private double dragStartY;
     private double dragStartHeight;
 
@@ -100,6 +114,22 @@ public class JournalTrayColumn extends Region {
         sidebarShadow.getStyleClass().add("sidebar-cast-shadow");
         sidebarShadow.setMouseTransparent(true);
 
+        topHovered = top.flatMap(Region::hoverProperty).orElse(false);
+        topMinimizeButton.setId("trayMinimizeButton");
+        topMinimizeCorner.getStyleClass().add("tray-minimize-corner");
+        // Only the button takes the pointer: the tray under the rest of the corner is still reached.
+        topMinimizeCorner.setPickOnBounds(false);
+        topMinimizeCorner.setVisible(false);
+        topMinimizeButton.setOnAction(_ -> {
+            if (getOnMinimizeTop() != null) {
+                getOnMinimizeTop().run();
+            }
+        });
+        // The button lies over the tray, not in it, so the pointer on the button is off the tray.
+        topHovered.subscribe(this::updateTopMinimizeButtonShown);
+        topMinimizeButton.hoverProperty().subscribe(this::updateTopMinimizeButtonShown);
+        topMinimizable.subscribe(this::requestLayout);
+
         top.subscribe(this::updateChildren);
         bottom.subscribe(this::updateChildren);
         bottomOpen.subscribe(this::updateBottomVisibility);
@@ -126,6 +156,7 @@ public class JournalTrayColumn extends Region {
         if (getBottom() != null) {
             nodes.add(getBottom());
         }
+        nodes.add(topMinimizeCorner);
         // The shadows of an open column come last, so they lie over the panels.
         nodes.add(edgeShadow);
         nodes.add(castShadow);
@@ -138,6 +169,11 @@ public class JournalTrayColumn extends Region {
             getBottom().setVisible(isBottomOpen());
         }
         requestLayout();
+    }
+
+    /** The top tray's minimize button is there while the pointer is over the tray or over the button. */
+    private void updateTopMinimizeButtonShown() {
+        topMinimizeButton.setShown(topHovered.getValue() || topMinimizeButton.isHover());
     }
 
     /** The width the top slot takes now: nothing while no tray is open, part of a tray while it slides. */
@@ -200,6 +236,17 @@ public class JournalTrayColumn extends Region {
             getBottom().resizeRelocate(0, height - bottomHeight, width, bottomHeight);
         }
 
+        // The top tray's minimize button lies over the tray's top right corner, as far in as the
+        // stylesheet's padding puts it. It is left out while a tray sliding in or out is too narrow to
+        // hold it, where it would lie over the sidebar.
+        double cornerWidth = snapSizeX(topMinimizeCorner.prefWidth(-1));
+        boolean minimizable = isTopMinimizable() && topWidth >= cornerWidth;
+        topMinimizeCorner.setVisible(minimizable);
+        if (minimizable) {
+            topMinimizeCorner.resizeRelocate(topWidth - cornerWidth, 0, cornerWidth,
+                    snapSizeY(topMinimizeCorner.prefHeight(-1)));
+        }
+
         // The shadows run the column's whole height. The sidebar's onto the workspace is there until the
         // column is wide enough to cover all of it.
         double sidebarShadowWidth = snapSizeX(sidebarShadow.prefWidth(-1));
@@ -229,6 +276,24 @@ public class JournalTrayColumn extends Region {
     public ObjectProperty<Region> topProperty() { return top; }
     public Region getTop() { return top.get(); }
     public void setTop(Region value) { top.set(value); }
+
+    // -- top minimizable
+    /**
+     * Whether the tray open in the top slot takes the column's minimize button, which lies over the
+     * tray's top right corner while the pointer is over the tray. A tray that has a close button of
+     * its own takes none.
+     */
+    private final BooleanProperty topMinimizable = new SimpleBooleanProperty(this, "topMinimizable", false);
+    public BooleanProperty topMinimizableProperty() { return topMinimizable; }
+    public boolean isTopMinimizable() { return topMinimizable.get(); }
+    public void setTopMinimizable(boolean value) { topMinimizable.set(value); }
+
+    // -- on minimize top
+    /** What a press on the top tray's minimize button does. */
+    private final ObjectProperty<Runnable> onMinimizeTop = new SimpleObjectProperty<>(this, "onMinimizeTop");
+    public ObjectProperty<Runnable> onMinimizeTopProperty() { return onMinimizeTop; }
+    public Runnable getOnMinimizeTop() { return onMinimizeTop.get(); }
+    public void setOnMinimizeTop(Runnable value) { onMinimizeTop.set(value); }
 
     // -- bottom
     /** The panel of the bottom slot. */

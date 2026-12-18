@@ -108,7 +108,20 @@ public class JournalWindowsPanel extends VBox {
         more.setId("journalWindowsMore");
         more.setOnAction(actionEvent -> panelMenu.show(more, Side.BOTTOM, 0, 2));
 
-        HBox header = new HBox(title, countLabel, spacer, more);
+        // The panel's minimize button is there only while the pointer is over the panel.
+        PanelMinimizeButton minimize = new PanelMinimizeButton();
+        minimize.setId("journalWindowsMinimize");
+        minimize.shownProperty().bind(hoverProperty());
+        minimize.setOnAction(_ -> {
+            if (getOnMinimize() != null) {
+                getOnMinimize().run();
+            }
+        });
+
+        // The header's buttons are a group of their own, spaced by the stylesheet.
+        HBox headerButtons = new HBox(more, minimize);
+        headerButtons.getStyleClass().add("header-buttons");
+        HBox header = new HBox(title, countLabel, spacer, headerButtons);
         header.getStyleClass().add("header");
 
         list.getStyleClass().add("window-list");
@@ -337,6 +350,13 @@ public class JournalWindowsPanel extends VBox {
     public ObjectProperty<Runnable> onCloseAllProperty() { return onCloseAll; }
     public Runnable getOnCloseAll() { return onCloseAll.get(); }
     public void setOnCloseAll(Runnable value) { onCloseAll.set(value); }
+
+    // -- on minimize
+    /** What a press on the panel's minimize button does: the journal closes the panel. */
+    private final ObjectProperty<Runnable> onMinimize = new SimpleObjectProperty<>(this, "onMinimize");
+    public ObjectProperty<Runnable> onMinimizeProperty() { return onMinimize; }
+    public Runnable getOnMinimize() { return onMinimize.get(); }
+    public void setOnMinimize(Runnable value) { onMinimize.set(value); }
 
     // -- on pan to
     /**
