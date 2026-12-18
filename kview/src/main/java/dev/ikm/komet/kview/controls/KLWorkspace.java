@@ -24,8 +24,10 @@ import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.css.*;
+import javafx.scene.Node;
 import javafx.scene.control.Control;
 import javafx.scene.control.Skin;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Pane;
 
 import java.util.ArrayList;
@@ -166,6 +168,23 @@ public class KLWorkspace extends Control {
 
     private void initialize() {
         getStyleClass().add(DEFAULT_STYLE_CLASS);
+    }
+
+    /**
+     * Whether a mouse click on the workspace is a deliberate click on an empty area of its desktop: pressed
+     * and released there, with no drag in between.
+     * <p>
+     * Where the mouse was released is not enough to tell. JavaFX also sends a click when a drag ends on
+     * another node than it began on, to the closest parent of the two, so a drag of a scroll bar or of a
+     * window that is let go over the desktop arrives as a click as well.
+     *
+     * @param mouseEvent a {@link MouseEvent#MOUSE_CLICKED} event that reached the workspace
+     * @return true if an empty area of the desktop was clicked
+     */
+    public static boolean isEmptyAreaClick(MouseEvent mouseEvent) {
+        return mouseEvent.isStillSincePress()
+                && mouseEvent.getTarget() instanceof Node target
+                && target.getStyleClass().contains(DESKTOP_PANE_STYLE_CLASS);
     }
 
     // -----------------------------------------------------------------------------------------

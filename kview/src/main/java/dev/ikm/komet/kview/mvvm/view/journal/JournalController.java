@@ -21,7 +21,6 @@ import static dev.ikm.komet.framework.dnd.KometClipboard.MULTI_PARENT_GRAPH_DRAG
 import static dev.ikm.komet.framework.events.appevents.ProgressEvent.SUMMON;
 import static dev.ikm.komet.kview.klwindows.EntityKlWindowFactory.Registry.createFacadeForEntity;
 import static dev.ikm.komet.kview.controls.KLConceptNavigatorTreeCell.CONCEPT_NAVIGATOR_DRAG_FORMAT;
-import static dev.ikm.komet.kview.controls.KLWorkspace.DESKTOP_PANE_STYLE_CLASS;
 import static dev.ikm.komet.kview.controls.KometIcon.IconValue.KL_EDITABLE_VIEW;
 import static dev.ikm.komet.kview.events.EventTopics.JOURNAL_TOPIC;
 import static dev.ikm.komet.kview.events.JournalTileEvent.UPDATE_JOURNAL_TILE;
@@ -1472,9 +1471,7 @@ public class JournalController {
     }
 
     private void onMouseClickedOnDesktopSurfacePane(MouseEvent mouseEvent) {
-        final Node intersectedNode = mouseEvent.getPickResult().getIntersectedNode();
-        if (intersectedNode.getStyleClass().contains(DESKTOP_PANE_STYLE_CLASS)) {
-            // We are indeed just clicking on the background and none of its children
+        if (KLWorkspace.isEmptyAreaClick(mouseEvent)) {
             collapseTrayPanes();
         }
     }
