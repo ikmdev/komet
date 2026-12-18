@@ -10227,11 +10227,6 @@ Styling a context menu for kview ui/ux controls
     -fx-max-height: 7;
 }
 
-.journal-tray-column > .tray-split-divider:hover,
-.journal-tray-column > .tray-split-divider:pressed {
-    -fx-background-color: -Grey-4, -Secondary-02;
-}
-
 /* The shadows that show which of the journal's three levels is over which: the sidebar on top, then
    the column of trays, then the workspace. The bar of icons, a white tray and the workspace are too
    close in tone for the hairlines between them to part them. A level casts the one-step shadow onto
