@@ -12,6 +12,7 @@ import dev.ikm.tinkar.common.service.ServiceKeys;
 import dev.ikm.tinkar.common.service.ServiceProperties;
 import dev.ikm.tinkar.coordinate.Coordinates;
 import dev.ikm.tinkar.entity.load.LoadEntitiesFromProtobufFile;
+import javafx.css.PseudoClass;
 import javafx.geometry.Bounds;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -39,6 +40,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -136,9 +138,25 @@ class ConceptNavigatorTopUTestFX {
 
         robot.interact(() -> {
             bar.setFilterText("Identifier source: SCTID");
-            bar.setCountText("368 597\nconcepts");
+            bar.setCountText("368 597 concepts");
         });
         capture("concept-navigator-top-filtered");
+
+        // The filter bar is a second bar under the field: at the same inset, as wide and as tall.
+        Node filterBar = robot.lookup(".filter-pill").query();
+        Bounds barBounds = filterBar.localToScene(filterBar.getBoundsInLocal());
+        assertEquals(fieldBounds.getMinX(), barBounds.getMinX(), 0.5);
+        assertEquals(fieldBounds.getMaxX(), barBounds.getMaxX(), 0.5);
+        assertEquals(fieldBounds.getHeight(), barBounds.getHeight(), 0.5);
+
+        // Text in the field tints it, so a search is seen to be on over the green filter bar.
+        PseudoClass hasText = PseudoClass.getPseudoClass("has-text");
+        assertFalse(field.getPseudoClassStates().contains(hasText));
+        robot.interact(() -> field.setText("influenza"));
+        assertTrue(field.getPseudoClassStates().contains(hasText));
+        capture("concept-navigator-top-searching");
+        robot.interact(field::clear);
+        assertFalse(field.getPseudoClassStates().contains(hasText));
     }
 
     @Test

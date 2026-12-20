@@ -27,6 +27,13 @@
     -fx-highlight-text-fill: white;
 }
 
+/* A field that holds text is tinted blue: what is typed narrows what shows under it, as the green
+   filter bar under the field does, and the two are seen to be on together. */
+.search-control > .text-field:has-text {
+    -fx-background-color: #D6E6FF;
+    -fx-border-color: #5896F6;
+}
+
 .search-control > .text-field:focused {
     -fx-border-color: #4A7AD2;
 }

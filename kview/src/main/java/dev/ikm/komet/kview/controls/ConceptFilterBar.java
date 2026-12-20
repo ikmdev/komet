@@ -18,24 +18,31 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.Rectangle;
 
 import java.util.ResourceBundle;
 
 /**
- * The "Show" row of the concept navigator, between the search box and the tree: a pill that names
- * the filter narrowing the tree ("All concepts" when there is none) and opens the picker that
- * sets it, a cross on the pill that clears the filter, and the number of concepts that match.
- * While a filter is set it also carries a Tree | List switch, which asks for the matching
- * concepts as a flat list in place of the tree.
- * At its right end is the Follow window switch, which is not about the filter: it asks for the tree
- * to go to the concept of the journal's focused window. It leaves the row while the list is shown.
+ * The "Show" filter of the concept navigator, between the search box and the tree, in two rows.
  * <p>
- * The row only presents: what the filter is, how many concepts match and what a click does are
- * set by whoever owns it.
+ * The first row is the filter bar, as wide and as tall as the search box over it: it names the
+ * filter narrowing the tree ("All concepts" when there is none) and opens the picker that sets it,
+ * and while a filter is set it is green and ends in a cross that clears the filter. It has the
+ * row to itself so the name of the filter has the whole width before it is cut short.
+ * <p>
+ * The second row holds what goes with the tree: while a filter is set, a Tree | List switch,
+ * which asks for the matching concepts as a flat list in place of the tree, and the number of
+ * concepts that match. At its right end is the Follow window switch, which is not about the
+ * filter: it asks for the tree to go to the concept of the journal's focused window. It leaves
+ * the row while the list is shown. The row keeps its height whatever it holds, so nothing under
+ * it moves when a filter is set or cleared.
+ * <p>
+ * The rows only present: what the filter is, how many concepts match and what a click does are
+ * set by whoever owns them.
  */
-public class ConceptFilterBar extends HBox {
+public class ConceptFilterBar extends VBox {
 
     private static final PseudoClass SET_PSEUDO_CLASS = PseudoClass.getPseudoClass("set");
     private static final PseudoClass OPEN_PSEUDO_CLASS = PseudoClass.getPseudoClass("open");
@@ -57,13 +64,12 @@ public class ConceptFilterBar extends HBox {
      **************************************************************************/
 
     public ConceptFilterBar() {
-        Label caption = new Label(resources.getString("bar.caption"));
-        caption.getStyleClass().add("filter-caption");
-        caption.setMinWidth(Region.USE_PREF_SIZE);
-
         Region funnel = new Region();
         funnel.getStyleClass().addAll("filter-icon", "funnel");
         pillLabel.getStyleClass().add("filter-pill-label");
+        // The name takes the room between the funnel and the chevron or cross, which stay at the bar's ends.
+        pillLabel.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(pillLabel, Priority.ALWAYS);
         chevron.getStyleClass().addAll("filter-icon", "chevron");
         Region cross = new Region();
         cross.getStyleClass().addAll("filter-icon", "cross");
@@ -86,7 +92,6 @@ public class ConceptFilterBar extends HBox {
         countLabel.getStyleClass().add("filter-count");
         countLabel.setMinWidth(Region.USE_PREF_SIZE);
 
-        // The switch and the count keep their width; a long filter name is what gives way.
         Button treeOption = new Button(resources.getString("bar.view.tree"));
         treeOption.getStyleClass().setAll("filter-view-option");
         treeOption.setOnAction(_ -> setListShown(false));
@@ -99,16 +104,8 @@ public class ConceptFilterBar extends HBox {
         listShown.subscribe(shown -> {
             treeOption.pseudoClassStateChanged(CHOSEN_PSEUDO_CLASS, !shown);
             listOption.pseudoClassStateChanged(CHOSEN_PSEUDO_CLASS, shown);
-            showTrailing();
+            showOptions();
         });
-
-        // The switch and the count sit together at the right end, taking the room the pill leaves.
-        // The switch keeps its own height there, however tall the two-line count is.
-        HBox trailing = new HBox(viewSwitch, countLabel);
-        trailing.setFillHeight(false);
-        trailing.getStyleClass().add("filter-trailing");
-        trailing.setMinWidth(Region.USE_PREF_SIZE);
-        HBox.setHgrow(trailing, Priority.ALWAYS);
 
         // The Follow window switch: its caption and a track with a knob, drawn as the windows' Properties switch.
         Rectangle followTrack = new Rectangle(26, 14);
@@ -126,7 +123,13 @@ public class ConceptFilterBar extends HBox {
         followSwitch.setMinWidth(Region.USE_PREF_SIZE);
         followSwitch.selectedProperty().bindBidirectional(followWindow);
 
-        getChildren().addAll(caption, pill, trailing, followSwitch);
+        // The second row: the switch and the count at its left end, the Follow window switch at its right.
+        Region optionsGap = new Region();
+        HBox.setHgrow(optionsGap, Priority.ALWAYS);
+        HBox options = new HBox(viewSwitch, countLabel, optionsGap, followSwitch);
+        options.getStyleClass().add("filter-options");
+
+        getChildren().addAll(pill, options);
         getStyleClass().add("concept-filter-bar");
         getStylesheets().add(ConceptFilterBar.class.getResource("concept-filter.css").toExternalForm());
 
@@ -142,7 +145,7 @@ public class ConceptFilterBar extends HBox {
      **************************************************************************/
 
     /**
-     * The pill, for placing the picker under it.
+     * The filter bar, for placing the picker under it.
      */
     public Region getPill() {
         return pill;
@@ -155,11 +158,11 @@ public class ConceptFilterBar extends HBox {
      **************************************************************************/
 
     /**
-     * The switch is on the row while a filter is set. The count leaves the row while the list is
-     * shown: the list's own header says how many concepts it holds, and the room goes to the pill.
+     * The switch is on the second row while a filter is set. The count leaves the row while the
+     * list is shown: the list's own header says how many concepts it holds.
      * The Follow window switch leaves with it: it acts on the tree, which the list stands in for.
      */
-    private void showTrailing() {
+    private void showOptions() {
         boolean set = getFilterText() != null;
         viewSwitch.setVisible(set);
         viewSwitch.setManaged(set);
@@ -170,12 +173,12 @@ public class ConceptFilterBar extends HBox {
         followSwitch.setManaged(counted);
     }
 
-    /** A set filter swaps the chevron for the cross, turns the pill green and brings the Tree | List switch. */
+    /** A set filter swaps the chevron for the cross, turns the bar green and brings the Tree | List switch. */
     private void updatePill(String text) {
         boolean set = text != null;
-        showTrailing();
+        showOptions();
         pillLabel.setText(set ? text : resources.getString("bar.all"));
-        // The row gives the pill what room is left, so a long name is cut short; the tooltip has it whole.
+        // A name too long for the whole row is cut short; the tooltip has it whole.
         pillLabel.setTooltip(set ? new Tooltip(text) : null);
         pill.pseudoClassStateChanged(SET_PSEUDO_CLASS, set);
         chevron.setVisible(!set);

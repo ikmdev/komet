@@ -51,6 +51,7 @@ public class KLConceptSearchControlSkin extends SkinBase<KLConceptSearchControl>
     private static final double SEARCH_RESULT_HEIGHT = 43; // 38 + 5
     private static final PseudoClass FILTER_SET = PseudoClass.getPseudoClass("filter-set");
     private static final PseudoClass FILTER_SHOWING = PseudoClass.getPseudoClass("filter-showing");
+    private static final PseudoClass HAS_TEXT = PseudoClass.getPseudoClass("has-text");
 
     private final TextField textField;
     private final StackPane searchPane;
@@ -192,6 +193,9 @@ public class KLConceptSearchControlSkin extends SkinBase<KLConceptSearchControl>
         textField.promptTextProperty().bind(control.promptTextProperty().orElse(resources.getString("prompt.text")));
         closePane.visibleProperty().bind(textField.textProperty().isNotEmpty());
         closePane.managedProperty().bind(closePane.visibleProperty());
+        // A field that holds text is tinted, so a search that narrows what shows under it is seen to be on.
+        subscription = subscription.and(textField.textProperty().subscribe(text ->
+                textField.pseudoClassStateChanged(HAS_TEXT, text != null && !text.isEmpty())));
 
         textField.setOnAction(_ -> {
             control.resultsProperty().clear();

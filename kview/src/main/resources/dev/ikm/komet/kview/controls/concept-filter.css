@@ -16,29 +16,25 @@
  ******************************************************************************/
 
 .concept-filter-bar {
-    -fx-alignment: center-left;
-    -fx-spacing: 8;
-    /* Uneven so the row's content sits midway between the search box and the tree's panel. */
-    -fx-padding: 4 14 3 14;
-    -fx-min-height: 3.5em; /* 42px: the row keeps its height when the two-line count leaves it */
+    /* The search box's side padding, so the filter bar lines up with the field over it. The top
+       padding is the gap between the two: the navigator's column pulls its rows together
+       (.concept-navigator-container), which uses up the padding under the search box. */
+    -fx-padding: 6 14 4 14;
+    -fx-spacing: 6;
 }
 
-.concept-filter-bar > .filter-caption {
-    -fx-font-family: "Noto Sans SemiBold";
-    -fx-font-size: 0.916667em; /* 11px */
-    -fx-text-fill: #6E7989;
-}
-
+/* The filter bar: the search field's box (.search-control > .text-field), with the funnel where
+   the field has its search glyph and the filter's name where the field has its text. */
 .concept-filter-bar > .filter-pill {
     -fx-alignment: center-left;
-    -fx-spacing: 6;
-    -fx-padding: 0 8 0 8;
-    -fx-min-height: 24;
-    -fx-pref-height: 24;
-    -fx-max-height: 24;
+    -fx-spacing: 10;
+    -fx-padding: 0 11 0 11;
+    -fx-min-height: 30;
+    -fx-pref-height: 30;
+    -fx-max-height: 30;
     -fx-background-color: #B3BDCD, white;
     -fx-background-insets: 0, 1;
-    -fx-background-radius: 12, 11;
+    -fx-background-radius: 5, 4;
     -fx-cursor: hand;
 }
 
@@ -54,7 +50,7 @@
 .concept-filter-bar > .filter-pill:set:hover,
 .concept-filter-bar > .filter-pill:set:open {
     -fx-background-color: #5DCF16, #5DCF16;
-    -fx-padding: 0 4 0 8;
+    -fx-padding: 0 6 0 11;
 }
 
 .concept-filter-bar > .filter-pill > .filter-pill-label {
@@ -134,13 +130,16 @@
     -fx-max-height: 8;
 }
 
-.concept-filter-bar > .filter-trailing {
-    -fx-alignment: center-right;
+/* The row under the filter bar. It is as tall as the Tree | List switch whether the switch is on it
+   or not, so the tree does not move when a filter is set or cleared. */
+.concept-filter-bar > .filter-options {
+    -fx-alignment: center-left;
     -fx-spacing: 8;
+    -fx-min-height: 24;
 }
 
 /* The Follow window switch: a caption and a track with a knob, at the right end of the row. */
-.concept-filter-bar > .follow-switch {
+.concept-filter-bar .follow-switch {
     -fx-background-color: transparent;
     -fx-padding: 0;
     -fx-graphic-text-gap: 6;
@@ -150,31 +149,31 @@
     -fx-cursor: hand;
 }
 
-.concept-filter-bar > .follow-switch:selected {
+.concept-filter-bar .follow-switch:selected {
     -fx-text-fill: #395C9A;
 }
 
-.concept-filter-bar > .follow-switch .follow-switch-track {
+.concept-filter-bar .follow-switch .follow-switch-track {
     -fx-fill: #B3BDCD;
     -fx-stroke-width: 0;
 }
 
-.concept-filter-bar > .follow-switch:hover .follow-switch-track {
+.concept-filter-bar .follow-switch:hover .follow-switch-track {
     -fx-fill: #8E9AAE;
 }
 
-.concept-filter-bar > .follow-switch:selected .follow-switch-track,
-.concept-filter-bar > .follow-switch:selected:hover .follow-switch-track {
+.concept-filter-bar .follow-switch:selected .follow-switch-track,
+.concept-filter-bar .follow-switch:selected:hover .follow-switch-track {
     -fx-fill: #395C9A;
 }
 
-.concept-filter-bar > .follow-switch .follow-switch-knob {
+.concept-filter-bar .follow-switch .follow-switch-knob {
     -fx-fill: white;
     -fx-stroke-width: 0;
     -fx-translate-x: 0;
 }
 
-.concept-filter-bar > .follow-switch:selected .follow-switch-knob {
+.concept-filter-bar .follow-switch:selected .follow-switch-knob {
     -fx-translate-x: 12;
 }
 
@@ -182,12 +181,10 @@
     -fx-font-family: "Noto Sans";
     -fx-font-size: 0.916667em; /* 11px */
     -fx-text-fill: #545D72;
-    -fx-text-alignment: right;
-    -fx-alignment: center-right;
 }
 
-/* Tree | List: two joined options in one hairline frame, 24px tall like the pill. The chosen one is a
-   light plate that fills its half of the frame. */
+/* Tree | List: two joined options in one hairline frame, 24px tall. The chosen one is a light plate
+   that fills its half of the frame. */
 .concept-filter-bar .filter-view-switch {
     -fx-background-color: #B3BDCD, #DDE3EB;
     -fx-background-insets: 0, 1;

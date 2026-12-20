@@ -18,7 +18,7 @@ import java.nio.file.Path;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * The Follow window switch at the right end of the concept navigator's Show row.
+ * The Follow window switch at the right end of the row under the concept navigator's filter bar.
  */
 @ExtendWith(ApplicationExtension.class)
 class ConceptFilterBarFollowUTestFX {
@@ -31,7 +31,7 @@ class ConceptFilterBarFollowUTestFX {
         FxToolkit.registerPrimaryStage();
         FxToolkit.setupStage(stage -> {
             bar = new ConceptFilterBar();
-            Scene scene = new Scene(bar, 340, 60);
+            Scene scene = new Scene(bar, 340, 80);
             scene.getStylesheets().add(ConceptFilterBar.class
                     .getResource("/dev/ikm/komet/kview/mvvm/view/kview.css").toExternalForm());
             stage.setScene(scene);
@@ -50,7 +50,7 @@ class ConceptFilterBarFollowUTestFX {
         Node followSwitch = robot.lookup(".follow-switch").query();
         assertEquals(false, bar.isFollowWindow(), "off by default");
         assertEquals(true, bar.getLayoutBounds().contains(followSwitch.getBoundsInParent()),
-                "the whole switch fits on the row beside the All concepts pill");
+                "the whole switch fits on the row under the All concepts bar");
 
         robot.clickOn(followSwitch);
         WaitForAsyncUtils.waitForFxEvents();

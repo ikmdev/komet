@@ -112,7 +112,7 @@ class ConceptMatchListUTestFX {
         robot.interact(() -> list.setFilterText("no such name"));
         Label message = robot.lookup(".match-list-message").query();
         assertTrue(message.isVisible());
-        assertEquals("No matching concept has that in its name.", message.getText());
+        assertEquals("Nothing matches both the search and the filter. Clear one to see more.", message.getText());
         assertFalse(robot.lookup(".match-list-rows").query().isVisible());
 
         robot.interact(() -> list.setFilterText("  "));

@@ -196,7 +196,10 @@ public class ConceptFilterController {
         legend.setMaxWidth(Double.MAX_VALUE);
         legend.visibleProperty().bind(filtered.and(listShown.not()));
         legend.managedProperty().bind(legend.visibleProperty());
-        filtered.subscribe(set -> searchPrompt.set(set ? resources.getString("search.prompt") : null));
+        filtered.subscribe(set -> {
+            searchPrompt.set(set ? resources.getString("search.prompt") : null);
+            searchNoResultsText.set(set ? resources.getString("search.none") : null);
+        });
 
         baseNavigator.subscribe(() -> baseNavigatorChanged());
     }
@@ -244,7 +247,10 @@ public class ConceptFilterController {
      *                                                                         *
      **************************************************************************/
 
-    /** Opens the picker under the pill, its pointer under the pill's middle, or closes it. */
+    /**
+     * Opens the picker under the filter bar, or closes it. The picker's pointer is under the bar's
+     * middle, or under the picker's own middle where the bar is the wider of the two.
+     */
     private void togglePicker() {
         if (pickerPopup.isShowing()) {
             pickerPopup.hide();
@@ -258,11 +264,12 @@ public class ConceptFilterController {
         }
         Region pill = bar.getPill();
         Bounds pillOnScreen = pill.localToScreen(pill.getBoundsInLocal());
-        caret.setTranslateX(Math.round(pillOnScreen.getWidth() / 2 - 5.5));
         caret.setTranslateY(-5.5);
         pickerPopup.show(bar.getScene().getWindow(),
                 pillOnScreen.getMinX() - POPUP_SHADOW_MARGIN.getLeft(),
                 pillOnScreen.getMaxY() + 8 - POPUP_SHADOW_MARGIN.getTop());
+        // The picker has its width, which the stylesheet sets, once it is shown.
+        caret.setTranslateX(Math.round(Math.min(pillOnScreen.getWidth(), picker.prefWidth(-1)) / 2 - 5.5));
         if (choicesOutOfDate) {
             readValues();
         }
@@ -785,6 +792,16 @@ public class ConceptFilterController {
     private final ReadOnlyStringWrapper searchPrompt = new ReadOnlyStringWrapper(this, "searchPrompt");
     public ReadOnlyStringProperty searchPromptProperty() { return searchPrompt.getReadOnlyProperty(); }
     public String getSearchPrompt() { return searchPrompt.get(); }
+
+    // -- searchNoResultsText
+    /**
+     * What the navigator's search box says when a search finds nothing while a filter is set: that
+     * the search and the filter are both on, and either may be what leaves nothing; null while no
+     * filter is set.
+     */
+    private final ReadOnlyStringWrapper searchNoResultsText = new ReadOnlyStringWrapper(this, "searchNoResultsText");
+    public ReadOnlyStringProperty searchNoResultsTextProperty() { return searchNoResultsText.getReadOnlyProperty(); }
+    public String getSearchNoResultsText() { return searchNoResultsText.get(); }
 
     /***************************************************************************
      *                                                                         *

@@ -265,6 +265,7 @@ public class ConceptPatternNavController {
         searchControl.setContainer(scrollPaneContent);
         searchControl.setViewProperties(viewProperties);
         searchControl.setNavigator(navigator);
+        ConceptFilterController conceptFilterController = new ConceptFilterController();
         searchControl.setOnAction(_ -> {
             searchControl.setActiveSearchQuery(searchControl.getText());
             ViewCalculator calculator = viewProperties.calculator();
@@ -297,7 +298,8 @@ public class ConceptPatternNavController {
                     List<KLConceptSearchControl.SearchResult> searchResults = entries.stream().map(Map.Entry::getKey).toList();
 
                     Platform.runLater(() -> {
-                        searchControl.setResultsPlaceholder(null);
+                        // Under a Show filter, finding nothing may be the filter's doing: the box says so.
+                        searchControl.setResultsPlaceholder(conceptFilterController.getSearchNoResultsText());
                         searchControl.resultsProperty().addAll(searchResults);
                     });
 
@@ -314,7 +316,6 @@ public class ConceptPatternNavController {
         conceptNavigatorControl = new KLConceptNavigatorControl();
         // The tree shows the Show filter's navigator: the view's own while no filter is set, a
         // narrowed one while one is. The search box says so while it searches a narrowed tree.
-        ConceptFilterController conceptFilterController = new ConceptFilterController();
         conceptFilterController.navigatorProperty().subscribe(conceptNavigatorControl::setNavigator);
         conceptFilterController.setBaseNavigator(navigator);
         searchControl.promptTextProperty().bind(conceptFilterController.searchPromptProperty());

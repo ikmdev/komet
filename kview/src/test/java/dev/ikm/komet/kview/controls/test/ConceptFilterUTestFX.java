@@ -92,7 +92,7 @@ class ConceptFilterUTestFX {
             bar.setOnPillAction(opened::incrementAndGet);
             bar.setOnClearAction(cleared::incrementAndGet);
             bar.setFilterText("Identifier source: LOINC Code");
-            bar.setCountText("213,982\nconcepts");
+            bar.setCountText("213,982 concepts");
         });
         assertEquals("Identifier source: LOINC Code", pillLabel.getText());
         assertTrue(pill.getPseudoClassStates().contains(SET));
