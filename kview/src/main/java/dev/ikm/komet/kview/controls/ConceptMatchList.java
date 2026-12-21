@@ -1,6 +1,8 @@
 package dev.ikm.komet.kview.controls;
 
 import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.ReadOnlyIntegerProperty;
+import javafx.beans.property.ReadOnlyIntegerWrapper;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
@@ -30,7 +32,6 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
 import java.text.MessageFormat;
-import java.text.NumberFormat;
 import java.util.List;
 import java.util.ResourceBundle;
 import java.util.function.BiConsumer;
@@ -54,7 +55,6 @@ public class ConceptMatchList extends VBox {
     private static final PseudoClass SELF_PSEUDO_CLASS = PseudoClass.getPseudoClass("self");
 
     private final ResourceBundle resources = ResourceBundle.getBundle("dev.ikm.komet.kview.controls.concept-filter");
-    private final NumberFormat countFormat = NumberFormat.getIntegerInstance();
 
     private final FilteredList<Match> shownMatches;
     private final ListView<Match> list;
@@ -120,16 +120,19 @@ public class ConceptMatchList extends VBox {
         return false;
     }
 
-    /** The header says how many concepts are listed; a line stands in for the rows when there are none to show. */
+    /**
+     * The header says how the rows are ordered; a line stands in for the rows when there are none
+     * to show. How many concepts are listed is not said here: it is reported, for whoever owns the
+     * list to show where the tree's count is shown.
+     */
     private void showSummary() {
         int all = matches.size();
         int shown = shownMatches.size();
+        shownCount.set(shown);
         String line = getMessage() != null ? getMessage()
                 : all > 0 && shown == 0 ? resources.getString("list.none")
                 : null;
-        summaryLabel.setText(getMessage() != null || all == 0 ? ""
-                : shown == all ? MessageFormat.format(resources.getString("list.summary"), countFormat.format(all))
-                : MessageFormat.format(resources.getString("list.summary.narrowed"), countFormat.format(shown), countFormat.format(all)));
+        summaryLabel.setText(line != null || all == 0 ? "" : resources.getString("list.summary"));
         messageLabel.setText(line);
         messageLabel.setVisible(line != null);
         messageLabel.setManaged(line != null);
@@ -165,6 +168,14 @@ public class ConceptMatchList extends VBox {
     public StringProperty filterTextProperty() { return filterText; }
     public String getFilterText() { return filterText.get(); }
     public void setFilterText(String value) { filterText.set(value); }
+
+    // -- shownCount
+    /**
+     * How many concepts the list shows: all the matches, or those the filter text leaves.
+     */
+    private final ReadOnlyIntegerWrapper shownCount = new ReadOnlyIntegerWrapper(this, "shownCount");
+    public ReadOnlyIntegerProperty shownCountProperty() { return shownCount.getReadOnlyProperty(); }
+    public int getShownCount() { return shownCount.get(); }
 
     // -- message
     /**

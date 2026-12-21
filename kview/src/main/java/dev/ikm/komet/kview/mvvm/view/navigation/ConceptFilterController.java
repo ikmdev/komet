@@ -152,6 +152,9 @@ public class ConceptFilterController {
 
         matchList.setPathProvider(match -> pathOf(match.nid()));
         matchList.setLineageProvider(match -> readLineage(match.nid()));
+        // What the search box leaves of the list is counted on the row, where the tree's count is.
+        matchList.shownCountProperty().subscribe(() -> showCount());
+        matchList.messageProperty().subscribe(() -> showCount());
         matchList.setOnShowInTree(match -> {
             showTree();
             if (getOnShowInTree() != null) {
@@ -471,7 +474,6 @@ public class ConceptFilterController {
         Navigator base = getBaseNavigator();
         filtered.set(true);
         bar.setFilterText(spec.label());
-        bar.setCountText(resources.getString("bar.filtering"));
         forgetMatches();
         showListOrTree();
         TinkExecutor.threadPool().execute(() -> {
@@ -487,9 +489,6 @@ public class ConceptFilterController {
     private void showFiltered(Navigator base, ConceptFilterResult result) {
         filtered.set(true);
         bar.setFilterText(appliedSpec.label());
-        bar.setCountText(result.getMatchCount() == 1
-                ? resources.getString("bar.count.one")
-                : MessageFormat.format(resources.getString("bar.count"), countFormat.format(result.getMatchCount())));
         navigator.set(new FilteredNavigator(base, result));
         forgetMatches();
         shownResult = result;
@@ -502,7 +501,6 @@ public class ConceptFilterController {
         applyRun++;
         filtered.set(false);
         bar.setFilterText(null);
-        bar.setCountText(null);
         navigator.set(getBaseNavigator());
         forgetMatches();
         showListOrTree();
@@ -528,6 +526,30 @@ public class ConceptFilterController {
         listShown.set(isFiltered() && bar.isListShown());
         if (isListShown() && !matchesRead && shownResult != null) {
             readMatches();
+        }
+        showCount();
+    }
+
+    /**
+     * The count beside the row's Tree | List switch, the same place for the tree and for the list:
+     * how many concepts match the filter, and while the list is shown and the search box narrows
+     * it, how many of them that leaves.
+     */
+    private void showCount() {
+        // Read first, whatever the count turns out to say: a property that is not read does not report its next change.
+        int listed = matchList.getShownCount();
+        boolean listRead = matchList.getMessage() == null;
+        if (!isFiltered()) {
+            bar.setCountText(null);
+        } else if (shownResult == null) {
+            bar.setCountText(resources.getString("bar.filtering"));
+        } else if (isListShown() && listRead && listed < matchList.getMatches().size()) {
+            bar.setCountText(MessageFormat.format(resources.getString("bar.count.narrowed"),
+                    countFormat.format(listed), countFormat.format(shownResult.getMatchCount())));
+        } else {
+            bar.setCountText(shownResult.getMatchCount() == 1
+                    ? resources.getString("bar.count.one")
+                    : MessageFormat.format(resources.getString("bar.count"), countFormat.format(shownResult.getMatchCount())));
         }
     }
 

@@ -66,16 +66,26 @@ class ConceptFilterBarFollowUTestFX {
     @Test
     void theSwitchLeavesTheRowWhileTheListStandsInForTheTree() {
         Node followSwitch = robot.lookup(".follow-switch").query();
+        Node count = robot.lookup(".filter-count").query();
 
         robot.interact(() -> {
             bar.setFilterText("Has: Dosage");
-            bar.setListShown(true);
+            bar.setCountText("1,204 concepts");
         });
         WaitForAsyncUtils.waitForFxEvents();
+        double countX = count.getBoundsInParent().getMinX();
+
+        robot.interact(() -> bar.setListShown(true));
+        WaitForAsyncUtils.waitForFxEvents();
         assertEquals(false, followSwitch.isVisible());
+        assertEquals(true, count.isVisible(), "the count stays beside the switch for the list");
+        assertEquals(countX, count.getBoundsInParent().getMinX(), 0.5, "and where it is for the tree");
+        FxService.serviceContext().getCaptureSupport().saveImage(robot.capture(bar).getImage(),
+                Path.of("target", "concept-filter-bar-list-count.png"));
 
         robot.interact(() -> bar.setListShown(false));
         WaitForAsyncUtils.waitForFxEvents();
         assertEquals(true, followSwitch.isVisible());
+        assertEquals(true, count.isVisible());
     }
 }

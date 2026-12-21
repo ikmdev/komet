@@ -202,6 +202,9 @@
     -fx-background-insets: 0;
     -fx-border-width: 0;
     -fx-padding: 0 7 0 7;
+    /* Both options are this wide, whichever is chosen: the chosen one is in a heavier face, and a
+       switch that followed its width would move the count beside it on every change. */
+    -fx-min-width: 3.5em; /* 42px */
     -fx-min-height: 22;
     -fx-pref-height: 22;
     -fx-max-height: 22;

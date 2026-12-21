@@ -95,7 +95,8 @@ class ConceptMatchListUTestFX {
         assertEquals("(Agaricus bisporus+Pleurotus ostreatus+Lentinula edodes)", textOf(rows.getFirst(), ".match-name"));
         assertEquals(COMPONENT_PATH, textOf(rows.getFirst(), ".match-path"));
         assertEquals("Phenomenon › Observable Entity", textOf(rows.getLast(), ".match-path"));
-        assertEquals("6 · A–Z", summary());
+        assertEquals("A–Z", summary(), "the header says the order; the count is for the row over the list");
+        assertEquals(6, list.getShownCount());
         assertEquals(OverrunStyle.LEADING_WORD_ELLIPSIS,
                 ((Label) robot.from(rows.getFirst()).lookup(".match-path").query()).getTextOverrun(),
                 "a path too long for its row is cut at its start, so the parent at its end stays");
@@ -107,12 +108,15 @@ class ConceptMatchListUTestFX {
     void textNarrowsTheRowsToTheNamesThatContainIt() {
         robot.interact(() -> list.setFilterText("DIAMETER"));
         assertEquals(2, filledRows().size(), "whatever the case of what is typed");
-        assertEquals("2 of 6 · A–Z", summary());
+        assertEquals("A–Z", summary());
+        assertEquals(2, list.getShownCount());
 
         robot.interact(() -> list.setFilterText("no such name"));
         Label message = robot.lookup(".match-list-message").query();
         assertTrue(message.isVisible());
         assertEquals("Nothing matches both the search and the filter. Clear one to see more.", message.getText());
+        assertEquals(0, list.getShownCount());
+        assertEquals("", summary());
         assertFalse(robot.lookup(".match-list-rows").query().isVisible());
 
         robot.interact(() -> list.setFilterText("  "));

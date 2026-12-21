@@ -33,11 +33,11 @@ import java.util.ResourceBundle;
  * row to itself so the name of the filter has the whole width before it is cut short.
  * <p>
  * The second row holds what goes with the tree: while a filter is set, a Tree | List switch,
- * which asks for the matching concepts as a flat list in place of the tree, and the number of
- * concepts that match. At its right end is the Follow window switch, which is not about the
- * filter: it asks for the tree to go to the concept of the journal's focused window. It leaves
- * the row while the list is shown. The row keeps its height whatever it holds, so nothing under
- * it moves when a filter is set or cleared.
+ * which asks for the matching concepts as a flat list in place of the tree, and beside it the
+ * number of concepts that match, the same place for the tree and for the list. At its right end
+ * is the Follow window switch, which is not about the filter: it asks for the tree to go to the
+ * concept of the journal's focused window. It leaves the row while the list is shown. The row
+ * keeps its height whatever it holds, so nothing under it moves when a filter is set or cleared.
  * <p>
  * The rows only present: what the filter is, how many concepts match and what a click does are
  * set by whoever owns them.
@@ -158,19 +158,17 @@ public class ConceptFilterBar extends VBox {
      **************************************************************************/
 
     /**
-     * The switch is on the second row while a filter is set. The count leaves the row while the
-     * list is shown: the list's own header says how many concepts it holds.
-     * The Follow window switch leaves with it: it acts on the tree, which the list stands in for.
+     * The switch is on the second row while a filter is set, and the count stays beside it
+     * whichever side of it is chosen. The Follow window switch leaves the row while the list is
+     * shown: it acts on the tree, which the list stands in for.
      */
     private void showOptions() {
         boolean set = getFilterText() != null;
         viewSwitch.setVisible(set);
         viewSwitch.setManaged(set);
-        boolean counted = !(set && isListShown());
-        countLabel.setVisible(counted);
-        countLabel.setManaged(counted);
-        followSwitch.setVisible(counted);
-        followSwitch.setManaged(counted);
+        boolean treeShown = !(set && isListShown());
+        followSwitch.setVisible(treeShown);
+        followSwitch.setManaged(treeShown);
     }
 
     /** A set filter swaps the chevron for the cross, turns the bar green and brings the Tree | List switch. */
@@ -204,7 +202,7 @@ public class ConceptFilterBar extends VBox {
 
     // -- countText
     /**
-     * The text at the right end of the row: how many concepts match, or that they are being counted.
+     * The text beside the Tree | List switch: how many concepts match, or that they are being counted.
      */
     private final StringProperty countText = new SimpleStringProperty(this, "countText");
     public StringProperty countTextProperty() { return countText; }
