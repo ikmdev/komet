@@ -376,7 +376,13 @@ public class ConceptPatternNavController {
             conceptFilterController.showTree();
             conceptNavigatorControl.expandAndHighlightConcept(conceptItem);
         });
-        searchControl.setOnSearchResultClick(_ -> conceptNavigatorControl.unhighlightConceptsWithDelay());
+        // A click on a result selects its concept in the tree, under the parent the result names.
+        // The tree takes the focus from the search box: it shows its selection only while it has it.
+        searchControl.setOnSearchResultClick(conceptItem -> {
+            conceptFilterController.showTree();
+            conceptNavigatorControl.expandAndSelectConcept(conceptItem);
+            conceptNavigatorControl.requestFocus();
+        });
         searchControl.setOnClearSearch(_ -> ConceptNavigatorUtils.resetConceptNavigator(conceptNavigatorControl));
 
         // Under a Show filter the row's Tree | List switch swaps the tree for the flat list of the

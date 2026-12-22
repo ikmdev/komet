@@ -448,6 +448,10 @@ public class KLConceptSearchControlSkin extends SkinBase<KLConceptSearchControl>
                 }
             }));
             setOnMouseClicked(_ -> {
+                // A click before the long hover is due cancels it: its highlight would undo what the click does.
+                if (hoverTransition != null) {
+                    hoverTransition.stop();
+                }
                 if (searchControl.getOnSearchResultClick() != null) {
                     searchControl.getOnSearchResultClick().accept(new InvertedTree.ConceptItem(
                             searchResult.parentConcept().nid(),
