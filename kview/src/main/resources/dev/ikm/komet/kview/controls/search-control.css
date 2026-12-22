@@ -183,8 +183,34 @@
 
 .search-control > .search-results-list-view {
     -fx-background-color: transparent;
-    -fx-padding: 1em 0 0 0; /* the 12px gap under the field; the skin reads this padding and the cell size below */
+    /* inside the panel: 4px above the first row, 5px at the left, and room for the panel's border at the
+       right and the bottom; the skin reads this padding and the cell size below */
+    -fx-padding: 0.333333em 2 1 5;
     -fx-fixed-cell-size: 3.583333em; /* 43px: a 38px result plus the cell's 5px of padding */
+}
+
+/* The count and the rows sit in a panel: a grey wash with a hairline border, which sets the results
+   apart from the filter bar and the tree under them. The holder's padding is the gap under the field. */
+.search-control > .search-results-panel-holder {
+    -fx-padding: 6 0 0 0;
+}
+
+.search-control > .search-results-panel-holder > .search-results-panel {
+    -fx-background-color: #F1F3F8;
+    -fx-background-radius: 5;
+    -fx-border-color: #CFD8E4;
+    -fx-border-radius: 5;
+    -fx-border-width: 1;
+}
+
+/* How many results there are: the header of the panel, with a hairline under it. */
+.search-control > .search-results-count {
+    -fx-font-family: "Noto Sans";
+    -fx-font-size: 0.916667em; /* 11px */
+    -fx-text-fill: #545D72;
+    -fx-padding: 5 8 5 8;
+    -fx-border-color: transparent transparent #CFD8E4 transparent;
+    -fx-border-width: 0 0 1 0;
 }
 
 .search-control > .search-results-list-view > .placeholder > .placeholder-label {
@@ -194,9 +220,16 @@
     -fx-font-weight: 500;
 }
 
+/* The scroll bar is drawn whenever there are more rows than fit: a 4px thumb in a 6px lane. */
 .search-control > .search-results-list-view > .virtual-flow > .scroll-bar {
     -fx-background-color: transparent;
     -fx-padding: 0;
+}
+
+.search-control > .search-results-list-view > .virtual-flow > .scroll-bar:vertical {
+    -fx-min-width: 6;
+    -fx-pref-width: 6;
+    -fx-max-width: 6;
 }
 
 .search-control > .search-results-list-view > .virtual-flow > .scroll-bar:vertical > .track {
@@ -208,8 +241,8 @@
 }
 
 .search-control > .search-results-list-view > .virtual-flow > .scroll-bar:vertical > .thumb {
-    -fx-background-color: transparent, rgba(0, 0, 0, 0.4);
-    -fx-background-insets: 0, 1;
+    -fx-background-color: transparent, #9CAABF;
+    -fx-background-insets: 0, 0 1 0 1;
     -fx-background-radius: 2, 2;
 }
 
@@ -236,10 +269,11 @@
     -fx-background-insets: 0;
 }
 
+/* A result: a white card with a hairline border, in the panel. */
 .search-result {
-    -fx-background-color: #FBFBFC, #FBFBFC;
+    -fx-background-color: #CFD8E4, white;
     -fx-background-radius: 3;
-    -fx-background-insets: 0, 2;
+    -fx-background-insets: 0, 1;
     -fx-padding: 0.166667em 0.666667em; /* 2 8 2 8 */
     -fx-alignment: center-left;
     -fx-pref-height: 3.166667em; /* 38px */
@@ -249,6 +283,7 @@
 
 .search-result:long-hover {
     -fx-background-color: #5896F6, #F4F9FF;
+    -fx-background-insets: 0, 2;
 }
 
 .search-result > .highlight-path {

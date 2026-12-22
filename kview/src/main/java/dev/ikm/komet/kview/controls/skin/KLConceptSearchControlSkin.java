@@ -32,6 +32,8 @@ import javafx.scene.text.Text;
 import javafx.util.Duration;
 import javafx.util.Subscription;
 
+import java.text.MessageFormat;
+import java.text.NumberFormat;
 import java.util.List;
 import java.util.ResourceBundle;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -49,6 +51,8 @@ public class KLConceptSearchControlSkin extends SkinBase<KLConceptSearchControl>
 
     /** Row height until the stylesheet's {@code -fx-fixed-cell-size} has been applied. */
     private static final double SEARCH_RESULT_HEIGHT = 43; // 38 + 5
+    /** The rows shown whole; when there are more results, half of the next row shows under them. */
+    private static final int MAX_WHOLE_ROWS = 4;
     private static final PseudoClass FILTER_SET = PseudoClass.getPseudoClass("filter-set");
     private static final PseudoClass FILTER_SHOWING = PseudoClass.getPseudoClass("filter-showing");
     private static final PseudoClass HAS_TEXT = PseudoClass.getPseudoClass("has-text");
@@ -60,6 +64,11 @@ public class KLConceptSearchControlSkin extends SkinBase<KLConceptSearchControl>
     private Subscription subscription;
 
     private final ListView<KLConceptSearchControl.SearchResult> resultsPane;
+    private final Label countLabel = new Label();
+    /** The panel the count and the rows sit in, in a holder whose padding is the gap under the field. */
+    private final Region resultsPanel = new Region();
+    private final StackPane resultsPanelHolder = new StackPane(resultsPanel);
+    private final NumberFormat countFormat = NumberFormat.getIntegerInstance();
     private final FilterOptionsPopup filterOptionsPopup;
 
     /**
@@ -119,6 +128,27 @@ public class KLConceptSearchControlSkin extends SkinBase<KLConceptSearchControl>
         resultsPane.setVisible(false);
         resultsPane.setItems(control.resultsProperty());
         control.resultsProperty().addListener((ListChangeListener<KLConceptSearchControl.SearchResult>) _ -> sizeResultsPane());
+
+        // The count and the rows sit in a panel, which sets them apart from the filter bar and the tree.
+        resultsPanel.getStyleClass().add("search-results-panel");
+        resultsPanelHolder.getStyleClass().add("search-results-panel-holder");
+        resultsPanelHolder.visibleProperty().bind(resultsPane.visibleProperty());
+        resultsPanelHolder.managedProperty().bind(resultsPanelHolder.visibleProperty());
+
+        // How many results there are, as the header of the panel: it shows only the first few of them.
+        countLabel.getStyleClass().add("search-results-count");
+        countLabel.managedProperty().bind(countLabel.visibleProperty());
+        Runnable showCount = () -> {
+            int count = control.resultsProperty().size();
+            countLabel.setText(count == 1 ? resources.getString("results.count.one")
+                    : MessageFormat.format(resources.getString("results.count"), countFormat.format(count)));
+            countLabel.setVisible(resultsPane.isVisible() && count > 0);
+            control.requestLayout();
+        };
+        control.resultsProperty().subscribe(showCount);
+        resultsPane.visibleProperty().subscribe(showCount);
+        showCount.run();
+
         // The row height and the gap above the rows are em values in the stylesheet, so they
         // follow the text size; re-measure whenever a CSS pass changes either.
         resultsPane.fixedCellSizeProperty().subscribe(this::sizeResultsPane);
@@ -185,7 +215,7 @@ public class KLConceptSearchControlSkin extends SkinBase<KLConceptSearchControl>
         subscription = subscription.and(filterOptionsPopup.defaultOptionsSetProperty()
                 .subscribe(isDefault -> control.setFilterSet(!isDefault)));
 
-        getChildren().addAll(textField, searchPane, closePane, filterPane, resultsPane);
+        getChildren().addAll(textField, searchPane, closePane, filterPane, resultsPanelHolder, countLabel, resultsPane);
 
         textField.textProperty().bindBidirectional(control.textProperty());
         // A control with no prompt of its own shows the default one. The default is not written into the
@@ -292,21 +322,29 @@ public class KLConceptSearchControlSkin extends SkinBase<KLConceptSearchControl>
     @Override
     protected double computePrefHeight(double width, double topInset, double rightInset, double bottomInset, double leftInset) {
         double prefHeight = textField.prefHeight(width) + snappedTopInset() + snappedBottomInset();
+        if (countLabel.isVisible()) {
+            prefHeight += snapSizeY(countLabel.prefHeight(width));
+        }
         if (resultsPane.isVisible()) {
-            prefHeight += resultsPane.prefHeight(width);
+            prefHeight += resultsPanelHolder.snappedTopInset() + resultsPane.prefHeight(width);
         }
         return prefHeight;
     }
 
     /**
      * Up to four result rows, each at the stylesheet's fixed cell size, plus the list's own padding
-     * (its top padding is the gap between the field and the first row).
+     * (the room it keeps inside the panel). More than four results show four rows and
+     * half of the fifth, so the list is seen to go on.
      */
     private void sizeResultsPane() {
-        int itemCount = Math.max(1, Math.min(resultsPane.getItems().size(), 4));
-        double rowHeight = resultsPane.getFixedCellSize() > 0 ? resultsPane.getFixedCellSize() : SEARCH_RESULT_HEIGHT;
-        resultsPane.setPrefHeight(itemCount * rowHeight
+        int itemCount = resultsPane.getItems().size();
+        double rows = itemCount > MAX_WHOLE_ROWS ? MAX_WHOLE_ROWS + 0.5 : Math.max(1, itemCount);
+        resultsPane.setPrefHeight(Math.ceil(rows * getRowHeight())
                 + resultsPane.snappedTopInset() + resultsPane.snappedBottomInset());
+    }
+
+    private double getRowHeight() {
+        return resultsPane.getFixedCellSize() > 0 ? resultsPane.getFixedCellSize() : SEARCH_RESULT_HEIGHT;
     }
 
     /** {@inheritDoc} **/
@@ -342,8 +380,16 @@ public class KLConceptSearchControlSkin extends SkinBase<KLConceptSearchControl>
                 filterPaneWidth, filterHeight);
 
         if (resultsPane.isVisible()) {
+            double panelY = y + textFieldHeight;
+            double panelGap = resultsPanelHolder.snappedTopInset();
+            double countHeight = 0;
+            if (countLabel.isVisible()) {
+                countHeight = snapSizeY(countLabel.prefHeight(contentWidth));
+                countLabel.resizeRelocate(x, panelY + panelGap, contentWidth, countHeight);
+            }
             double resultsHeight = snapSizeY(resultsPane.prefHeight(contentWidth));
-            resultsPane.resizeRelocate(x, y + textFieldHeight, contentWidth, resultsHeight);
+            resultsPane.resizeRelocate(x, panelY + panelGap + countHeight, contentWidth, resultsHeight);
+            resultsPanelHolder.resizeRelocate(x, panelY, contentWidth, panelGap + countHeight + resultsHeight);
         }
     }
 
