@@ -88,4 +88,27 @@ class ConceptFilterBarFollowUTestFX {
         assertEquals(true, followSwitch.isVisible());
         assertEquals(true, count.isVisible());
     }
+
+    @Test
+    void aSpinnerTurnsBeforeTheCountWhileTheConceptsAreCounted() {
+        robot.interact(() -> {
+            bar.setFilterText("Has: Dosage");
+            bar.setCountText("Filtering…");
+        });
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals(true, robot.lookup(".filter-count > .busy-spinner").tryQuery().isEmpty());
+
+        robot.interact(() -> bar.setCounting(true));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals(true, robot.lookup(".filter-count > .busy-spinner").query().isVisible());
+        FxService.serviceContext().getCaptureSupport().saveImage(robot.capture(bar).getImage(),
+                Path.of("target", "concept-filter-bar-counting.png"));
+
+        robot.interact(() -> {
+            bar.setCounting(false);
+            bar.setCountText("1,204 concepts");
+        });
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals(true, robot.lookup(".filter-count > .busy-spinner").tryQuery().isEmpty());
+    }
 }

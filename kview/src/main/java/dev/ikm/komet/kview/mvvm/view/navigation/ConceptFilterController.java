@@ -189,7 +189,7 @@ public class ConceptFilterController {
         picker.narrowedProperty().subscribe(() -> readValues());
         picker.selectedValueProperty().subscribe(() -> updatePending());
         picker.valueTextProperty().subscribe(() -> updatePending());
-        picker.setValuesMessage(resources.getString("picker.values.choose"));
+        showValuesMessage(resources.getString("picker.values.choose"), false);
 
         Region swatch = new Region();
         swatch.getStyleClass().add("filter-legend-swatch");
@@ -279,6 +279,18 @@ public class ConceptFilterController {
         picker.focusNextChoice();
     }
 
+    /** A line in place of the picker's values in use, with a spinner while it says that they are being read. */
+    private void showValuesMessage(String message, boolean busy) {
+        picker.setValuesMessage(message);
+        picker.setValuesBusy(busy);
+    }
+
+    /** The picker's summary line, with a spinner while it says that the matching concepts are being counted. */
+    private void showSummary(String summary, boolean busy) {
+        picker.setSummary(summary);
+        picker.setSummaryBusy(busy);
+    }
+
     private void readPatterns() {
         ViewCalculator calculator = getBaseNavigator().getViewCalculator();
         TinkExecutor.threadPool().execute(() -> {
@@ -328,11 +340,11 @@ public class ConceptFilterController {
         Choice pattern = picker.getSelectedPattern();
         int fieldIndex = picker.getSelectedFieldIndex();
         if (pattern == null || !isNarrowing() || getBaseNavigator() == null) {
-            picker.setValuesMessage(resources.getString("picker.values.choose"));
+            showValuesMessage(resources.getString("picker.values.choose"), false);
             updatePending();
             return;
         }
-        picker.setValuesMessage(resources.getString("picker.values.reading"));
+        showValuesMessage(resources.getString("picker.values.reading"), true);
         updatePending();
         ViewCalculator calculator = getBaseNavigator().getViewCalculator();
         long patternNid = (Long) pattern.key();
@@ -354,12 +366,12 @@ public class ConceptFilterController {
     private void showValues(ValueIndex index, List<Choice> choices) {
         valueIndex = index;
         if (index.tooMany()) {
-            picker.setValuesMessage(MessageFormat.format(resources.getString("picker.values.toomany"), MAX_LISTED_VALUES));
+            showValuesMessage(MessageFormat.format(resources.getString("picker.values.toomany"), MAX_LISTED_VALUES), false);
         } else if (choices.isEmpty()) {
-            picker.setValuesMessage(resources.getString("picker.values.none"));
+            showValuesMessage(resources.getString("picker.values.none"), false);
         } else {
             picker.getValues().setAll(choices);
-            picker.setValuesMessage(null);
+            showValuesMessage(null, false);
         }
         updatePending();
     }
@@ -374,7 +386,7 @@ public class ConceptFilterController {
         pendingSpec = null;
         pendingResult = null;
         pendingBase = null;
-        picker.setSummary(null);
+        showSummary(null, false);
         picker.setApplyDisabled(true);
         if (picker.getSelectedPattern() == null || getBaseNavigator() == null) {
             return;
@@ -398,7 +410,7 @@ public class ConceptFilterController {
         Spec spec = chosenSpec(value.key(), value.label());
         MutableLongSet candidates = valueIndex.componentsByValue().get(value.key());
         Navigator base = getBaseNavigator();
-        picker.setSummary(resources.getString("picker.summary.counting"));
+        showSummary(resources.getString("picker.summary.counting"), true);
         TinkExecutor.threadPool().execute(() -> {
             ConceptFilterResult result = resolveResult(base, candidates);
             Platform.runLater(() -> {
@@ -406,7 +418,7 @@ public class ConceptFilterController {
                     pendingSpec = spec;
                     pendingResult = result;
                     pendingBase = base;
-                    picker.setSummary(summaryOf(result.getMatchCount()));
+                    showSummary(summaryOf(result.getMatchCount()), false);
                     picker.setApplyDisabled(result.getMatchCount() == 0);
                 }
             });
@@ -429,7 +441,7 @@ public class ConceptFilterController {
         Navigator base = getBaseNavigator();
         MutableLongSet known = patternComponents;
         int patternRead = patternRun;
-        picker.setSummary(resources.getString("picker.summary.counting"));
+        showSummary(resources.getString("picker.summary.counting"), true);
         TinkExecutor.threadPool().execute(() -> {
             MutableLongSet components = known != null ? known : readComponents(base.getViewCalculator(), spec);
             ConceptFilterResult result = resolveResult(base, components);
@@ -441,7 +453,7 @@ public class ConceptFilterController {
                     pendingSpec = spec;
                     pendingResult = result;
                     pendingBase = base;
-                    picker.setSummary(summaryOf(result.getMatchCount()));
+                    showSummary(summaryOf(result.getMatchCount()), false);
                     picker.setApplyDisabled(result.getMatchCount() == 0);
                 }
             });
@@ -533,12 +545,15 @@ public class ConceptFilterController {
     /**
      * The count beside the row's Tree | List switch, the same place for the tree and for the list:
      * how many concepts match the filter, and while the list is shown and the search box narrows
-     * it, how many of them that leaves.
+     * it, how many of them that leaves. While the filter is still being read the row says so, with
+     * a spinner; so does the list while it is shown and waits for its matches.
      */
     private void showCount() {
         // Read first, whatever the count turns out to say: a property that is not read does not report its next change.
         int listed = matchList.getShownCount();
         boolean listRead = matchList.getMessage() == null;
+        bar.setCounting(isFiltered() && shownResult == null);
+        matchList.setBusy(isListShown() && !listRead);
         if (!isFiltered()) {
             bar.setCountText(null);
         } else if (shownResult == null) {

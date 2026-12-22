@@ -91,6 +91,9 @@ public class ConceptFilterBar extends VBox {
 
         countLabel.getStyleClass().add("filter-count");
         countLabel.setMinWidth(Region.USE_PREF_SIZE);
+        // While the concepts are still being counted, a spinner turns before the text that says so.
+        BusySpinner countSpinner = new BusySpinner();
+        counting.subscribe(busy -> countLabel.setGraphic(busy ? countSpinner : null));
 
         Button treeOption = new Button(resources.getString("bar.view.tree"));
         treeOption.getStyleClass().setAll("filter-view-option");
@@ -208,6 +211,16 @@ public class ConceptFilterBar extends VBox {
     public StringProperty countTextProperty() { return countText; }
     public String getCountText() { return countText.get(); }
     public void setCountText(String value) { countText.set(value); }
+
+    // -- counting
+    /**
+     * Whether the count text says that work is under way, the matching concepts still being
+     * counted: a spinner turns before it.
+     */
+    private final BooleanProperty counting = new SimpleBooleanProperty(this, "counting");
+    public BooleanProperty countingProperty() { return counting; }
+    public boolean isCounting() { return counting.get(); }
+    public void setCounting(boolean value) { counting.set(value); }
 
     // -- listShown
     /**

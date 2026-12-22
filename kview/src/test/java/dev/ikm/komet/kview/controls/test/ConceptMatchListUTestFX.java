@@ -133,6 +133,16 @@ class ConceptMatchListUTestFX {
         assertFalse(robot.lookup(".match-list-rows").query().isVisible());
         assertEquals("", summary());
 
+        // Told that the message is about work under way, the list turns a spinner before it.
+        assertTrue(robot.lookup(".match-list-message > .busy-spinner").tryQuery().isEmpty());
+        robot.interact(() -> list.setBusy(true));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertTrue(robot.lookup(".match-list-message > .busy-spinner").query().isVisible());
+        capture("concept-match-list-busy", list);
+        robot.interact(() -> list.setBusy(false));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertTrue(robot.lookup(".match-list-message > .busy-spinner").tryQuery().isEmpty());
+
         robot.interact(() -> list.setMessage(null));
         assertFalse(message.isVisible());
         assertEquals(6, filledRows().size());

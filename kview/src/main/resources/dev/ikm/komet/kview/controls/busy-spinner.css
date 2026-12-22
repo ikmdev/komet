@@ -1,0 +1,16 @@
+/*
+ * BusySpinner: a ring open on one quarter, the shape of the concept navigator's loading ring.
+ * The colour is a literal: the spinner also shows in popups, whose scene does not load the kview
+ * palette.
+ */
+
+.busy-spinner {
+    -fx-background-color: #4A7AD2;
+    -fx-shape: "M12 6 A6 6 0 1 0 6 12 L6 10 A4 4 0 1 1 10 6 Z";
+    -fx-min-width: 12;
+    -fx-pref-width: 12;
+    -fx-max-width: 12;
+    -fx-min-height: 12;
+    -fx-pref-height: 12;
+    -fx-max-height: 12;
+}

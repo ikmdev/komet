@@ -178,6 +178,9 @@ public class ConceptFilterPicker extends VBox {
         valuesMessageLabel.setWrapText(true);
         valuesMessageLabel.setMaxWidth(Double.MAX_VALUE);
         valuesMessageLabel.getStyleClass().add("picker-values-message");
+        // While the values are being read, a spinner turns before the line that says so.
+        BusySpinner valuesSpinner = new BusySpinner();
+        valuesBusy.subscribe(busy -> valuesMessageLabel.setGraphic(busy ? valuesSpinner : null));
 
         narrowPane.getChildren().addAll(fieldLabel, fieldsPane, valueLabels, valueBox, valuesHeader, valueList, valuesMessageLabel);
         narrowPane.getStyleClass().add("picker-narrow-pane");
@@ -187,6 +190,12 @@ public class ConceptFilterPicker extends VBox {
         // footer
         summaryFlow.getStyleClass().add("picker-summary");
         summaryFlow.setMaxHeight(Region.USE_PREF_SIZE);
+        // While the matching concepts are being counted, a spinner turns before the summary.
+        BusySpinner summarySpinner = new BusySpinner();
+        summarySpinner.visibleProperty().bind(summaryBusy);
+        summarySpinner.managedProperty().bind(summaryBusy);
+        HBox summaryBox = new HBox(summarySpinner, summaryFlow);
+        summaryBox.getStyleClass().add("picker-summary-box");
         Region footSpacer = new Region();
         HBox.setHgrow(footSpacer, Priority.ALWAYS);
         Button clearButton = new Button(resources.getString("picker.clear"));
@@ -196,7 +205,7 @@ public class ConceptFilterPicker extends VBox {
         applyButton.getStyleClass().setAll("picker-apply");
         applyButton.disableProperty().bind(applyDisabled);
         applyButton.setOnAction(_ -> run(getOnApply()));
-        HBox foot = new HBox(summaryFlow, footSpacer, clearButton, applyButton);
+        HBox foot = new HBox(summaryBox, footSpacer, clearButton, applyButton);
         foot.getStyleClass().add("picker-foot");
 
         getChildren().addAll(head, strip, body, foot);
@@ -510,6 +519,16 @@ public class ConceptFilterPicker extends VBox {
     public String getValuesMessage() { return valuesMessage.get(); }
     public void setValuesMessage(String value) { valuesMessage.set(value); }
 
+    // -- valuesBusy
+    /**
+     * Whether the values message says that work is under way, the values being read: a spinner
+     * turns before it.
+     */
+    private final BooleanProperty valuesBusy = new SimpleBooleanProperty(this, "valuesBusy");
+    public BooleanProperty valuesBusyProperty() { return valuesBusy; }
+    public boolean isValuesBusy() { return valuesBusy.get(); }
+    public void setValuesBusy(boolean value) { valuesBusy.set(value); }
+
     // -- summary
     /**
      * The line at the left of the footer: what applying the current choices would show. Text
@@ -519,6 +538,16 @@ public class ConceptFilterPicker extends VBox {
     public StringProperty summaryProperty() { return summary; }
     public String getSummary() { return summary.get(); }
     public void setSummary(String value) { summary.set(value); }
+
+    // -- summaryBusy
+    /**
+     * Whether the summary says that work is under way, the matching concepts being counted: a
+     * spinner turns before it.
+     */
+    private final BooleanProperty summaryBusy = new SimpleBooleanProperty(this, "summaryBusy");
+    public BooleanProperty summaryBusyProperty() { return summaryBusy; }
+    public boolean isSummaryBusy() { return summaryBusy.get(); }
+    public void setSummaryBusy(boolean value) { summaryBusy.set(value); }
 
     // -- applyDisabled
     /**

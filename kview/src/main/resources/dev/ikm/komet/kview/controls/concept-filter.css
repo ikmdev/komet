@@ -181,6 +181,8 @@
     -fx-font-family: "Noto Sans";
     -fx-font-size: 0.916667em; /* 11px */
     -fx-text-fill: #545D72;
+    /* between the spinner that turns while the concepts are counted and the text */
+    -fx-graphic-text-gap: 6;
 }
 
 /* Tree | List: two joined options in one hairline frame, 24px tall. The chosen one is a light plate
@@ -268,6 +270,8 @@
     -fx-font-size: 1em; /* 12px */
     -fx-text-fill: #545D72;
     -fx-padding: 6 3 6 3;
+    /* between the spinner that turns while the matches are read and the text */
+    -fx-graphic-text-gap: 6;
 }
 
 .concept-match-list > .match-list-rows,
@@ -667,6 +671,8 @@
     -fx-font-size: 12px;
     -fx-text-fill: #6B7280;
     -fx-padding: 4 2 4 2;
+    /* between the spinner that turns while the values are read and the text */
+    -fx-graphic-text-gap: 6;
 }
 
 .concept-filter-picker .picker-list,
@@ -727,6 +733,12 @@
     -fx-padding: 9 12 9 12;
     -fx-spacing: 12;
     -fx-alignment: center-left;
+}
+
+/* The summary, behind the spinner that turns while the matching concepts are counted. */
+.concept-filter-picker .picker-summary-box {
+    -fx-alignment: center-left;
+    -fx-spacing: 6;
 }
 
 .concept-filter-picker .picker-summary {

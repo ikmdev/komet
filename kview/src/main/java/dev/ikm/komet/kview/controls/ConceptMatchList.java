@@ -1,6 +1,8 @@
 package dev.ikm.komet.kview.controls;
 
+import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.ReadOnlyIntegerProperty;
 import javafx.beans.property.ReadOnlyIntegerWrapper;
 import javafx.beans.property.SimpleObjectProperty;
@@ -86,6 +88,9 @@ public class ConceptMatchList extends VBox {
         messageLabel.setWrapText(true);
         messageLabel.setMaxWidth(Double.MAX_VALUE);
         messageLabel.getStyleClass().add("match-list-message");
+        // While the message says that work is under way, a spinner turns before it.
+        BusySpinner messageSpinner = new BusySpinner();
+        busy.subscribe(working -> messageLabel.setGraphic(working ? messageSpinner : null));
 
         getChildren().addAll(header, messageLabel, list);
         getStyleClass().add("concept-match-list");
@@ -186,6 +191,16 @@ public class ConceptMatchList extends VBox {
     public StringProperty messageProperty() { return message; }
     public String getMessage() { return message.get(); }
     public void setMessage(String value) { message.set(value); }
+
+    // -- busy
+    /**
+     * Whether the message says that work is under way, the matches being read for instance: a
+     * spinner turns before it.
+     */
+    private final BooleanProperty busy = new SimpleBooleanProperty(this, "busy");
+    public BooleanProperty busyProperty() { return busy; }
+    public boolean isBusy() { return busy.get(); }
+    public void setBusy(boolean value) { busy.set(value); }
 
     // -- pathProvider
     /**

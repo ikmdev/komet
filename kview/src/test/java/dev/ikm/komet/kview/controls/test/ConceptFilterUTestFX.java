@@ -249,6 +249,51 @@ class ConceptFilterUTestFX {
         assertTrue(robot.lookup(".picker-list").nth(1).query().isVisible());
     }
 
+    @Test
+    void aSpinnerTurnsBeforeTheLinesThatSayWorkIsUnderWay() {
+        robot.interact(() -> {
+            picker.getPatterns().setAll(new Choice("identifier", "Identifier Pattern", -1));
+            picker.setSelectedPattern(picker.getPatterns().getFirst());
+            picker.getFields().setAll("Identifier source", "Identifier Value");
+            picker.setSelectedFieldIndex(0);
+            picker.setNarrowed(true);
+            picker.setValuesMessage("Reading the values in use…");
+            picker.setSummary("Counting…");
+        });
+        Node summarySpinner = robot.lookup(".picker-summary-box > .busy-spinner").query();
+        assertTrue(robot.lookup(".picker-values-message > .busy-spinner").tryQuery().isEmpty(),
+                "a line that is not about work under way has no spinner");
+        assertFalse(summarySpinner.isVisible());
+        Label message = robot.lookup(".picker-narrow-pane > .picker-values-message").query();
+        double plainTextX = message.lookup(".text").localToScene(message.lookup(".text").getBoundsInLocal()).getMinX();
+
+        robot.interact(() -> {
+            picker.setValuesBusy(true);
+            picker.setSummaryBusy(true);
+        });
+        WaitForAsyncUtils.waitForFxEvents();
+        Node valuesSpinner = robot.lookup(".picker-values-message > .busy-spinner").query();
+        assertTrue(summarySpinner.isVisible());
+        assertEquals(12, valuesSpinner.getBoundsInLocal().getWidth(), 0.5);
+        assertTrue(message.lookup(".text").localToScene(message.lookup(".text").getBoundsInLocal()).getMinX() > plainTextX,
+                "the spinner stands before the words");
+        double turned = valuesSpinner.getRotate();
+        robot.sleep(300);
+        assertTrue(valuesSpinner.getRotate() != turned, "the spinner turns");
+        capture("picker-busy", picker);
+
+        robot.interact(() -> {
+            picker.setValuesBusy(false);
+            picker.setSummaryBusy(false);
+        });
+        WaitForAsyncUtils.waitForFxEvents();
+        assertTrue(robot.lookup(".picker-values-message > .busy-spinner").tryQuery().isEmpty());
+        assertFalse(summarySpinner.isVisible());
+        double stopped = valuesSpinner.getRotate();
+        robot.sleep(200);
+        assertEquals(stopped, valuesSpinner.getRotate(), "a spinner that is put away stands still");
+    }
+
     /** The rows that hold a choice in the picker's first (patterns) or second (values) list. */
     private List<ListCell<?>> filledRows(int listIndex) {
         WaitForAsyncUtils.waitForFxEvents();
