@@ -131,6 +131,9 @@ public class NextGenSearchController {
 
     private SearchResultType currentSearchResultType;
 
+    /** Runs the searches a server answers. */
+    private final BackgroundSearch backgroundSearch = new BackgroundSearch();
+
     /**
      * The text of the most recent text query, captured by {@link #doSearch} so
      * that cells reused by the {@link ListView}'s virtual flow can highlight
@@ -277,6 +280,8 @@ public class NextGenSearchController {
 
     @FXML
     private void doSearch(ActionEvent actionEvent) {
+        // Whatever is still being searched for is no longer what is asked.
+        backgroundSearch.cancel();
         clearView();
         String queryText = searchField.getText().strip();
         currentQueryText = queryText;
@@ -292,54 +297,8 @@ public class NextGenSearchController {
                     addComponentFromNid(nid);
                 }
             } else if (remoteSearch.isPresent()) {
-                RemoteConceptSearchService remote = remoteSearch.get();
-                final String remoteQuery = queryText;
-                boolean isSemanticMode = sortOption == RemoteConceptSearchService.SortOption.SEMANTIC
-                        || sortOption == RemoteConceptSearchService.SortOption.SEMANTIC_ALPHA;
-                if (isSemanticMode) {
-                    setCurrentSearchResultType(SearchResultType.DESCRIPTION_SEMANTICS);
-                    List<RemoteConceptSearchService.SemanticResult> results =
-                            remote.searchFlat(remoteQuery, MAX_RESULT_SIZE, sortOption);
-                    LOG.info("{} remote flat results returned for query: {} sortBy: {}", results.size(), remoteQuery, sortOption);
-                    List<LatestVersionSearchResult> converted = results.stream()
-                            .map(r -> new LatestVersionSearchResult(
-                                    new Latest<>(SemanticEntityVersion.class),
-                                    0,
-                                    r.score(),
-                                    r.highlightedText()))
-                            .toList();
-                    searchResultsListView.getItems().setAll(converted);
-                } else {
-                    setCurrentSearchResultType(SearchResultType.TOP_COMPONENT);
-                    List<RemoteConceptSearchService.GroupedResult> results =
-                            remote.searchGrouped(remoteQuery, MAX_RESULT_SIZE, sortOption);
-                    LOG.info("{} remote grouped results returned for query: {} sortBy: {}", results.size(), remoteQuery, sortOption);
-                    List<Map.Entry<SearchPanelController.NidTextRecord, List<LatestVersionSearchResult>>> entries =
-                            results.stream().map(g -> {
-                                List<UUID> uuids = g.publicId().stream().map(UUID::fromString).toList();
-                                // Nid 0 because nids are local to a data store and mean nothing
-                                // here; the cell renders from the public IDs instead. That also
-                                // means it cannot look the label up locally, so use the name the
-                                // service resolved -- displayName() prefers the highlighted
-                                // preferred name, matching what the local branch shows.
-                                // Positionally aligned with the semantics list built below,
-                                // so the cell can pair each row with its own identity.
-                                List<List<UUID>> semanticUuids = g.matchingSemantics().stream()
-                                        .map(m -> m.publicId().stream().map(UUID::fromString).toList())
-                                        .toList();
-                                SearchPanelController.NidTextRecord key =
-                                        new SearchPanelController.NidTextRecord(
-                                                0, g.displayName(), g.active(), uuids, semanticUuids);
-                                List<LatestVersionSearchResult> semantics = g.matchingSemantics().stream()
-                                        .map(m -> new LatestVersionSearchResult(
-                                                new Latest<>(SemanticEntityVersion.class),
-                                                0,
-                                                m.score(),
-                                                m.highlightedText()))
-                                        .toList();
-                                return Map.entry(key, semantics);
-                            }).toList();
-                    searchResultsListView.getItems().setAll(entries);
+                if (!queryText.isEmpty()) {
+                    searchRemotely(remoteSearch.get(), queryText);
                 }
             } else {
                 List<LatestVersionSearchResult> results = getViewProperties().calculator().search(queryText, MAX_RESULT_SIZE).toList();
@@ -414,6 +373,62 @@ public class NextGenSearchController {
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
+    }
+
+    /** Asks the server, in the background, and lists what it finds in the sort in use. */
+    private void searchRemotely(RemoteConceptSearchService remote, String query) {
+        RemoteConceptSearchService.SortOption sort = sortOption;
+        placeholderLabel.setText("Searching…");
+        switch (sort) {
+            case SEMANTIC, SEMANTIC_ALPHA -> backgroundSearch.run(query, () -> {
+                List<RemoteConceptSearchService.SemanticResult> results = remote.searchFlat(query, MAX_RESULT_SIZE, sort);
+                LOG.info("{} remote flat results returned for query: {} sortBy: {}", results.size(), query, sort);
+                return results.stream()
+                        .map(r -> new LatestVersionSearchResult(
+                                new Latest<>(SemanticEntityVersion.class),
+                                0,
+                                r.score(),
+                                r.highlightedText()))
+                        .toList();
+            }, results -> showResults(SearchResultType.DESCRIPTION_SEMANTICS, results), placeholderLabel::setText);
+            case TOP_COMPONENT, TOP_COMPONENT_ALPHA -> backgroundSearch.run(query, () -> {
+                List<RemoteConceptSearchService.GroupedResult> results = remote.searchGrouped(query, MAX_RESULT_SIZE, sort);
+                LOG.info("{} remote grouped results returned for query: {} sortBy: {}", results.size(), query, sort);
+                return results.stream().map(NextGenSearchController::toEntry).toList();
+            }, results -> showResults(SearchResultType.TOP_COMPONENT, results), placeholderLabel::setText);
+        }
+    }
+
+    private void showResults(SearchResultType type, List<?> results) {
+        updatePlaceholder();
+        setCurrentSearchResultType(type);
+        searchResultsListView.getItems().setAll(results);
+    }
+
+    private static Map.Entry<SearchPanelController.NidTextRecord, List<LatestVersionSearchResult>> toEntry(
+            RemoteConceptSearchService.GroupedResult g) {
+        List<UUID> uuids = g.publicId().stream().map(UUID::fromString).toList();
+        // Nid 0 because nids are local to a data store and mean nothing
+        // here; the cell renders from the public IDs instead. That also
+        // means it cannot look the label up locally, so use the name the
+        // service resolved -- displayName() prefers the highlighted
+        // preferred name, matching what the local branch shows.
+        // Positionally aligned with the semantics list built below,
+        // so the cell can pair each row with its own identity.
+        List<List<UUID>> semanticUuids = g.matchingSemantics().stream()
+                .map(m -> m.publicId().stream().map(UUID::fromString).toList())
+                .toList();
+        SearchPanelController.NidTextRecord key =
+                new SearchPanelController.NidTextRecord(
+                        0, g.displayName(), g.active(), uuids, semanticUuids);
+        List<LatestVersionSearchResult> semantics = g.matchingSemantics().stream()
+                .map(m -> new LatestVersionSearchResult(
+                        new Latest<>(SemanticEntityVersion.class),
+                        0,
+                        m.score(),
+                        m.highlightedText()))
+                .toList();
+        return Map.entry(key, semantics);
     }
 
     private void addComponentFromNid(long nid) {
