@@ -17,6 +17,7 @@ import dev.ikm.komet.kview.controls.KLConceptNavigatorTreeCell;
 import dev.ikm.komet.kview.controls.MultipleSelectionContextMenu;
 import dev.ikm.komet.kview.controls.SingleSelectionContextMenu;
 import dev.ikm.tinkar.common.flow.FlowSubscriber;
+import dev.ikm.tinkar.common.id.Nid;
 import dev.ikm.tinkar.common.id.PublicId;
 import dev.ikm.tinkar.entity.Entity;
 import dev.ikm.tinkar.terms.ConceptFacade;
@@ -1138,6 +1139,11 @@ public class KLConceptNavigatorTreeViewSkin extends TreeViewSkin<ConceptFacade> 
             // refresh Concept Navigator after change in entity ancestors, keeping selection in the concept that changed,
             // if possible
             flowSubscriber = new FlowSubscriber<>(nid -> {
+                if (Nid.isNone(nid)) {
+                    // Anything may have changed: a load ended, or a server that was away is back.
+                    Platform.runLater(treeView::recheckConcepts);
+                    return;
+                }
 
                 EntityHandle conceptHandle = EntityHandle.get(nid);
                 try {

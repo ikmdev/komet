@@ -24,19 +24,28 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.SelectionMode;
 import javafx.scene.control.Skin;
+import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeView;
 import javafx.util.Duration;
 import org.eclipse.collections.api.list.ImmutableList;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * <p>The KLConceptNavigatorControl control is a {@link TreeView} that provides a view on to a tree root
@@ -108,6 +117,8 @@ import java.util.function.Function;
  */
 public class KLConceptNavigatorControl extends TreeView<ConceptFacade> {
 
+    private static final Logger LOG = LoggerFactory.getLogger(KLConceptNavigatorControl.class);
+
     /**
      * <p>Sets the maximum level of indentation expected in the dataset. This is required to create in advance
      * the pseudoClasses for all the connecting lines that are drawn per {@link KLConceptNavigatorTreeCell} based
@@ -122,6 +133,9 @@ public class KLConceptNavigatorControl extends TreeView<ConceptFacade> {
      * rows open faster than this, and a loading indicator on each of them would only flicker.
      */
     private static final Duration LOADING_DELAY = Duration.millis(300);
+
+    /** How many of a concept's children are waited for before they show: about as many as fit a tall window. */
+    private static final int ROWS_AWAITED = 50;
 
     /**
      * Used to access internal methods of KLConceptNavigatorControl from
@@ -640,28 +654,144 @@ public class KLConceptNavigatorControl extends TreeView<ConceptFacade> {
      */
     private Future<Boolean> fetchChildrenTask(ConceptNavigatorTreeItem conceptNavigatorTreeItem) {
         long nid = conceptNavigatorTreeItem.getValue().nid();
-        // Asked without reading the children, which would sort them by name.
-        if (getNavigator().isLeaf(nid)) {
-            return null;
-        }
         PauseTransition loadingDelay = new PauseTransition(LOADING_DELAY);
         loadingDelay.setOnFinished(_ -> conceptNavigatorTreeItem.setLoading(true));
         Platform.runLater(loadingDelay::play);
+        // Asked without reading the children, which would sort them by name.
+        if (getNavigator().isLeaf(nid)) {
+            Platform.runLater(() -> {
+                loadingDelay.stop();
+                conceptNavigatorTreeItem.setLoading(false);
+            });
+            return null;
+        }
         return TinkExecutor.threadPool().submit(() -> {
             ImmutableList<Edge> edges = getNavigator().getChildEdges(nid);
             Platform.runLater(() -> conceptNavigatorTreeItem.setLoadingChildCount(edges.size()));
             List<ConceptNavigatorTreeItem> children = getChildren(nid, edges);
+            // Still loading, to the user, until the rows they will see first can be drawn whole.
+            children.stream().limit(ROWS_AWAITED).forEach(ConceptNavigatorTreeItem::awaitLeaf);
             CountDownLatch latch = new CountDownLatch(1);
             Platform.runLater(() -> {
                 loadingDelay.stop();
                 conceptNavigatorTreeItem.setLoading(false);
                 conceptNavigatorTreeItem.setLoadingChildCount(0);
-                ConceptNavigatorUtils.addChildren(conceptNavigatorTreeItem, children);
+                // A recheck may have added them meanwhile.
+                Set<Long> present = childNids(conceptNavigatorTreeItem);
+                ConceptNavigatorUtils.addChildren(conceptNavigatorTreeItem, present.isEmpty() ? children
+                        : children.stream().filter(child -> !present.contains(child.getValue().nid())).toList());
                 latch.countDown();
             });
             latch.await();
             return children != null && !children.isEmpty();
         });
+    }
+
+    /** A concept in the tree when a recheck began, and its children if it is to have any there. */
+    private record InTree(ConceptNavigatorTreeItem item, long nid, boolean leaf, Set<Long> childNids) {}
+
+    /**
+     * <p>Asks the {@link Navigator} again about every concept in the tree, for when what it said may have been
+     * incomplete: over a connection to a server, a concept whose children could not be read is shown as having
+     * none.
+     * <p>Only adds what was missing: the arrow of a concept that has children after all, the children an open
+     * concept lacks, the marks, the names. Nothing is closed or removed, so the user keeps their place.
+     * <p>Called in the JavaFX Application Thread; the reads are made in the background.
+     */
+    public void recheckConcepts() {
+        if (!(getRoot() instanceof ConceptNavigatorTreeItem root) || root.getValue() == null || getNavigator() == null) {
+            return;
+        }
+        List<InTree> concepts = new ArrayList<>();
+        Consumer<ConceptNavigatorTreeItem> collect = item -> {
+            boolean showsChildren = !item.getChildren().isEmpty() || (item.isExpanded() && !item.isLeaf());
+            concepts.add(new InTree(item, item.getValue().nid(), item.isLeaf(),
+                    showsChildren ? childNids(item) : null));
+        };
+        collect.accept(root);
+        ConceptNavigatorUtils.iterateTree(root, collect);
+        Navigator navigator = getNavigator();
+        TinkExecutor.threadPool().execute(() -> {
+            for (InTree concept : concepts) {
+                try {
+                    recheck(navigator, concept);
+                } catch (RuntimeException e) {
+                    LOG.warn("Could not check {} again: {}", concept.item().getValue(), e.toString());
+                }
+            }
+            Platform.runLater(() -> concepts.forEach(concept -> concept.item().rechecked()));
+        });
+    }
+
+    private void recheck(Navigator navigator, InTree concept) {
+        ConceptNavigatorTreeItem item = concept.item();
+        boolean foundChildren = concept.leaf() && !ConceptNavigatorUtils.isLeaf(navigator, concept.nid());
+        boolean defined = ConceptNavigatorUtils.isDefined(navigator.getViewCalculator(), item.getValue());
+        boolean multiParent = ConceptNavigatorUtils.getParentNids(navigator, concept.nid()).length > 1;
+        List<Long> order;
+        List<ConceptNavigatorTreeItem> missing;
+        if (concept.childNids() == null) {
+            order = List.of();
+            missing = List.of();
+        } else {
+            order = navigator.getChildEdges(concept.nid()).collect(Edge::destinationNid).toList();
+            missing = order.stream()
+                    .filter(nid -> !concept.childNids().contains(nid))
+                    .map(nid -> getConceptNavigatorTreeItem(nid, concept.nid()))
+                    .filter(Objects::nonNull)
+                    .toList();
+        }
+        if (!foundChildren && missing.isEmpty() && defined == item.isDefined() && multiParent == item.isMultiParent()) {
+            return;
+        }
+        Platform.runLater(() -> {
+            if (foundChildren) {
+                // An item opened while it was taken for a leaf would not ask for its children when opened again.
+                item.setExpanded(false);
+                item.foundChildren();
+            }
+            if (defined) {
+                item.setDefined(true);
+            }
+            if (multiParent) {
+                item.setMultiParent(true);
+            }
+            addMissingChildren(item, order, missing);
+        });
+    }
+
+    private static Set<Long> childNids(TreeItem<ConceptFacade> item) {
+        return item.getChildren().stream().map(child -> child.getValue().nid()).collect(Collectors.toSet());
+    }
+
+    /** Puts the missing children among those the item has, in the given order, and keeps the selection. */
+    private void addMissingChildren(ConceptNavigatorTreeItem item, List<Long> order, List<ConceptNavigatorTreeItem> missing) {
+        Map<Long, TreeItem<ConceptFacade>> children = new LinkedHashMap<>();
+        item.getChildren().forEach(child -> children.put(child.getValue().nid(), child));
+        int before = children.size();
+        // The item may have got some of them since the recheck began.
+        missing.forEach(child -> children.putIfAbsent(child.getValue().nid(), child));
+        if (children.size() == before) {
+            return;
+        }
+        List<TreeItem<ConceptFacade>> ordered = new ArrayList<>();
+        for (long nid : order) {
+            TreeItem<ConceptFacade> child = children.remove(nid);
+            if (child != null) {
+                ordered.add(child);
+            }
+        }
+        ordered.addAll(children.values());
+
+        TreeItem<ConceptFacade> selected = getSelectionModel().getSelectedItem();
+        boolean expanded = item.isExpanded();
+        item.getChildren().clear();
+        ConceptNavigatorUtils.addChildren(item, ordered);
+        item.setExpanded(expanded);
+        if (selected != null && getSelectionModel().getSelectedItem() != selected) {
+            getSelectionModel().clearSelection();
+            getSelectionModel().select(selected);
+        }
     }
 
     /**

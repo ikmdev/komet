@@ -264,9 +264,9 @@ public class ConceptTile extends HBox {
                     && treeView.getNavigator() instanceof FilteredNavigator filteredNavigator
                     && !filteredNavigator.isMatch(treeItem.getValue().nid()));
             if (treeItem != null) {
-                disclosurePane.pseudoClassStateChanged(LEAF_PSEUDO_CLASS, treeItem.isLeaf());
-                disclosureIconRegion.getStyleClass().setAll("icon", treeItem.isLeaf() ? "leaf" : "disclosure");
-                subscription = treeItem.expandedProperty().subscribe(e -> disclosurePane.pseudoClassStateChanged(EXPANDED_PSEUDO_CLASS, e));
+                subscription = treeItem.rechecksProperty().subscribe(() -> showContent(treeItem));
+                showContent(treeItem);
+                subscription = subscription.and(treeItem.expandedProperty().subscribe(e -> disclosurePane.pseudoClassStateChanged(EXPANDED_PSEUDO_CLASS, e)));
                 subscription = subscription.and(treeItem.expandedProperty().subscribe(ConceptTile.this::updateLoading));
                 subscription = subscription.and(treeItem.loadingProperty().subscribe(ConceptTile.this::updateLoading));
                 subscription = subscription.and(treeItem.loadingChildCountProperty().subscribe(ConceptTile.this::updateLoading));
@@ -278,8 +278,6 @@ public class ConceptTile extends HBox {
                     }
                 }));
 
-                String description = treeItem.getValue() != null ? getDescription(treeItem.getValue().nid()) : "";
-                conceptLabel.setText(description);
                 cell.viewLineageProperty().bind(treeItem.viewLineageProperty());
                 cell.tagProperty().bind(treeItem.tagProperty());
                 cell.highlightedProperty().bind(treeItem.highlightedProperty());
@@ -334,6 +332,15 @@ public class ConceptTile extends HBox {
         ConceptNavigatorTreeItem treeItem = getConcept();
         pseudoClassStateChanged(DEFINED_PSEUDO_CLASS,
                 treeItem != null && treeItem.isDefined() && treeView.isShowDefinitionStatus());
+    }
+
+    /** What the store says of the item's concept: its name, its marks, and whether it has children. */
+    private void showContent(ConceptNavigatorTreeItem treeItem) {
+        disclosurePane.pseudoClassStateChanged(LEAF_PSEUDO_CLASS, treeItem.isLeaf());
+        disclosureIconRegion.getStyleClass().setAll("icon", treeItem.isLeaf() ? "leaf" : "disclosure");
+        conceptLabel.setText(treeItem.getValue() != null ? getDescription(treeItem.getValue().nid()) : "");
+        updateDefinedMark();
+        updateMultiParentMark();
     }
 
     /** The alternate-parents tree: the item's multiple parents, as far as the control shows them. */

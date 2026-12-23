@@ -5,6 +5,7 @@ import dev.ikm.tinkar.common.id.Nid;
 import dev.ikm.komet.navigator.graph.Navigator;
 import dev.ikm.tinkar.common.service.TinkExecutor;
 import dev.ikm.tinkar.terms.ConceptFacade;
+import javafx.application.Platform;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.IntegerProperty;
 import javafx.beans.property.ObjectProperty;
@@ -15,8 +16,7 @@ import javafx.scene.control.TreeItem;
 
 import java.util.BitSet;
 import java.util.List;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Future;
+import java.util.concurrent.CompletableFuture;
 
 import static dev.ikm.komet.kview.controls.KLConceptNavigatorControl.MAX_LEVEL;
 
@@ -188,7 +188,9 @@ public class ConceptNavigatorTreeItem extends TreeItem<ConceptFacade> {
     private final InvertedTree invertedTree;
 
     private Boolean isLeaf;
-    private final Future<Boolean> future;
+    private final CompletableFuture<Boolean> future;
+    /** Whether the row is told when the answer comes, once it was drawn without one. */
+    private boolean leafAwaited;
 
     /**
      * <p>Creates a ConceptNavigatorTreeItem instance.
@@ -201,7 +203,8 @@ public class ConceptNavigatorTreeItem extends TreeItem<ConceptFacade> {
         this.navigator = navigator;
         invertedTree = new InvertedTree(new InvertedTree.ConceptItem(conceptFacade.nid(), parentNid, conceptFacade.description()));
         setValue(conceptFacade);
-        future = TinkExecutor.threadPool().submit(() -> ConceptNavigatorUtils.isLeaf(navigator, conceptFacade.nid()));
+        future = CompletableFuture.supplyAsync(() -> ConceptNavigatorUtils.isLeaf(navigator, conceptFacade.nid()),
+                TinkExecutor.threadPool());
     }
 
     /**
@@ -286,6 +289,25 @@ public class ConceptNavigatorTreeItem extends TreeItem<ConceptFacade> {
         highlightedProperty.set(value);
     }
 
+    // -- rechecks
+    /**
+     * How many times this concept TreeItem was checked again after it was created
+     * (see {@link KLConceptNavigatorControl#recheckConcepts()}). A change tells its row to show it anew.
+     */
+    private final IntegerProperty rechecks = new SimpleIntegerProperty(this, "rechecks");
+    final IntegerProperty rechecksProperty() { return rechecks; }
+    final void rechecked() { rechecks.set(rechecks.get() + 1); }
+
+    /** Records that the concept turned out to have children, for an item that was taken for a leaf. */
+    final void foundChildren() {
+        isLeaf = false;
+    }
+
+    /** Waits until it is known whether the concept has children. Not for the JavaFX Application Thread. */
+    final void awaitLeaf() {
+        future.join();
+    }
+
     // -- loading
     /**
      * Whether this concept TreeItem is waiting for its children, and has been for long enough to tell the user
@@ -349,7 +371,9 @@ public class ConceptNavigatorTreeItem extends TreeItem<ConceptFacade> {
      * <p>A ConceptNavigatorTreeItem is a leaf if it has no children. Given that the {@link KLConceptNavigatorControl}
      * doesn't have the full dataset in memory, to find out if this item has children or not, this method
      * overrides the default implementation in order to use {@link Navigator#isLeaf(int)} instead.
-     * @return true if this ConceptNavigatorTreeItem has no children
+     * <p>The answer may take a call to a server for each of the concept's children, so it is not waited for:
+     * until it comes, the concept is taken to have children, and its row is told when it does.
+     * @return true if this ConceptNavigatorTreeItem is known to have no children
      */
     @Override
     public boolean isLeaf() {
@@ -361,11 +385,14 @@ public class ConceptNavigatorTreeItem extends TreeItem<ConceptFacade> {
             return false;
         }
         if (isLeaf == null) {
-            try {
-                isLeaf = future.get();
-            } catch (InterruptedException | ExecutionException e) {
-                throw new RuntimeException(e);
+            if (!future.isDone()) {
+                if (!leafAwaited) {
+                    leafAwaited = true;
+                    future.thenRun(() -> Platform.runLater(this::rechecked));
+                }
+                return false;
             }
+            isLeaf = future.join();
         }
         return isLeaf;
     }
