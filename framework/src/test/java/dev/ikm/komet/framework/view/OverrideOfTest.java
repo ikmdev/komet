@@ -267,4 +267,75 @@ class OverrideOfTest {
         assertFalse(override.isOverridden(), "an equal set (order-insensitive) is not an override");
         assertEquals(0, fires.get(), "and fires nothing");
     }
+
+    // --- values that disagree about being equal --------------------------------------------------------
+
+    /** A value with a name. A strict one equals only another strict one of its name; a loose one equals any
+     *  value of its name. So a loose value says it equals a strict one that does not say so in return, as two
+     *  collections of one set of components can when they were made in different ways. */
+    private static final class Named {
+        private final String name;
+        private final boolean strict;
+
+        Named(String name, boolean strict) {
+            this.name = name;
+            this.strict = strict;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Named other && name.equals(other.name) && (!strict || other.strict);
+        }
+
+        @Override
+        public int hashCode() {
+            return name.hashCode();
+        }
+    }
+
+    /** The parent's value calls the new value equal and the new value does not: it is the inherited value, so
+     *  nothing is pinned and no listener hears a change, least of all a change to null. */
+    @Test
+    void setValueTheParentCallsEqual_isNotAnOverride_andNeverReadsNull() {
+        Named inherited = new Named("navigation", false);
+        var parent = new SimpleEqualityBasedObjectProperty<>(new Object(), "dimension", inherited);
+        var override = new OverrideOf<>(parent, this);
+
+        List<Named> seen = new ArrayList<>();
+        override.addListener((obs, oldV, newV) -> seen.add(newV));
+
+        override.setValue(new Named("navigation", true));
+
+        assertFalse(override.isOverridden(), "a value the parent calls equal to its own is not an override");
+        assertEquals(List.of(), seen, "and no change is published");
+        assertTrue(override.get() == inherited, "the dimension still reads the inherited value");
+    }
+
+    /** The other direction: the new value calls the parent's equal, and the parent's does not. */
+    @Test
+    void setValueThatCallsTheParentEqual_isNotAnOverride() {
+        Named inherited = new Named("navigation", true);
+        var parent = new SimpleEqualityBasedObjectProperty<>(new Object(), "dimension", inherited);
+        var override = new OverrideOf<>(parent, this);
+
+        override.setValue(new Named("navigation", false));
+
+        assertFalse(override.isOverridden(), "a value that calls the parent's equal is not an override");
+        assertTrue(override.get() == inherited, "the dimension still reads the inherited value");
+    }
+
+    /** A pinned value is stored whatever the value pinned before it says about being equal to it. */
+    @Test
+    void genuineOverride_afterAnEarlierPin_readsTheNewValue() {
+        var parent = new SimpleEqualityBasedObjectProperty<>(new Object(), "dimension", new Named("parent", true));
+        var override = new OverrideOf<>(parent, this);
+
+        Named first = new Named("pinned", true);
+        override.setValue(first);
+        assertTrue(override.isOverridden(), "a different value pins an override");
+        assertTrue(override.get() == first, "and reads back");
+
+        override.setValue(new Named("other", true));
+        assertEquals("other", override.get().name, "a second pin replaces the first");
+    }
 }

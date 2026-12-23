@@ -127,19 +127,35 @@ public class OverrideOf<V> extends SimpleEqualityBasedObjectProperty<V> implemen
         privateSet(newValue);
     }
 
+    /**
+     * Says whether a value is the one this dimension inherits. The two values are asked in both directions,
+     * because two collections of the same components, made in different ways, do not always agree on
+     * whether they are equal. Either answer makes the value the inherited one, so setting it pins nothing.
+     *
+     * @param newValue the value being set, never null
+     * @return true when the value equals the parent's value by either one's account
+     */
+    private boolean isInheritedValue(V newValue) {
+        V inherited = this.overriddenProperty.getValue();
+        return inherited != null && (newValue.equals(inherited) || inherited.equals(newValue));
+    }
+
     private void privateSet(V newValue) {
         this.oldValue = get();
         this.settingValue = true;
         try {
-            if (newValue == null || newValue.equals(this.overriddenProperty.getValue())) {
+            if (newValue == null || isInheritedValue(newValue)) {
                 // Clear the pin — either an explicit removeOverride (null) or setting the inherited value;
                 // both revert to inheriting the parent.
                 this.overridden = false;
                 super.set(null);
             } else {
-                // a genuine override
-                super.set(newValue);
+                // A genuine override. The pin is marked first: the base's set skips a value equal to the one
+                // get() gives, and until the pin is marked get() gives the parent's value. Stored that way,
+                // a value the parent calls equal to itself was never stored, and the pinned value read as
+                // null to every listener.
                 this.overridden = true;
+                super.set(newValue);
             }
         } finally {
             this.settingValue = false;

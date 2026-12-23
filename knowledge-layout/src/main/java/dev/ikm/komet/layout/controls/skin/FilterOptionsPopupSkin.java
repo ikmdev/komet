@@ -94,6 +94,8 @@ public class FilterOptionsPopupSkin implements Skin<FilterOptionsPopup> {
     private boolean updating, skipUpdateFilterOptions;
 
     private FilterOptions defaultFilterOptions;
+    /// The options last given to the panes; an option that no pane shows is read from here.
+    private FilterOptions shownFilterOptions;
     private final ObjectProperty<FilterOptions> currentFilterOptionsProperty = new SimpleObjectProperty<>() {
         @Override
         protected void invalidated() {
@@ -263,9 +265,8 @@ public class FilterOptionsPopupSkin implements Skin<FilterOptionsPopup> {
         if (filterOptions == null) {
             return;
         }
-        boolean isDefault = control.getFilterOptions() != null && filterOptions.equals(defaultFilterOptions);
-
         updating = true;
+        shownFilterOptions = filterOptions;
         filterSubscription = Subscription.EMPTY;
 
         // changes from titledPane controls:
@@ -283,13 +284,11 @@ public class FilterOptionsPopupSkin implements Skin<FilterOptionsPopup> {
                 if (optionForItem.availableOptions().isEmpty()) {
                     optionForItem.availableOptions().addAll(pane.getOption().availableOptions());
                 }
-                if (isDefault && control.getFilterOptions().getOptionForItem(pane.getOption().item()).isInOverride()) {
-                    // when passing default filter options, if the option is inOverride mode,
-                    // keep the one in the control, don't set the default one
-                    pane.setOption(control.getFilterOptions().getOptionForItem(pane.getOption().item()).copy());
-                } else {
-                    pane.setOption(optionForItem.copy());
-                }
+                // Every pane takes the option it is given. A pane once kept its own option when the options
+                // given were the inherited ones and its own was marked as an override; a choice that was made
+                // and never applied is marked that way too, so reopening the popup showed it as if it were in
+                // force, with nothing left to apply.
+                pane.setOption(optionForItem.copy());
             });
         accordionBox.updateLangPanes(pane -> {
                 int ordinal = pane.getOrdinal();
@@ -352,6 +351,14 @@ public class FilterOptionsPopupSkin implements Skin<FilterOptionsPopup> {
             return;
         }
         FilterOptions currentFilterOptions = new FilterOptions(getSkinnable().getParentViewCoordinate());
+        // An option this kind of popup has no pane for keeps the value it was shown with, which is the
+        // view's. Left as a new FilterOptions makes it, the search popup's navigation (it has no Navigator
+        // pane) always differed from the inherited one, and Apply wrote it to the view unasked.
+        if (shownFilterOptions != null) {
+            for (FilterOptions.Option<?> shown : shownFilterOptions.getMainCoordinates().getOptions()) {
+                currentFilterOptions.setOptionForItem(shown.item(), shown.copy());
+            }
+        }
         accordionBox.updateMainPanes(pane -> {
             FilterOptions.Option<T> optionForItem = pane.getOption();
             currentFilterOptions.setOptionForItem(pane.getOption().item(), optionForItem);
@@ -485,6 +492,12 @@ public class FilterOptionsPopupSkin implements Skin<FilterOptionsPopup> {
         FilterOptions effective = defaultFilterOptions.copy();
         control.getFilterOptionsUtils().projectFromView(effective);
         setupFilter(effective);
+        // The owner's mark for "options differ from the inherited ones" follows what the view has, as the
+        // panes now do; setupFilter leaves it as the last edit set it, applied or not.
+        FilterOptions current = currentFilterOptionsProperty.get();
+        if (current != null) {
+            control.getProperties().put(DEFAULT_OPTIONS_KEY, defaultFilterOptions.equals(current));
+        }
         markApplied();
     }
 
