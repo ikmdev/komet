@@ -65,6 +65,8 @@ module dev.ikm.komet.layout {
     uses dev.ikm.komet.layout.tray.KlSidebarTrayProvider;
     // What the Storage window lists: plugins provide the groups of data they wrote.
     uses dev.ikm.komet.layout.storage.KlStorageProvider;
+    // The kinds of file that Import Dataset… takes in beside a data set: a plugin reads the kind it knows.
+    uses dev.ikm.komet.layout.storage.KlFileImportProvider;
     // The assistant a window's sidebar shows: a plugin provides it; without one a window has no sidebar.
     uses dev.ikm.komet.layout.sidebar.KlAssistantPaneProvider;
     // What a journal shows in place of its canvas of windows: a plugin provides it, and a journal names it.

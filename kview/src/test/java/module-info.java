@@ -44,6 +44,7 @@ module dev.ikm.komet.kview.test {
     requires org.junit.jupiter.params;
     requires org.junit.jupiter.api;
     requires one.jpro.platform.auth.core;
+    requires one.jpro.platform.file;
     requires dev.ikm.jpms.jgit;
     opens dev.ikm.komet.kview.state.test to org.junit.platform.commons;
     opens dev.ikm.komet.kview.klwindows.test to org.junit.platform.commons;
@@ -57,6 +58,9 @@ module dev.ikm.komet.kview.test {
 
     exports dev.ikm.komet.kview.mvvm.view.changeset.exchange.test;
     opens dev.ikm.komet.kview.mvvm.view.changeset.exchange.test;
+
+    exports dev.ikm.komet.kview.mvvm.view.changeset.test;
+    opens dev.ikm.komet.kview.mvvm.view.changeset.test;
 
     exports dev.ikm.komet.kview.mvvm.view.genpurpose.test;
     opens dev.ikm.komet.kview.mvvm.view.genpurpose.test;
@@ -74,4 +78,6 @@ module dev.ikm.komet.kview.test {
     opens dev.ikm.komet.kview.mvvm.view.settings.test;
 
     uses dev.ikm.tinkar.events.EvtBus;
+    // A kind of file made for the tests of the Import Dataset dialog, found as a plugin's kind is
+    provides dev.ikm.komet.layout.storage.KlFileImportProvider with dev.ikm.komet.kview.mvvm.view.changeset.test.DroppedTrialKind;
 }

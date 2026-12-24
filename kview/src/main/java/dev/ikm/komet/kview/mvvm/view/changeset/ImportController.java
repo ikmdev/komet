@@ -19,18 +19,23 @@ import static dev.ikm.tinkar.events.FrameworkTopics.CALCULATOR_CACHE_TOPIC;
 import static dev.ikm.komet.framework.events.appevents.RefreshCalculatorCacheEvent.GLOBAL_REFRESH;
 import static dev.ikm.komet.kview.mvvm.viewmodel.ImportViewModel.ImportField.DESTINATION_TOPIC;
 import static dev.ikm.komet.kview.mvvm.viewmodel.ImportViewModel.ImportField.SELECTED_FILE;
+import static dev.ikm.komet.kview.mvvm.viewmodel.ViewModelKey.VIEW_PROPERTIES;
 import com.jpro.webapi.WebAPI;
 import dev.ikm.tinkar.events.EvtBusFactory;
 import dev.ikm.tinkar.events.FrameworkTopics;
 import dev.ikm.komet.framework.events.appevents.RefreshCalculatorCacheEvent;
 import dev.ikm.komet.framework.progress.ProgressHelper;
+import dev.ikm.komet.framework.view.ViewProperties;
 import dev.ikm.komet.kview.events.pattern.PatternSavedEvent;
 import dev.ikm.komet.kview.mvvm.viewmodel.ImportViewModel;
 import dev.ikm.tinkar.common.alert.AlertStreams;
 import dev.ikm.tinkar.common.service.EntityCountSummary;
 import dev.ikm.tinkar.common.service.TrackingCallable;
 import dev.ikm.komet.kview.storage.StorageGestures;
+import dev.ikm.komet.layout.storage.KlFileImportProvider;
+import dev.ikm.komet.layout.storage.KlStorage;
 import dev.ikm.tinkar.coordinate.Coordinates;
+import dev.ikm.tinkar.coordinate.edit.EditCoordinate;
 import dev.ikm.tinkar.entity.load.LoadEntitiesFromProtobufFile;
 import dev.ikm.tinkar.entity.scope.ScopeOperations;
 import dev.ikm.tinkar.importer.registry.Registry;
@@ -55,7 +60,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import static dev.ikm.komet.kview.events.EventTopics.SAVE_PATTERN_TOPIC;
 import java.time.Instant;
 import java.util.concurrent.CompletableFuture;
@@ -81,6 +88,9 @@ public class ImportController {
      * Extension filter for ZIP files used in file selection dialogs.
      */
     private static final ExtensionFilter ZIP_EXTENSION_FILTER = ExtensionFilter.of("Zip Files", ".zip");
+
+    /** The file name ending of a zip, which the dialog takes whatever is in it. */
+    private static final String ZIP = ".zip";
 
     /**
      * The area where users can drag and drop dataset files for import.
@@ -151,7 +161,7 @@ public class ImportController {
      */
     private void setupFileDropperHandler(Node dropNode) {
         FileDropper fileDropper = FileDropper.create(dropNode);
-        fileDropper.setExtensionFilter(ZIP_EXTENSION_FILTER);
+        fileDropper.setExtensionFilter(droppedFilter(KlStorage.fileImporters()));
         fileDropper.setOnDragEntered(fileDragEvent ->
                 dropNode.pseudoClassStateChanged(FILES_DRAG_OVER_PSEUDO_CLASS, true));
         fileDropper.setOnDragExited(fileDragEvent ->
@@ -169,9 +179,40 @@ public class ImportController {
         button.setOnAction(actionEvent -> {
             FileOpenPicker fileOpenPicker = FileOpenPicker.create(button);
             fileOpenPicker.setTitle("Open Resource File");
-            fileOpenPicker.getExtensionFilters().addAll(ZIP_EXTENSION_FILTER, ExtensionFilter.ANY);
+            fileOpenPicker.getExtensionFilters().addAll(browsedFilters(KlStorage.fileImporters()));
             fileOpenPicker.setOnFilesSelected(this::handleSelectedFile);
         });
+    }
+
+    /**
+     * What may be dropped on the dialog: a zip, or a file of a kind that a plugin reads, such as
+     * one IKE Document.
+     *
+     * @param importers the kinds of file that plugins read
+     * @return the one filter of the drop area
+     */
+    public static ExtensionFilter droppedFilter(List<KlFileImportProvider> importers) {
+        List<String> endings = new ArrayList<>(List.of(ZIP));
+        importers.forEach(importer -> importer.extensions().stream().filter(ending -> !endings.contains(ending)).forEach(endings::add));
+        return endings.size() == 1 ? ZIP_EXTENSION_FILTER : new ExtensionFilter("Data sets and documents", List.copyOf(endings));
+    }
+
+    /**
+     * The filters of the file chooser: zip files first, as before, then one for each kind of file
+     * that a plugin reads, then any file.
+     *
+     * @param importers the kinds of file that plugins read
+     * @return the filters in the chooser's order
+     */
+    public static List<ExtensionFilter> browsedFilters(List<KlFileImportProvider> importers) {
+        List<ExtensionFilter> filters = new ArrayList<>(List.of(ZIP_EXTENSION_FILTER));
+        for (KlFileImportProvider importer : importers) {
+            if (!importer.extensions().isEmpty()) {
+                filters.add(new ExtensionFilter(importer.kindName(), List.copyOf(importer.extensions())));
+            }
+        }
+        filters.add(ExtensionFilter.ANY);
+        return filters;
     }
 
     /**
@@ -227,6 +268,13 @@ public class ImportController {
                 // A conversation, or other local data, that Export wrote: checked before anything is loaded, where
                 // a data set is loaded as it is (IKE-Network/ike-issues#1313).
                 importExported(selectedFile);
+                return;
+            }
+            Optional<KlFileImportProvider> importer = KlStorage.fileImporter(selectedFile.toPath());
+            if (importer.isPresent()) {
+                // An IKE Document, or a library of them: the plugin that knows the kind reads it and asks before it
+                // changes a document this knowledge base has (plan-2026-12-23-documents-as-an-artifact, decision 7).
+                importWith(importer.get(), selectedFile);
                 return;
             }
             // Connected to a server: import there, where the data lives, rather than into this
@@ -286,6 +334,31 @@ public class ImportController {
             return;
         }
         StorageGestures.importFile(from, file, Coordinates.Edit.Default(), () -> { });
+    }
+
+    /** Closes the dialog and imports a file that a plugin reads, reporting in the window the dialog was opened from. */
+    private void importWith(KlFileImportProvider importer, File file) {
+        Window owner = ((Stage) cancelButton.getScene().getWindow()).getOwner();
+        Node from = owner == null || owner.getScene() == null ? null : owner.getScene().getRoot();
+        EditCoordinate edit = edit();
+        closeDialog();
+        if (RemoteChangesetTask.remote().isPresent()) {
+            StorageGestures.report(from, StorageGestures.IMPORT, false, "Not imported. This Komet reads its knowledge base from a server, and "
+                    + file.getName() + " is imported into a knowledge base opened here.");
+            return;
+        }
+        LOG.info("Importing {} as {}", file, importer.kindName());
+        StorageGestures.importWith(from, file, importer, edit, () -> { });
+    }
+
+    /**
+     * The edit coordinate that what a plugin imports is written with: the one of the view the
+     * dialog was opened with, whose author is the person signed in, so that a document they import
+     * is written by them, as a document they copy in is.
+     */
+    private EditCoordinate edit() {
+        ViewProperties properties = importViewModel.getPropertyValue(VIEW_PROPERTIES);
+        return properties == null ? Coordinates.Edit.Default() : properties.nodeView().editCoordinate().toEditCoordinateRecord();
     }
 
     /**

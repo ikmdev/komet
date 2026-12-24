@@ -30,6 +30,7 @@ import org.eclipse.collections.api.set.primitive.MutableLongSet;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -67,6 +68,38 @@ public final class KlStorage {
             LOG.warn("Could not load the storage providers", e);
         }
         return providers;
+    }
+
+    /** @return the kinds of file that Import Dataset… takes in beside a data set, as the service loader finds them */
+    public static List<KlFileImportProvider> fileImporters() {
+        List<KlFileImportProvider> importers = new ArrayList<>();
+        try {
+            for (KlFileImportProvider importer : PluggableService.load(KlFileImportProvider.class)) {
+                importers.add(importer);
+            }
+        } catch (RuntimeException e) {
+            LOG.warn("Could not load the file import providers", e);
+        }
+        return importers;
+    }
+
+    /**
+     * The provider that imports a file, when a plugin knows its kind.
+     *
+     * @param file a file a person chose to import
+     * @return the first provider that reads it, or empty when it is a data set or exported data
+     */
+    public static Optional<KlFileImportProvider> fileImporter(Path file) {
+        for (KlFileImportProvider importer : fileImporters()) {
+            try {
+                if (importer.reads(file)) {
+                    return Optional.of(importer);
+                }
+            } catch (RuntimeException e) {
+                LOG.warn("{} could not tell whether it imports {}", importer.kindName(), file, e);
+            }
+        }
+        return Optional.empty();
     }
 
     /** @return the groups the providers list, in the order they list them, each root once */

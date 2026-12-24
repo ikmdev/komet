@@ -19,6 +19,7 @@ import dev.ikm.komet.actions.KometActionInput;
 import dev.ikm.komet.actions.KometActionResult;
 import dev.ikm.komet.actions.KometActions;
 import dev.ikm.komet.kview.controls.Toast;
+import dev.ikm.komet.layout.storage.KlFileImportProvider;
 import dev.ikm.komet.layout.storage.KlStorage;
 import dev.ikm.komet.layout.storage.KlStoredGroup;
 import dev.ikm.tinkar.common.alert.AlertObject;
@@ -42,6 +43,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -136,6 +139,68 @@ public final class StorageGestures {
             }
             run(from, IMPORT, ImportFromFile.input(file.toPath(), here.isPresent()), edit, done);
         }));
+    }
+
+    /**
+     * Imports a file of a kind that a plugin reads, such as an IKE Document or a library of them,
+     * asking first when the import would change something this knowledge base already has
+     * (decision 7 of {@code plan-2026-12-23-documents-as-an-artifact}, settled by KEC on 2026-12-23).
+     * Call on the JavaFX thread.
+     *
+     * @param from     a node in the window the person asked from
+     * @param file     the file
+     * @param importer the provider that reads the file
+     * @param edit     the edit coordinate of the person
+     * @param done     run on the JavaFX thread once it is done, refused or given up
+     */
+    public static void importWith(Node from, File file, KlFileImportProvider importer, EditCoordinate edit, Runnable done) {
+        CompletableFuture.supplyAsync(() -> {
+            try {
+                return importer.read(file.toPath());
+            } catch (IOException unread) {
+                throw new UncheckedIOException(unread);
+            }
+        }).whenComplete((reading, failure) -> Platform.runLater(() -> {
+            if (failure != null) {
+                Throwable cause = failure.getCause() != null ? failure.getCause() : failure;
+                LOG.warn("Could not read {}", file, cause);
+                report(from, IMPORT, false, "Could not read " + file.getName() + ": " + cause.getMessage());
+                done.run();
+                return;
+            }
+            if (reading.refusal().isPresent()) {
+                report(from, IMPORT, false, reading.refusal().get().brief(), reading.refusal().get().report());
+                done.run();
+                return;
+            }
+            if (reading.question().isPresent() && !asked(from, reading.question().get())) {
+                done.run();
+                return;
+            }
+            CompletableFuture.supplyAsync(() -> reading.run(Calculators.View.Default(), edit))
+                    .whenComplete((outcome, failed) -> Platform.runLater(() -> {
+                        if (failed != null) {
+                            Throwable cause = failed.getCause() != null ? failed.getCause() : failed;
+                            LOG.warn("Importing {} failed", file, cause);
+                            report(from, IMPORT, false, "Could not import " + file.getName() + ": " + cause.getMessage());
+                        } else {
+                            report(from, IMPORT, outcome.done(), outcome.brief(), outcome.report());
+                        }
+                        done.run();
+                    }));
+        }));
+    }
+
+    /** Asks the one question of an import that would change what this knowledge base has. */
+    private static boolean asked(Node from, KlFileImportProvider.Question question) {
+        ButtonType yes = new ButtonType(question.yes(), ButtonBar.ButtonData.OK_DONE);
+        Alert ask = new Alert(Alert.AlertType.CONFIRMATION, question.detail(), yes, ButtonType.CANCEL);
+        ask.initOwner(window(from));
+        ask.setTitle(IMPORT);
+        ask.setHeaderText(question.header());
+        ask.getDialogPane().setId("importChangeDialog");
+        ask.getDialogPane().setMinHeight(Region.USE_PREF_SIZE);          // else the detail's later lines are cut off
+        return ask.showAndWait().filter(answer -> answer == yes).isPresent();
     }
 
     /** What this knowledge base calls the data a file has. */
@@ -241,10 +306,26 @@ public final class StorageGestures {
      * @param message the outcome, for the person
      */
     public static void report(Node from, String title, boolean done, String message) {
+        report(from, title, done, message, message);
+    }
+
+    /**
+     * Shows an outcome whose full account is longer than a toast can show: the toast has one short
+     * line, and Warnings and Errors keeps the account. A toast is one line, as wide as its text, so
+     * a report of several sentences was wider than the window it was shown in. Call on the JavaFX
+     * thread.
+     *
+     * @param from    the node
+     * @param title   what was done
+     * @param done    whether it was
+     * @param brief   the outcome in one short line, for the toast
+     * @param message the outcome in full, for Warnings and Errors
+     */
+    public static void report(Node from, String title, boolean done, String brief, String message) {
         LOG.info("{}: {}", title, message);
         AlertStreams.getRoot().dispatch(AlertObject.makeOutcome(done, title, message));
         if (window(from) != null) {
-            new Toast(from).show(done ? Toast.Status.SUCCESS : Toast.Status.FAILURE, message);
+            new Toast(from).show(done ? Toast.Status.SUCCESS : Toast.Status.FAILURE, brief);
         }
     }
 
