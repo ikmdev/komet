@@ -5,7 +5,7 @@
  <parent>
         <groupId>network.ike.platform</groupId>
         <artifactId>ike-parent</artifactId>
-        <version>246</version>
+        <version>247</version>
         <relativePath/>
     </parent>
     <groupId>dev.ikm.komet</groupId>
