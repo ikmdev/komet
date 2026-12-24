@@ -556,7 +556,7 @@ public class KlFieldHelper {
      * Creates and returns a new JavaFX Image from a byte[]
      *
      * @param imageByteArray the byte[] containing the Image.
-     * @returna new JavaFX Image.
+     * @return a new JavaFX Image, or {@code null} when the array is empty
      */
     public static Image newImageFromByteArray(byte[] imageByteArray) {
         // If the image is blank or empty then return null

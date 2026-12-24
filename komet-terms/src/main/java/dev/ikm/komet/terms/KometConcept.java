@@ -449,22 +449,22 @@ public enum KometConcept implements ConceptEnumerationFacade<KometConcept> {
     MEASURE_SUM("Measure sum (IkeFoundation)", "dd13cfd8-c850-55b5-89c8-9f661cf5d244"),
 
     /**
-     * A taxonomy operator that yields, for an anchor concept, every concept below it in the is-a hierarchy under the view, not including itself. Definable from Is-a. The construct ECL's "<" names.
+     * A taxonomy operator that yields, for an anchor concept, every concept below it in the is-a hierarchy under the view, not including itself. Definable from Is-a. The construct ECL's "&lt;" names.
      */
     DESCENDANT_OF("Descendant of (IkeFoundation)", "f8fc4f77-c5e7-58b2-8c3b-16f8febdc64a"),
 
     /**
-     * A taxonomy operator that yields, for an anchor concept, every concept below it in the is-a hierarchy under the view, itself included. Definable from Is-a. The construct ECL's "<<" names.
+     * A taxonomy operator that yields, for an anchor concept, every concept below it in the is-a hierarchy under the view, itself included. Definable from Is-a. The construct ECL's "&lt;&lt;" names.
      */
     DESCENDANT_OR_SELF_OF("Descendant or self of (IkeFoundation)", "4ed34f68-81ee-5a3d-bce0-6aa3ff07fd9c"),
 
     /**
-     * A taxonomy operator that yields, for an anchor concept, every concept above it in the is-a hierarchy under the view, not including itself. Definable from Is-a. The construct ECL's ">" names.
+     * A taxonomy operator that yields, for an anchor concept, every concept above it in the is-a hierarchy under the view, not including itself. Definable from Is-a. The construct ECL's "&gt;" names.
      */
     ANCESTOR_OF("Ancestor of (IkeFoundation)", "9c28019f-e9f6-5ba7-b282-cf16dc5ec00e"),
 
     /**
-     * A taxonomy operator that yields, for an anchor concept, every concept above it in the is-a hierarchy under the view, itself included. Definable from Is-a. The construct ECL's ">>" names.
+     * A taxonomy operator that yields, for an anchor concept, every concept above it in the is-a hierarchy under the view, itself included. Definable from Is-a. The construct ECL's "&gt;&gt;" names.
      */
     ANCESTOR_OR_SELF_OF("Ancestor or self of (IkeFoundation)", "8d47aea1-6d0e-5d21-9e1d-c844e9422bfc"),
 
@@ -879,7 +879,7 @@ public enum KometConcept implements ConceptEnumerationFacade<KometConcept> {
     ASCIIDOC_INDEX_TERM_REFERENCE("AsciiDoc index term reference (IkeFoundation)", "17a14363-70b7-5fc3-886f-ba16a690b6a3"),
 
     /**
-     * An xref:target[text] or <<target>> to a topic or section anchor.
+     * An xref:target[text] or &lt;&lt;target&gt;&gt; to a topic or section anchor.
      */
     ASCIIDOC_CROSS_REFERENCE("AsciiDoc cross reference (IkeFoundation)", "ff8abbb1-92c3-565f-b1e8-a8fd1b9d0aa8"),
 
@@ -1899,32 +1899,32 @@ public enum KometConcept implements ConceptEnumerationFacade<KometConcept> {
     ANY_CONCEPT("Any concept (IkeFoundation)", "d6f799a5-2b32-546c-a462-2053944e1bfc"),
 
     /**
-     * A taxonomy operator that yields the concepts directly below a concept under the view, and no deeper ones. One level of the hierarchy is how it was authored, and the set changes when a concept is put between two others, so no relation to the core is claimed. The construct ECL's "<!" names.
+     * A taxonomy operator that yields the concepts directly below a concept under the view, and no deeper ones. One level of the hierarchy is how it was authored, and the set changes when a concept is put between two others, so no relation to the core is claimed. The construct ECL's "&lt;!" names.
      */
     CHILD_OF("Child of (IkeFoundation)", "e91b2e49-6a73-5d58-ae2c-19ce39f457a5"),
 
     /**
-     * A taxonomy operator that yields a concept and the concepts directly below it under the view. One level of the hierarchy is how it was authored, and the set changes when a concept is put between two others, so no relation to the core is claimed. The construct ECL's "<<!" names.
+     * A taxonomy operator that yields a concept and the concepts directly below it under the view. One level of the hierarchy is how it was authored, and the set changes when a concept is put between two others, so no relation to the core is claimed. The construct ECL's "&lt;&lt;!" names.
      */
     CHILD_OR_SELF_OF("Child or self of (IkeFoundation)", "4e926adb-2d02-5b56-8b62-c8f8944b30d0"),
 
     /**
-     * A taxonomy operator that yields the concepts directly above a concept under the view, and no higher ones. One level of the hierarchy is how it was authored, and the set changes when a concept is put between two others, so no relation to the core is claimed. The construct ECL's ">!" names.
+     * A taxonomy operator that yields the concepts directly above a concept under the view, and no higher ones. One level of the hierarchy is how it was authored, and the set changes when a concept is put between two others, so no relation to the core is claimed. The construct ECL's "&gt;!" names.
      */
     PARENT_OF("Parent of (IkeFoundation)", "4a301a67-ab6d-5970-b360-083de6b821cc"),
 
     /**
-     * A taxonomy operator that yields a concept and the concepts directly above it under the view. One level of the hierarchy is how it was authored, and the set changes when a concept is put between two others, so no relation to the core is claimed. The construct ECL's ">>!" names.
+     * A taxonomy operator that yields a concept and the concepts directly above it under the view. One level of the hierarchy is how it was authored, and the set changes when a concept is put between two others, so no relation to the core is claimed. The construct ECL's "&gt;&gt;!" names.
      */
     PARENT_OR_SELF_OF("Parent or self of (IkeFoundation)", "550e1174-64c6-57ae-8f60-1519c5573fee"),
 
     /**
-     * A taxonomy operator that keeps the members of a concept set that have no ancestor in the set: the most general members. It reads the hierarchy inside the set under the view, which EL++ cannot express, so it is distinct and no relation to the core is claimed. The construct ECL's "!!>" names.
+     * A taxonomy operator that keeps the members of a concept set that have no ancestor in the set: the most general members. It reads the hierarchy inside the set under the view, which EL++ cannot express, so it is distinct and no relation to the core is claimed. The construct ECL's "!!&gt;" names.
      */
     TOP_OF_CONCEPT_SET("Top of concept set (IkeFoundation)", "1c782651-ddba-56dc-b98c-500395ec0ec4"),
 
     /**
-     * A taxonomy operator that keeps the members of a concept set that have no descendant in the set: the most specific members. The bottom of the descendants of a concept is its leaves. It reads the hierarchy inside the set under the view, so it is distinct. The construct ECL's "!!<" names.
+     * A taxonomy operator that keeps the members of a concept set that have no descendant in the set: the most specific members. The bottom of the descendants of a concept is its leaves. It reads the hierarchy inside the set under the view, so it is distinct. The construct ECL's "!!&lt;" names.
      */
     BOTTOM_OF_CONCEPT_SET("Bottom of concept set (IkeFoundation)", "6d3daf3b-89ad-55b8-ba82-cfda0061595e"),
 

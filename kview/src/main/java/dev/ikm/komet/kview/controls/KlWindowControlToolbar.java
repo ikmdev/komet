@@ -151,7 +151,7 @@ public class KlWindowControlToolbar extends Control {
     public String getPublishTooltip() { return publishTooltip.get(); }
     public void setPublishTooltip(String value) { publishTooltip.set(value); }
 
-    /***************************************************************************
+    /* *************************************************************************
      * Timeline toggle                                                         *
      **************************************************************************/
 
@@ -177,7 +177,7 @@ public class KlWindowControlToolbar extends Control {
     public boolean isTimelineVisible() { return timelineVisible.get(); }
     public void setTimelineVisible(boolean value) { timelineVisible.set(value); }
 
-    /***************************************************************************
+    /* *************************************************************************
      * Field defaults button                                                   *
      **************************************************************************/
 

@@ -39,10 +39,6 @@ public class GenPurposePropertiesController {
 
     private final BorderPane contentBorderPane = new BorderPane();
 
-    /**
-     * The height the panel needs to show its current content in full, without its form having to
-     * scroll. See {@link #requiredHeightProperty()}.
-     */
     private final ReadOnlyDoubleWrapper requiredHeight = new ReadOnlyDoubleWrapper();
 
     /** The ADD/EDIT tab's form, editing the section patterns' semantics. */

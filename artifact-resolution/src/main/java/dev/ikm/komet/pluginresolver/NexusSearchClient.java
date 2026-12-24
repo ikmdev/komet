@@ -235,9 +235,9 @@ public final class NexusSearchClient {
      * is browsing for must not be presented as an option at all, not merely left undownloadable
      * once picked. Implemented as one {@code maven.classifier}-scoped search per candidate (see
      * {@link #searchUri(String, String, String)}), run concurrently and unioned — a small,
-     * <em>fixed</em> number of extra requests (one per {@link ProviderArtifactQualifier
-     * #classifierCandidates candidate}, typically 2–4), not one per result, and not per keystroke
-     * beyond that fixed cost.
+     * <em>fixed</em> number of extra requests (one per candidate from {@code
+     * ProviderArtifactQualifier.classifierCandidates}, typically 2–4), not one per result, and not
+     * per keystroke beyond that fixed cost.
      *
      * @param httpClient the HTTP client to search with
      * @param repositoryBaseUrl the configured repository URL

@@ -191,19 +191,15 @@ public class KLWorkspace extends Control {
     // Desktop viewport scroll (ike-issues#943)
     // -----------------------------------------------------------------------------------------
 
+    private final DoubleProperty viewportHvalue = new SimpleDoubleProperty(this, "viewportHvalue", 0);
+
+    private final DoubleProperty viewportVvalue = new SimpleDoubleProperty(this, "viewportVvalue", 0);
+
     /**
      * The horizontal scroll position of the desktop viewport, in {@code ScrollPane} hvalue
      * coordinates [0, 1]. The skin binds this bidirectionally to its desktop scroll pane, so a
      * host can persist which region of the desktop was showing and restore the workspace to its
      * equivalent place on reopen (ike-issues#943).
-     */
-    private final DoubleProperty viewportHvalue = new SimpleDoubleProperty(this, "viewportHvalue", 0);
-
-    /** The vertical counterpart of {@link #viewportHvalueProperty()}. */
-    private final DoubleProperty viewportVvalue = new SimpleDoubleProperty(this, "viewportVvalue", 0);
-
-    /**
-     * The horizontal desktop-viewport scroll position property.
      *
      * @return the hvalue property, mirroring the desktop scroll pane
      */
@@ -230,7 +226,7 @@ public class KLWorkspace extends Control {
     }
 
     /**
-     * The vertical desktop-viewport scroll position property.
+     * The vertical counterpart of {@link #viewportHvalueProperty()}.
      *
      * @return the vvalue property, mirroring the desktop scroll pane
      */

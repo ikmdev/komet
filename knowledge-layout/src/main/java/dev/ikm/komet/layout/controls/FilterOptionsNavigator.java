@@ -26,7 +26,7 @@ import org.eclipse.collections.api.list.ImmutableList;
  * the popup controls from the kview {@code dev.ikm.komet.navigator.graph.Navigator} so they can live in
  * the lower {@code knowledge-layout} module without pulling in the {@code navigator} module
  * (ike-issues#684). Hosts that have a graph {@code Navigator} supply one via
- * {@link GraphFilterOptionsNavigator}.
+ * kview's {@code GraphFilterOptionsNavigator}.
  */
 public interface FilterOptionsNavigator {
 
