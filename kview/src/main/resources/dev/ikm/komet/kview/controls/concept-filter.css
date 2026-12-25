@@ -306,6 +306,12 @@
     -fx-background-color: #4A7AD2, #E8F0FE;
 }
 
+/* The row a search result points at, in the green the tree marks such a concept with
+   (.navigator-tree-cell:highlighted). */
+.concept-match-list .list-cell:filled:highlighted > .match-row {
+    -fx-background-color: #00BD63, #F4FBF0;
+}
+
 .concept-match-list .match-name {
     -fx-font-family: "Noto Sans";
     -fx-font-size: 1.083333em; /* 13px */

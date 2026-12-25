@@ -152,8 +152,7 @@ public class ConceptFilterController {
 
         matchList.setPathProvider(match -> pathOf(match.nid()));
         matchList.setLineageProvider(match -> readLineage(match.nid()));
-        // What the search box leaves of the list is counted on the row, where the tree's count is.
-        matchList.shownCountProperty().subscribe(() -> showCount());
+        // While the list waits for its matches the row says so, where the count is.
         matchList.messageProperty().subscribe(() -> showCount());
         matchList.setOnShowInTree(match -> {
             showTree();
@@ -238,7 +237,7 @@ public class ConceptFilterController {
 
     /**
      * Goes back to the tree when the list of matching concepts is shown, for something that is
-     * about to point at a concept in the tree.
+     * about to point at a concept the list does not have: a parent the tree keeps for context.
      */
     public void showTree() {
         bar.setListShown(false);
@@ -544,13 +543,12 @@ public class ConceptFilterController {
 
     /**
      * The count beside the row's Tree | List switch, the same place for the tree and for the list:
-     * how many concepts match the filter, and while the list is shown and the search box narrows
-     * it, how many of them that leaves. While the filter is still being read the row says so, with
-     * a spinner; so does the list while it is shown and waits for its matches.
+     * how many concepts match the filter, whatever is searched for: a search takes no row away
+     * from either. While the filter is still being read the row says so, with a spinner; so does
+     * the list while it is shown and waits for its matches.
      */
     private void showCount() {
         // Read first, whatever the count turns out to say: a property that is not read does not report its next change.
-        int listed = matchList.getShownCount();
         boolean listRead = matchList.getMessage() == null;
         bar.setCounting(isFiltered() && shownResult == null);
         matchList.setBusy(isListShown() && !listRead);
@@ -558,9 +556,6 @@ public class ConceptFilterController {
             bar.setCountText(null);
         } else if (shownResult == null) {
             bar.setCountText(resources.getString("bar.filtering"));
-        } else if (isListShown() && listRead && listed < matchList.getMatches().size()) {
-            bar.setCountText(MessageFormat.format(resources.getString("bar.count.narrowed"),
-                    countFormat.format(listed), countFormat.format(shownResult.getMatchCount())));
         } else {
             bar.setCountText(shownResult.getMatchCount() == 1
                     ? resources.getString("bar.count.one")

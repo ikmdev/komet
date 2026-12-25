@@ -96,7 +96,6 @@ class ConceptMatchListUTestFX {
         assertEquals(COMPONENT_PATH, textOf(rows.getFirst(), ".match-path"));
         assertEquals("Phenomenon › Observable Entity", textOf(rows.getLast(), ".match-path"));
         assertEquals("A–Z", summary(), "the header says the order; the count is for the row over the list");
-        assertEquals(6, list.getShownCount());
         assertEquals(OverrunStyle.LEADING_WORD_ELLIPSIS,
                 ((Label) robot.from(rows.getFirst()).lookup(".match-path").query()).getTextOverrun(),
                 "a path too long for its row is cut at its start, so the parent at its end stays");
@@ -105,23 +104,48 @@ class ConceptMatchListUTestFX {
     }
 
     @Test
-    void textNarrowsTheRowsToTheNamesThatContainIt() {
-        robot.interact(() -> list.setFilterText("DIAMETER"));
-        assertEquals(2, filledRows().size(), "whatever the case of what is typed");
-        assertEquals("A–Z", summary());
-        assertEquals(2, list.getShownCount());
+    void selectingAMatchGoesToItsRowAmongItsNeighbours() {
+        showFortyMatches();
+        List<Boolean> found = new ArrayList<>();
 
-        robot.interact(() -> list.setFilterText("no such name"));
-        Label message = robot.lookup(".match-list-message").query();
-        assertTrue(message.isVisible());
-        assertEquals("Nothing matches both the search and the filter. Clear one to see more.", message.getText());
-        assertEquals(0, list.getShownCount());
-        assertEquals("", summary());
-        assertFalse(robot.lookup(".match-list-rows").query().isVisible());
+        robot.interact(() -> found.add(list.selectMatch(30)));
+        assertEquals(List.of(true), found);
+        ListCell<?> row = rowOf(30);
+        assertTrue(row.isSelected());
+        assertTrue(rowOf(29).localToScene(0, 0).getY() >= list.localToScene(0, 0).getY(),
+                "the row before it is in view too: the row is not scrolled to the very top");
+        assertEquals(40, robot.lookup(".match-list-rows").queryListView().getItems().size(), "every match is still a row");
+        assertTrue(robot.lookup(".match-list-rows").query().isFocused(), "the list takes the focus, as the tree does");
+        capture("concept-match-list-selected", list);
 
-        robot.interact(() -> list.setFilterText("  "));
-        assertEquals(6, filledRows().size(), "blank text narrows nothing");
-        assertFalse(message.isVisible());
+        // A concept the list does not have changes nothing.
+        robot.interact(() -> found.add(list.selectMatch(999)));
+        assertEquals(List.of(true, false), found);
+        assertTrue(rowOf(30).isSelected());
+    }
+
+    @Test
+    void highlightingAMatchMarksItsRowWithoutSelectingIt() {
+        showFortyMatches();
+        List<Boolean> found = new ArrayList<>();
+
+        robot.interact(() -> found.add(list.highlightMatch(25)));
+        assertEquals(List.of(true), found);
+        ListCell<?> row = rowOf(25);
+        assertFalse(row.isSelected());
+        assertEquals(Color.web("#00BD63"), plateOf(row).getBackground().getFills().getFirst().getFill(),
+                "the green the tree marks a concept a search result points at");
+        capture("concept-match-list-highlighted", list);
+
+        // Going to a concept takes the mark away; so does clearing it.
+        robot.interact(() -> list.selectMatch(26));
+        assertEquals(Color.web("#CFD8E4"), plateOf(rowOf(25)).getBackground().getFills().getFirst().getFill());
+        robot.interact(() -> list.highlightMatch(25));
+        robot.interact(list::clearHighlight);
+        assertEquals(Color.web("#CFD8E4"), plateOf(rowOf(25)).getBackground().getFills().getFirst().getFill());
+
+        robot.interact(() -> found.add(list.highlightMatch(999)));
+        assertEquals(List.of(true, false), found);
     }
 
     @Test
@@ -199,13 +223,7 @@ class ConceptMatchListUTestFX {
 
     @Test
     void aListLongerThanItsRoomScrollsWithTheSlimScrollbar() {
-        robot.interact(() -> {
-            List<Match> matches = new ArrayList<>();
-            for (int index = 1; index <= 40; index++) {
-                matches.add(new Match(index, index + " ML ENX sodium 100 MG/ML Prefilled Syringe"));
-            }
-            list.getMatches().setAll(matches);
-        });
+        showFortyMatches();
         robot.interact(() -> list.setPathProvider(_ -> "… › Product containing enoxaparin › Parenteral form enoxaparin › Enoxaparin only product in parenteral dose form"));
         WaitForAsyncUtils.waitForFxEvents();
         ScrollBar scrollBar = robot.lookup(".match-list-rows .scroll-bar:vertical").queryAs(ScrollBar.class);
@@ -276,6 +294,29 @@ class ConceptMatchListUTestFX {
                 .filter(cell -> !cell.isEmpty())
                 .sorted((first, second) -> Integer.compare(first.getIndex(), second.getIndex()))
                 .toList();
+    }
+
+    /** More matches than the list has room for, with nids 1 to 40 in the order listed. */
+    private void showFortyMatches() {
+        robot.interact(() -> {
+            List<Match> matches = new ArrayList<>();
+            for (int index = 1; index <= 40; index++) {
+                matches.add(new Match(index, index + " ML ENX sodium 100 MG/ML Prefilled Syringe"));
+            }
+            list.getMatches().setAll(matches);
+        });
+        WaitForAsyncUtils.waitForFxEvents();
+    }
+
+    /** The row in view that shows the match with this nid. */
+    private ListCell<?> rowOf(long nid) {
+        return filledRows().stream()
+                .filter(cell -> ((Match) cell.getItem()).nid() == nid)
+                .findFirst().orElseThrow();
+    }
+
+    private Region plateOf(ListCell<?> row) {
+        return robot.from(row).lookup(".match-row").queryAs(Region.class);
     }
 
     private String textOf(Node row, String selector) {

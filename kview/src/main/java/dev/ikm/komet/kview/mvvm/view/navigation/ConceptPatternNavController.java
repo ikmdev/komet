@@ -370,25 +370,37 @@ public class ConceptPatternNavController {
             }
         });
 
-        // A search result points at a concept in the tree, so the tree comes back if the list of
-        // matching concepts is standing in for it.
+        // Under a Show filter the row's Tree | List switch swaps the tree for the flat list of the
+        // matching concepts. A search does to the list what it does to the tree: it takes no row
+        // away, and its results point at rows and go to them.
+        ConceptMatchList matchList = conceptFilterController.getMatchList();
+
+        // A search result points at a concept where it is shown: its row in the list while the
+        // list stands in for the tree, else its place in the tree. A result the list does not have
+        // is a parent the tree keeps for context, so the tree comes back for it.
         searchControl.setOnLongHover(conceptItem -> {
+            if (conceptFilterController.isListShown() && matchList.highlightMatch(conceptItem.childNid())) {
+                return;
+            }
             conceptFilterController.showTree();
             conceptNavigatorControl.expandAndHighlightConcept(conceptItem);
         });
-        // A click on a result selects its concept in the tree, under the parent the result names.
-        // The tree takes the focus from the search box: it shows its selection only while it has it.
+        // A click on a result selects its concept: its row in the list, or in the tree under the
+        // parent the result names. Either takes the focus from the search box: the tree shows its
+        // selection only while it has it.
         searchControl.setOnSearchResultClick(conceptItem -> {
+            if (conceptFilterController.isListShown() && matchList.selectMatch(conceptItem.childNid())) {
+                return;
+            }
             conceptFilterController.showTree();
             conceptNavigatorControl.expandAndSelectConcept(conceptItem);
             conceptNavigatorControl.requestFocus();
         });
-        searchControl.setOnClearSearch(_ -> ConceptNavigatorUtils.resetConceptNavigator(conceptNavigatorControl));
+        searchControl.setOnClearSearch(_ -> {
+            ConceptNavigatorUtils.resetConceptNavigator(conceptNavigatorControl);
+            matchList.clearHighlight();
+        });
 
-        // Under a Show filter the row's Tree | List switch swaps the tree for the flat list of the
-        // matching concepts. What is typed in the search box narrows that list as it is typed.
-        ConceptMatchList matchList = conceptFilterController.getMatchList();
-        matchList.filterTextProperty().bind(searchControl.textProperty());
         matchList.visibleProperty().bind(conceptFilterController.listShownProperty());
         matchList.managedProperty().bind(matchList.visibleProperty());
         conceptNavigatorControl.visibleProperty().bind(conceptFilterController.listShownProperty().not());

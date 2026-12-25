@@ -3,14 +3,11 @@ package dev.ikm.komet.kview.controls;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleBooleanProperty;
-import javafx.beans.property.ReadOnlyIntegerProperty;
-import javafx.beans.property.ReadOnlyIntegerWrapper;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
-import javafx.collections.transformation.FilteredList;
 import javafx.css.PseudoClass;
 import javafx.css.Styleable;
 import javafx.geometry.Insets;
@@ -46,6 +43,10 @@ import java.util.function.Function;
  * the path that leads to it in the tree, and a link that shows it there. A row acts as
  * a row of the tree does: it opens its concept on a double click, can be dragged, and has a menu.
  * <p>
+ * The list always shows every match, as the tree always shows every row: a search does not take
+ * rows away. What a search finds is pointed at instead, with {@link #highlightMatch(long)}, or
+ * gone to, with {@link #selectMatch(long)}.
+ * <p>
  * The list only presents. The matches are handed to it in the order to show them; the path of a
  * row is asked from {@link #pathProviderProperty()} when the row comes into view, and what
  * "Show in tree" does is set by whoever owns the list.
@@ -55,26 +56,30 @@ public class ConceptMatchList extends VBox {
     private static final double ROW_HEIGHT = 50;
     private static final PseudoClass FIRST_PSEUDO_CLASS = PseudoClass.getPseudoClass("first");
     private static final PseudoClass SELF_PSEUDO_CLASS = PseudoClass.getPseudoClass("self");
+    private static final PseudoClass HIGHLIGHTED_PSEUDO_CLASS = PseudoClass.getPseudoClass("highlighted");
 
     private final ResourceBundle resources = ResourceBundle.getBundle("dev.ikm.komet.kview.controls.concept-filter");
 
-    private final FilteredList<Match> shownMatches;
     private final ListView<Match> list;
     private final Label summaryLabel = new Label();
     private final Label messageLabel = new Label();
+    /** The match that is pointed at, or null. */
+    private Match highlighted;
 
-    /***************************************************************************
+    /*=*************************************************************************
      *                                                                         *
      * Constructors                                                            *
      *                                                                         *
-     **************************************************************************/
+     ************************************************************************=*/
 
     public ConceptMatchList() {
-        shownMatches = new FilteredList<>(matches);
-        list = new ListView<>(shownMatches);
+        list = new ListView<>(matches);
         list.setFixedCellSize(ROW_HEIGHT);
         list.setCellFactory(_ -> new MatchCell());
         list.getStyleClass().add("match-list-rows");
+        // The mark that points at a match is for someone looking at the list from outside it: it
+        // goes once the pointer is on the list.
+        list.setOnMouseEntered(_ -> clearHighlight());
         VBox.setVgrow(list, Priority.ALWAYS);
 
         Label title = new Label(resources.getString("list.title"));
@@ -96,47 +101,100 @@ public class ConceptMatchList extends VBox {
         getStyleClass().add("concept-match-list");
         getStylesheets().add(ConceptMatchList.class.getResource("concept-filter.css").toExternalForm());
 
-        filterText.subscribe(this::narrow);
-        shownMatches.subscribe(this::showSummary);
+        matches.subscribe(() -> {
+            highlighted = null;
+            showSummary();
+        });
         message.subscribe(this::showSummary);
         pathProvider.subscribe(list::refresh);
         lineageProvider.subscribe(list::refresh);
         showSummary();
     }
 
-    /***************************************************************************
+    /*=*************************************************************************
      *                                                                         *
-     * Private Implementation                                                  *
+     * Public API                                                              *
      *                                                                         *
-     **************************************************************************/
+     ************************************************************************=*/
 
-    private void narrow(String text) {
-        String needle = text == null ? "" : text.strip();
-        shownMatches.setPredicate(needle.isEmpty() ? null : match -> containsIgnoringCase(match.name(), needle));
-    }
-
-    /** Compares in place: lower-casing every name on each keystroke would copy the whole list each time. */
-    private static boolean containsIgnoringCase(String name, String needle) {
-        for (int start = 0, last = name.length() - needle.length(); start <= last; start++) {
-            if (name.regionMatches(true, start, needle, 0, needle.length())) {
-                return true;
-            }
+    /**
+     * Goes to a concept in the list: scrolls its row into view, among its neighbours, selects it
+     * and gives the list the focus. What a click on a search result does.
+     *
+     * @param nid the nid of the concept
+     * @return whether the concept is in the list; nothing happens when it is not
+     */
+    public boolean selectMatch(long nid) {
+        int index = indexOf(nid);
+        if (index < 0) {
+            return false;
         }
-        return false;
+        clearHighlight();
+        scrollToRow(index);
+        list.getSelectionModel().clearAndSelect(index);
+        list.requestFocus();
+        return true;
     }
 
     /**
-     * The header says how the rows are ordered; a line stands in for the rows when there are none
-     * to show. How many concepts are listed is not said here: it is reported, for whoever owns the
-     * list to show where the tree's count is shown.
+     * Points at a concept in the list without selecting it: scrolls its row into view, among its
+     * neighbours, and marks it as the tree marks a concept that is pointed at. What resting the
+     * pointer on a search result does. The mark goes with {@link #clearHighlight()}, when a concept
+     * is selected with {@link #selectMatch(long)}, and when the pointer comes onto the list.
+     *
+     * @param nid the nid of the concept
+     * @return whether the concept is in the list; nothing happens when it is not
+     */
+    public boolean highlightMatch(long nid) {
+        int index = indexOf(nid);
+        if (index < 0) {
+            return false;
+        }
+        highlighted = matches.get(index);
+        scrollToRow(index);
+        list.refresh();
+        return true;
+    }
+
+    /**
+     * Takes away the mark {@link #highlightMatch(long)} put on a row.
+     */
+    public void clearHighlight() {
+        if (highlighted != null) {
+            highlighted = null;
+            list.refresh();
+        }
+    }
+
+    /*=*************************************************************************
+     *                                                                         *
+     * Private Implementation                                                  *
+     *                                                                         *
+     ************************************************************************=*/
+
+    private int indexOf(long nid) {
+        for (int index = 0; index < matches.size(); index++) {
+            if (matches.get(index).nid() == nid) {
+                return index;
+            }
+        }
+        return -1;
+    }
+
+    /** Scrolls a row to the middle of the list, so the rows before and after it show where it stands. */
+    private void scrollToRow(int index) {
+        int rowsInView = (int) (list.getHeight() / ROW_HEIGHT);
+        list.scrollTo(Math.max(0, index - rowsInView / 2));
+    }
+
+    /**
+     * The header says how the rows are ordered; a line stands in for the rows while there is a
+     * message. How many concepts are listed is not said here: whoever owns the list shows it
+     * where the tree's count is shown.
      */
     private void showSummary() {
         int all = matches.size();
-        int shown = shownMatches.size();
-        shownCount.set(shown);
-        String line = getMessage() != null ? getMessage()
-                : all > 0 && shown == 0 ? resources.getString("list.none")
-                : null;
+        String line = getMessage();
         summaryLabel.setText(line != null || all == 0 ? "" : resources.getString("list.summary"));
         messageLabel.setText(line);
         messageLabel.setVisible(line != null);
@@ -151,36 +209,18 @@ public class ConceptMatchList extends VBox {
         }
     }
 
-    /***************************************************************************
+    /*=*************************************************************************
      *                                                                         *
      * Properties                                                              *
      *                                                                         *
-     **************************************************************************/
+     ************************************************************************=*/
 
     // -- matches
     /**
-     * The concepts that match the filter, in the order they are listed.
+     * The concepts that match the filter, in the order they are listed. All of them are rows.
      */
     private final ObservableList<Match> matches = FXCollections.observableArrayList();
     public ObservableList<Match> getMatches() { return matches; }
-
-    // -- filterText
-    /**
-     * Text that narrows the list to the concepts whose name contains it, whatever the case; null
-     * or blank lists them all.
-     */
-    private final StringProperty filterText = new SimpleStringProperty(this, "filterText");
-    public StringProperty filterTextProperty() { return filterText; }
-    public String getFilterText() { return filterText.get(); }
-    public void setFilterText(String value) { filterText.set(value); }
-
-    // -- shownCount
-    /**
-     * How many concepts the list shows: all the matches, or those the filter text leaves.
-     */
-    private final ReadOnlyIntegerWrapper shownCount = new ReadOnlyIntegerWrapper(this, "shownCount");
-    public ReadOnlyIntegerProperty shownCountProperty() { return shownCount.getReadOnlyProperty(); }
-    public int getShownCount() { return shownCount.get(); }
 
     // -- message
     /**
@@ -271,17 +311,17 @@ public class ConceptMatchList extends VBox {
     public Function<Match, ContextMenu> getContextMenuProvider() { return contextMenuProvider.get(); }
     public void setContextMenuProvider(Function<Match, ContextMenu> value) { contextMenuProvider.set(value); }
 
-    /***************************************************************************
+    /*=*************************************************************************
      *                                                                         *
      * Supporting Classes                                                      *
      *                                                                         *
-     **************************************************************************/
+     ************************************************************************=*/
 
     /**
      * A concept that matches the filter.
      *
      * @param nid  the nid of the concept
-     * @param name the name shown, which is also what the list is narrowed by
+     * @param name the name shown
      */
     public record Match(long nid, String name) {
     }
@@ -369,6 +409,7 @@ public class ConceptMatchList extends VBox {
         @Override
         protected void updateItem(Match match, boolean empty) {
             super.updateItem(match, empty);
+            pseudoClassStateChanged(HIGHLIGHTED_PSEUDO_CLASS, !empty && match != null && match.equals(highlighted));
             if (empty || match == null) {
                 setGraphic(null);
                 setTooltip(null);
