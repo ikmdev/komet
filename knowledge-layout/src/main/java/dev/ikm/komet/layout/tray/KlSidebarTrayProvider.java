@@ -30,7 +30,13 @@ public interface KlSidebarTrayProvider {
     /** @return the toggle's tooltip */
     String tooltip();
 
-    /** @return the toggle's icon as an SVG path in a 24-unit box */
+    /**
+     * The toggle's icon. The sidebar fills the path in its own colour, at the size it is drawn, in
+     * the middle of a 20 by 20 box. The sidebar's own icons are line drawings with a 1.5 wide line
+     * and round ends; since a path is only ever filled, each is the outline of those lines.
+     *
+     * @return the icon as an SVG path, drawn to fit a 20 by 20 box
+     */
     String iconShape();
 
     /**

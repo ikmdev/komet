@@ -15,6 +15,7 @@
  */
 package dev.ikm.komet.kview.mvvm.view.journal;
 
+import dev.ikm.komet.layout.KlSidebarIcons;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
 import javafx.geometry.Side;
@@ -25,6 +26,7 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.Region;
+import javafx.scene.shape.SVGPath;
 
 /**
  * The More button of the journal's sidebar: it stands for the panels that have no button of their own.
@@ -55,8 +57,11 @@ public class SidebarMoreButton extends ToggleButton {
      */
     public SidebarMoreButton() {
         getStyleClass().add("sidebar-more-button");
+        SVGPath dots = new SVGPath();
+        dots.setContent(KlSidebarIcons.DOTS);
         Region icon = new Region();
-        icon.getStyleClass().addAll("icon", "more-icon");
+        icon.getStyleClass().add("icon");
+        icon.setShape(dots);
         setGraphic(icon);
         setAccessibleText("More");
         setTooltip(new Tooltip("More"));

@@ -18,13 +18,14 @@ package dev.ikm.komet.kview.controls.test;
 import dev.ikm.komet.framework.settings.TextSize;
 import dev.ikm.komet.framework.settings.TextSizeStylesheet;
 import dev.ikm.komet.kview.controls.CountBadge;
-import javafx.geometry.Pos;
+import dev.ikm.komet.layout.KlSidebarIcons;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.shape.SVGPath;
 import javafx.scene.text.Text;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
@@ -63,7 +64,7 @@ class CountBadgeUTestFX {
     private static final double MOST_SHORTER_THAN_TEXT = 1;
 
     /** How far above the top of the icon the middle of the badge is, in px, at every text size. */
-    private static final double ABOVE_ICON = 6;
+    private static final double ABOVE_ICON = 5;
 
     private Stage stage;
     private CountBadge badge;
@@ -80,7 +81,7 @@ class CountBadgeUTestFX {
             plain.getStyleClass().add("change-count-badge");
             badgeGraphic = graphic(badge);
             VBox sidebar = new VBox(toggle(badgeGraphic), toggle(graphic(plain)));
-            sidebar.getStyleClass().add("side-bar");
+            sidebar.getStyleClass().addAll("side-bar", "journal-side-bar");
             Scene scene = new Scene(new StackPane(sidebar), 300, 300);
             scene.getStylesheets().add(CountBadge.class.getResource("/dev/ikm/komet/kview/mvvm/view/kview.css").toExternalForm());
             stage.setScene(scene);
@@ -96,9 +97,11 @@ class CountBadgeUTestFX {
 
     /** A toggle's graphic as journal.fxml has it: the icon, and the count on its top-right corner. */
     private static StackPane graphic(Label count) {
+        SVGPath pencil = new SVGPath();
+        pencil.setContent(KlSidebarIcons.PENCIL);
         Region icon = new Region();
-        icon.getStyleClass().addAll("icon", "unpublished-changes-icon");
-        StackPane.setAlignment(count, Pos.CENTER_RIGHT);
+        icon.getStyleClass().add("icon");
+        icon.setShape(pencil);
         StackPane graphic = new StackPane(icon, count);
         graphic.getStyleClass().add("unpublished-changes-graphic");
         return graphic;
@@ -138,7 +141,8 @@ class CountBadgeUTestFX {
         drawnFor(24, size);
         return FxToolkit.setupFixture(() -> {
             Region icon = (Region) badgeGraphic.getChildren().getFirst();
-            double iconTop = icon.localToScene(icon.getBoundsInLocal()).getMinY();
+            // The top of the icon's box: the pencil is drawn inside it, a little below.
+            double iconTop = icon.localToScene(icon.getLayoutBounds()).getMinY();
             return iconTop - badge.localToScene(badge.getBoundsInLocal()).getCenterY();
         });
     }

@@ -833,10 +833,19 @@
 
 /* The journal's bar of icons alone draws each icon at the size its path was drawn at, in the middle
    of its 20px box. Stretched to fill the box instead, an icon that is not square (the bin, the
-   document, the bell) comes out fat or tall. */
+   document, the bell) comes out fat or tall. The shapes are not in this stylesheet: the journal sets
+   them from KlSidebarIcons, and a plugin's tray brings its own. */
 .journal-side-bar > .button .icon,
 .journal-side-bar > .toggle-button .icon {
     -fx-scale-shape: false;
+}
+
+/* The box is as high as it is wide. The icon is the toggle's graphic, or in it beside a count. */
+.journal-side-bar > .toggle-button > .icon,
+.journal-side-bar > .toggle-button > * > .icon {
+    -fx-min-height: 20;
+    -fx-pref-height: 20;
+    -fx-max-height: 20;
 }
 
 
@@ -952,17 +961,6 @@ selected(active) - dark black
     -fx-max-height: -height-size;
     -fx-max-width: -width-size;
     -fx-shape: "m 0.666504,3.1665 c 0,-1.38071 1.119286,-2.499996 2.499996,-2.499996 h 11.6667 c 1.3807,0 2.5,1.119286 2.5,2.499996 v 11.6667 c 0,1.3807 -1.1193,2.5 -2.5,2.5 H 3.1665 c -1.38071,0 -2.499996,-1.1193 -2.499996,-2.5 z M 3.1665,2.33317 c -0.46023,0 -0.83333,0.3731 -0.83333,0.83333 v 11.6667 c 0,0.4602 0.3731,0.8333 0.83333,0.8333 h 11.6667 c 0.4602,0 0.8333,-0.3731 0.8333,-0.8333 V 3.1665 c 0,-0.46023 -0.3731,-0.83333 -0.8333,-0.83333 z M 14.3644,5.68122 13.3862,4.70296 9.7992,8.28992 7.84268,6.3334 6.86442,7.31166 9.7992,10.2464 Z";
-}
-
-/* The light bulb: the Reasoner's icon on the journal sidebar. A 2px outline, as the icons beside it. */
-.sidebar-reasoner-icon {
-    -width-size: 14;
-    -height-size: 18;
-    -fx-min-height: -height-size;
-    -fx-min-width: -width-size;
-    -fx-max-height: -height-size;
-    -fx-max-width: -width-size;
-    -fx-shape: "M3.5 14.5V13.062A7 7 0 1 1 10.5 13.062V14.5ZM5.5 12.5H8.5V11.77A5 5 0 1 0 5.5 11.77ZM4.5 16H9.5V18H4.5Z";
 }
 
 
@@ -8960,17 +8958,6 @@ Styling a context menu for kview ui/ux controls
  *                                                                               *
  *********************************************************************************/
 
-/* The pencil over a baseline: the sidebar toggle's icon. */
-.unpublished-changes-icon {
-    -width-size: 20;
-    -height-size: 20;
-    -fx-min-height: -height-size;
-    -fx-min-width: -width-size;
-    -fx-max-height: -height-size;
-    -fx-max-width: -width-size;
-    -fx-shape: "M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25ZM5.92 19H5v-.92l9.06-9.06.92.92L5.92 19ZM20.71 5.63l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83a1 1 0 0 0 0-1.41ZM13 19h8v2h-8z";
-}
-
 /* The graphic is the icon's size; the badge rides its top-right corner without widening it. */
 .side-bar .toggle-button .unpublished-changes-graphic {
     -fx-min-width: 20;
@@ -8994,12 +8981,13 @@ Styling a context menu for kview ui/ux controls
     -fx-pref-height: 1.333333em;
     -fx-max-height: 1.333333em;
     -fx-alignment: center;
-    /* Rides the icon's top-right corner: right of the 20px icon, its middle 6px above the icon's
-       top. The badge is centred on the graphic's height (CENTER_RIGHT), which is centred on the
-       icon, and moved up from there: the graphic is as tall as the toggle lets it be, which
+    /* Rides the icon's top-right corner: its middle is on the right edge of the 20px icon box, so
+       a count grows evenly to both sides and stays on the corner however many digits it has, and
+       5px above the box's top, so its foot just meets the icon. The graphic centres the badge on
+       the icon, and it is moved from there: the graphic is as tall as the toggle lets it be, which
        follows the text size, so a badge placed from the graphic's top drifted away from the icon. */
-    -fx-translate-x: 11;
-    -fx-translate-y: -16;
+    -fx-translate-x: 10;
+    -fx-translate-y: -15;
 }
 
 /*********************************************************************************
@@ -9008,17 +8996,6 @@ Styling a context menu for kview ui/ux controls
  * unpublished-changes container's header, empty state and footer styles.       *
  *                                                                               *
  *********************************************************************************/
-
-/* An open bin: the sidebar toggle's icon. */
-.trash-icon {
-    -width-size: 20;
-    -height-size: 20;
-    -fx-min-height: -height-size;
-    -fx-min-width: -width-size;
-    -fx-max-height: -height-size;
-    -fx-max-width: -width-size;
-    -fx-shape: "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12ZM8 9h8v10H8V9Zm7.5-5-1-1h-5l-1 1H5v2h14V4h-3.5Z";
-}
 
 /* The graphic is the icon's size; the count rides its top-right corner, as on the pencil.
    A plugin tray with a count (KlSidebarTray.badge) is drawn the same way. */
@@ -10188,17 +10165,6 @@ Styling a context menu for kview ui/ux controls
  *                                                                             *
  ******************************************************************************/
 
-/* The sidebar's Windows toggle: two overlapping windows. */
-.windows-icon {
-    -width-size: 20;
-    -height-size: 20;
-    -fx-min-height: -height-size;
-    -fx-min-width: -width-size;
-    -fx-max-height: -height-size;
-    -fx-max-width: -width-size;
-    -fx-shape: "M3 8h13v12H3V8Zm2 4v6h9v-6H5ZM8 4h13v12h-4v-2h2V6h-9v1H8V4Z";
-}
-
 /* The graphic is the icon's size; the count rides its top-right corner, as on the pencil. */
 .side-bar .toggle-button .windows-graphic {
     -fx-min-width: 20;
@@ -11116,14 +11082,20 @@ Styling a context menu for kview ui/ux controls
     -fx-background-color: -Grey-3;
 }
 
+/* The open tray's button: its plate tinted, and a line beside it on the bar's left edge, which shows
+   at a glance where the tinted plate alone is easy to miss. The line is the first background: 3px
+   wide, starting the bar's 8px of padding to the left of the plate (so 45 from the plate's right),
+   6px short of the plate at top and bottom, round on the side towards the plate. */
 .journal-side-bar .toggle-button:selected,
 .journal-side-bar .button:selected {
-    -fx-background-color: -Secondary-01;
+    -fx-background-color: -Secondary-04, -Secondary-01;
+    -fx-background-insets: 6 45 6 -8, 0;
+    -fx-background-radius: 0 3 3 0, 8;
 }
 
 .journal-side-bar .toggle-button:selected:hover,
 .journal-side-bar .button:selected:hover {
-    -fx-background-color: -Secondary-02;
+    -fx-background-color: -Secondary-04, -Secondary-02;
 }
 
 .journal-side-bar .toggle-button:focus-visible,
@@ -11176,18 +11148,6 @@ Styling a context menu for kview ui/ux controls
 /* The track of the progress ring, drawn for a dark bar in the FXML. */
 .journal-side-bar .progress-graphic Circle {
     -fx-stroke: -Grey-4;
-}
-
-/* The sidebar's More button (SidebarMoreButton): three dots, drawn at their own size in the middle
-   of the icon's 20px box. */
-.more-icon {
-    -width-size: 16;
-    -height-size: 4;
-    -fx-min-height: -height-size;
-    -fx-min-width: -width-size;
-    -fx-max-height: -height-size;
-    -fx-max-width: -width-size;
-    -fx-shape: "M1.8 0a1.8 1.8 0 1 0 0 3.6a1.8 1.8 0 0 0 0-3.6Zm6 0a1.8 1.8 0 1 0 0 3.6a1.8 1.8 0 0 0 0-3.6Zm6 0a1.8 1.8 0 1 0 0 3.6a1.8 1.8 0 0 0 0-3.6Z";
 }
 
 /* The context menu More opens: the panels with no button of their own, on a white sheet under one

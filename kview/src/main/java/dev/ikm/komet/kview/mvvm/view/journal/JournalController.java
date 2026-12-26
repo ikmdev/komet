@@ -88,6 +88,7 @@ import dev.ikm.komet.framework.window.WindowSettings;
 import dev.ikm.komet.layout.expand.KlExpansionHost;
 import dev.ikm.komet.layout.KlMenuIcons;
 import dev.ikm.komet.layout.KlPeerable;
+import dev.ikm.komet.layout.KlSidebarIcons;
 import dev.ikm.komet.layout.body.KlJournalBodies;
 import dev.ikm.komet.layout.body.KlJournalBody;
 import dev.ikm.komet.layout.body.KlJournalBodyProvider;
@@ -693,6 +694,7 @@ public class JournalController {
         progressPopupPane.getStyleClass().add("progress-popup-pane");
 
         createTrayPanes();
+        setupSidebarIcons();
         setupMoreButton();
         loadWindowsPanel();
 
@@ -1624,7 +1626,7 @@ public class JournalController {
      *
      * @param toggleId  the toggle's node id
      * @param tooltip   the toggle's tooltip
-     * @param iconShape the toggle's icon as an SVG path in a 24-unit box
+     * @param iconShape the toggle's icon as an SVG path, drawn to fit a 20 by 20 box
      * @param tray      the tray
      * @param at        where among the sidebar's toggles it stands
      * @return the toggle
@@ -1640,7 +1642,7 @@ public class JournalController {
         setupSlideOutTrayPane(tray.fxObject(), trayPane);
         Region icon = new Region();
         icon.getStyleClass().add("icon");
-        icon.setStyle("-fx-shape: \"" + iconShape + "\"; -fx-min-width: 20; -fx-min-height: 20; -fx-max-width: 20; -fx-max-height: 20;");
+        icon.setShape(createSidebarIconShape(iconShape));
         ToggleButton toggle = new ToggleButton("ToggleButton");
         toggle.setId(toggleId);
         toggle.setMnemonicParsing(false);
@@ -1666,7 +1668,6 @@ public class JournalController {
         }
         CountBadge count = new CountBadge();
         count.countProperty().bind(badge);
-        StackPane.setAlignment(count, javafx.geometry.Pos.CENTER_RIGHT);
         StackPane graphic = new StackPane(icon, count);
         graphic.getStyleClass().add("tray-graphic");
         return graphic;
@@ -3151,6 +3152,42 @@ public class JournalController {
                 sidebarToggleGroup.selectToggle(null);
             }
         };
+    }
+
+    /**
+     * Gives the sidebar's own toggles their icons, from the catalogue the plugins' trays read too
+     * ({@link KlSidebarIcons}). The More button sets its own.
+     */
+    private void setupSidebarIcons() {
+        setSidebarIcon(nextGenSearchToggleButton, KlSidebarIcons.MAGNIFIER);
+        setSidebarIcon(navigatorToggleButton, KlSidebarIcons.TREE);
+        setSidebarIcon(nextGenReasonerToggleButton, KlSidebarIcons.LIGHT_BULB);
+        setSidebarIcon(unpublishedChangesToggleButton, KlSidebarIcons.PENCIL);
+        setSidebarIcon(windowsToggleButton, KlSidebarIcons.WINDOWS);
+        setSidebarIcon(trashToggleButton, KlSidebarIcons.BIN);
+    }
+
+    /**
+     * Sets the icon of a sidebar toggle declared in the FXML.
+     *
+     * @param toggle the toggle, whose graphic is its icon or holds it (beside a count)
+     * @param shape  the icon as an SVG path, drawn to fit a 20 by 20 box
+     */
+    private static void setSidebarIcon(ToggleButton toggle, String shape) {
+        Region icon = (Region) toggle.getGraphic().lookup(".icon");
+        icon.setShape(createSidebarIconShape(shape));
+    }
+
+    /**
+     * The shape of a sidebar icon. The stylesheet draws it at its own size in the icon's box.
+     *
+     * @param shape the icon as an SVG path, drawn to fit a 20 by 20 box
+     * @return the shape
+     */
+    private static SVGPath createSidebarIconShape(String shape) {
+        SVGPath path = new SVGPath();
+        path.setContent(shape);
+        return path;
     }
 
     /**

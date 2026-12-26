@@ -183,7 +183,6 @@
                   <Region prefHeight="200.0" prefWidth="200.0">
                      <styleClass>
                         <String fx:value="icon" />
-                        <String fx:value="search" />
                      </styleClass>
                   </Region>
                </graphic>
@@ -197,7 +196,6 @@
                   <Region prefHeight="200.0" prefWidth="200.0">
                      <styleClass>
                         <String fx:value="icon" />
-                        <String fx:value="navigator" />
                      </styleClass>
                   </Region>
                </graphic>
@@ -208,7 +206,6 @@
                   <Region prefHeight="200.0" prefWidth="200.0">
                      <styleClass>
                         <String fx:value="icon" />
-                        <String fx:value="sidebar-reasoner-icon" />
                      </styleClass>
                   </Region>
                </graphic>
@@ -222,10 +219,9 @@
                         <Region prefHeight="200.0" prefWidth="200.0">
                            <styleClass>
                               <String fx:value="icon" />
-                              <String fx:value="unpublished-changes-icon" />
                            </styleClass>
                         </Region>
-                        <CountBadge fx:id="unpublishedChangesBadge" StackPane.alignment="CENTER_RIGHT" />
+                        <CountBadge fx:id="unpublishedChangesBadge" />
                      </children>
                   </StackPane>
                </graphic>
@@ -263,10 +259,9 @@
                         <Region prefHeight="200.0" prefWidth="200.0">
                            <styleClass>
                               <String fx:value="icon" />
-                              <String fx:value="windows-icon" />
                            </styleClass>
                         </Region>
-                        <CountBadge fx:id="windowsBadge" StackPane.alignment="CENTER_RIGHT">
+                        <CountBadge fx:id="windowsBadge">
                            <styleClass>
                               <String fx:value="window-count-badge" />
                            </styleClass>
@@ -284,10 +279,9 @@
                         <Region prefHeight="200.0" prefWidth="200.0">
                            <styleClass>
                               <String fx:value="icon" />
-                              <String fx:value="trash-icon" />
                            </styleClass>
                         </Region>
-                        <CountBadge fx:id="trashBadge" StackPane.alignment="CENTER_RIGHT" />
+                        <CountBadge fx:id="trashBadge" />
                      </children>
                   </StackPane>
                </graphic>
