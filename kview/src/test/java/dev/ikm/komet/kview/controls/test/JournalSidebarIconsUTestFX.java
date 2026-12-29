@@ -15,6 +15,8 @@
  */
 package dev.ikm.komet.kview.controls.test;
 
+import dev.ikm.komet.framework.settings.TextSize;
+import dev.ikm.komet.framework.settings.TextSizeStylesheet;
 import dev.ikm.komet.kview.controls.CountBadge;
 import dev.ikm.komet.kview.mvvm.view.journal.SidebarMoreButton;
 import dev.ikm.komet.layout.KlSidebarIcons;
@@ -115,6 +117,11 @@ class JournalSidebarIconsUTestFX {
             Scene scene = new Scene(root, 240, 440);
             scene.getStylesheets().add(SidebarMoreButton.class
                     .getResource("/dev/ikm/komet/kview/mvvm/view/kview.css").toExternalForm());
+            // The text size the application gives every window. kview.css sizes the bar in em of
+            // it, and without it the scene takes the platform's default font, which is 13px on
+            // macOS and not the 12px of the Default text size: the toggle's text is then 15.2px,
+            // the count is 16px high and not 14px, and its foot is 1px lower on the icon.
+            scene.getStylesheets().add(TextSizeStylesheet.stylesheetUrlFor(TextSize.DEFAULT));
             stage.setScene(scene);
             stage.show();
         });
