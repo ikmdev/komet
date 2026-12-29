@@ -277,6 +277,13 @@ class SearchViewOptionsTest {
         }
         System.setProperty("glass.platform", "Monocle");
         System.setProperty("monocle.platform", "Headless");
+        // Monocle's own headless screen is 1280 by 800, and the popup is about 980 high. A window
+        // with rows below its screen leaves the limit of its pixel buffer at the last row shown,
+        // and when the popup next changes size the render thread takes that buffer again and
+        // throws "Too small int buffer size": on stderr only, so no test fails, but the nightly's
+        // build report does. The screen is the one komet's POM gives the TestFX suites
+        // (commonTestFXArgs).
+        System.setProperty("headless.geometry", "1600x1600-32");
         System.setProperty("prism.order", "sw");
         System.setProperty("prism.text", "t2k");
         System.setProperty("java.awt.headless", "true");
