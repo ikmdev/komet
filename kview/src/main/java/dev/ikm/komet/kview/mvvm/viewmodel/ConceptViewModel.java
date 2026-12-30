@@ -22,7 +22,7 @@ import static dev.ikm.tinkar.coordinate.stamp.StampFields.PATH;
 import dev.ikm.komet.framework.builder.AxiomBuilderRecord;
 import dev.ikm.komet.framework.builder.ConceptEntityBuilder;
 import dev.ikm.komet.framework.view.ViewProperties;
-import dev.ikm.komet.kview.controls.Toast;
+import dev.ikm.komet.kview.controls.CommitCheck;
 import dev.ikm.komet.kview.mvvm.model.DescrName;
 import dev.ikm.komet.kview.mvvm.view.journal.JournalController;
 import dev.ikm.komet.kview.mvvm.viewmodel.stamp.StampFormViewModelBase;
@@ -181,7 +181,14 @@ public class ConceptViewModel extends FormViewModel {
         transaction.addComponent(conceptRecord);
         Entity.provider().putEntity(conceptRecord);
 
-        CommitTransactionTask commitTransactionTask = new CommitTransactionTask(transaction);
+        CommitCheck check = new CommitCheck();
+        CommitTransactionTask commitTransactionTask = new CommitTransactionTask(transaction) {
+            @Override
+            public Void compute() throws Exception {
+                check.follow();
+                return super.compute();
+            }
+        };
         try {
             TinkExecutor.threadPool().submit(commitTransactionTask).get();
         } catch (InterruptedException | ExecutionException e) {
@@ -193,11 +200,8 @@ public class ConceptViewModel extends FormViewModel {
         String statusText = getViewProperties().calculator().getDescriptionTextOrNid(status.nid());
 
         // alert the user of the concept being created and were it exists
-        JournalController.toast()
-            .show(
-                Toast.Status.SUCCESS,
-                String.format("Concept created %s, %s, %s", pathText, moduleText, statusText)
-            );
+        check.show(JournalController.toast(),
+                String.format("Concept created %s, %s, %s", pathText, moduleText, statusText));
 
         // place inside as current Concept
         setValue(CURRENT_ENTITY, conceptFacade);

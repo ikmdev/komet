@@ -1,7 +1,7 @@
 package dev.ikm.komet.kview.mvvm.viewmodel.stamp;
 
 import dev.ikm.komet.framework.observable.*;
-import dev.ikm.komet.kview.controls.Toast;
+import dev.ikm.komet.kview.controls.CommitCheck;
 import dev.ikm.komet.kview.mvvm.view.journal.JournalController;
 import dev.ikm.tinkar.entity.*;
 import dev.ikm.tinkar.terms.State;
@@ -9,6 +9,9 @@ import dev.ikm.tinkar.terms.State;
 import static dev.ikm.komet.kview.mvvm.viewmodel.stamp.StampFormViewModelBase.Properties.*;
 
 public class StampAddSubmitFormViewModel extends StampAddFormViewModelBase {
+
+    /** Follows the commit {@link #save()} makes, for the message shown after it. */
+    private CommitCheck check = new CommitCheck();
 
     public StampAddSubmitFormViewModel(Type type) {
         super(type);
@@ -28,15 +31,12 @@ public class StampAddSubmitFormViewModel extends StampAddFormViewModelBase {
         String submitMessage = "New " + type.getTextDescription() + " version created (" + statusString +
                 ", " + moduleString + ", " + pathString + ")";
 
-        JournalController.toast()
-                .show(
-                        Toast.Status.SUCCESS,
-                        submitMessage
-                );
+        check.show(JournalController.toast(), submitMessage);
     }
 
     @Override
     public StampAddSubmitFormViewModel save() {
+        check = CommitCheck.start();
         super.save();
 
         if (invalidProperty().get()) {

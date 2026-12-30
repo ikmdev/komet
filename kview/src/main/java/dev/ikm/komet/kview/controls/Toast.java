@@ -53,6 +53,9 @@ public class Toast {
     private final Button undoButton;
     private final StackPane closeContainer;
     private final Button closeButton;
+    private final double lift;
+    /** Hides what is shown now, once its time is up. */
+    private Animation dismissal;
 
     /**
      * Creates a new {@code Toast} bound to the given parent {@link Node}.
@@ -61,7 +64,18 @@ public class Toast {
      * @param parent the JavaFX node over which the toast will display
      */
     public Toast(Node parent) {
+        this(parent, 0);
+    }
+
+    /**
+     * Creates a {@code Toast} that appears higher, so that an ordinary one can show below it.
+     *
+     * @param parent the JavaFX node over which the toast will display
+     * @param lift   how much higher it appears, in pixels
+     */
+    public Toast(Node parent, double lift) {
         this.parent = parent;
+        this.lift = lift;
 
         toastContainer = new HBox();
         toastContainer.getStyleClass().add("toast");
@@ -114,6 +128,12 @@ public class Toast {
         return this;
     }
 
+    /** @return whether the parent is in a window, which a toast needs */
+    boolean canShow() {
+        return parent.getScene() != null && parent.getScene().getWindow() != null
+                && parent.getScene().getWindow().isShowing();
+    }
+
     /**
      * Displays the Toast with the given status and message.
      * The Toast will auto-dismiss after the default duration (10 seconds).
@@ -133,6 +153,11 @@ public class Toast {
      * @param autoDismissMillis the time in milliseconds after which the toast auto-dismisses
      */
     public void show(Status status, String message, int autoDismissMillis) {
+        // The time given to an earlier message must not cut this one short.
+        if (dismissal != null) {
+            dismissal.stop();
+        }
+
         // Update content and style
         iconContainer.getStyleClass().setAll("icon-container");
         if (status == Status.SUCCESS) {
@@ -157,11 +182,15 @@ public class Toast {
 
         double centerX = parentScreenPos.getX() + parent.getBoundsInParent().getWidth() / 2 - toastContainer.prefWidth(-1) / 2;
         double bottomY = parentScreenPos.getY() + parent.getBoundsInParent().getHeight() - 80;
-        popup.show(window, centerX, bottomY);
-
-        // Reset position and opacity for animation
+        // Reset position and opacity for animation, before it is placed: the room it needs then is counted
         toastContainer.setTranslateY(30);
         toastContainer.setOpacity(0);
+
+        popup.show(window, centerX, bottomY);
+        if (lift > 0) {
+            // From where it came to be: a place below the screen's edge is moved up to it.
+            popup.setY(popup.getY() - lift);
+        }
 
         // Entrance animation
         TranslateTransition slideIn = new TranslateTransition(Duration.millis(250), toastContainer);
@@ -183,7 +212,11 @@ public class Toast {
 
         // Auto-dismiss
         PauseTransition autoDismiss = new PauseTransition(Duration.millis(autoDismissMillis));
-        autoDismiss.setOnFinished(_ -> fadeOut.play());
+        autoDismiss.setOnFinished(_ -> {
+            dismissal = fadeOut;
+            fadeOut.play();
+        });
+        dismissal = autoDismiss;
         autoDismiss.play();
     }
 }

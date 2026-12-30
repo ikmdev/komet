@@ -28,6 +28,7 @@ import dev.ikm.komet.framework.observable.ObservableSemanticVersion;
 import dev.ikm.komet.framework.observable.ObservableStamp;
 import dev.ikm.komet.framework.observable.ObservableVersion;
 import dev.ikm.komet.framework.view.ViewProperties;
+import dev.ikm.komet.kview.controls.CommitCheck;
 import dev.ikm.komet.kview.controls.Toast;
 import dev.ikm.komet.kview.events.pattern.PatternSavedEvent;
 import dev.ikm.komet.kview.mvvm.view.genediting.ConfirmationDialogController;
@@ -468,6 +469,7 @@ public class GenPurposeFieldsController {
                 // values must be saved, not left pending in the editable overlay.
                 semanticEditor.save();
 
+                CommitCheck check = CommitCheck.start();
                 if (isDefaultsForm) {
                     // The pattern's field defaults publish right here: they are not part of the
                     // window's own uncommitted changes, and they only take effect once published (see
@@ -475,7 +477,7 @@ public class GenPurposeFieldsController {
                     // from leaving them uncommitted until the toolbar's Publish button.
                     getComposer().commit();
                     onCloseRequested.run();
-                    toast().show(Toast.Status.SUCCESS, "Field defaults published");
+                    check.show(toast(), "Field defaults published");
                     return;
                 }
 
@@ -497,8 +499,8 @@ public class GenPurposeFieldsController {
                     // Creation is deferred while required patterns still miss a semantic — the
                     // window's create-mode hint covers that.
                     case UNCOMMITTED_UNTIL_REQUIREMENTS_MET -> { }
-                    case COMMITTED -> toast().show(Toast.Status.SUCCESS, "Semantic Details Edited Successfully");
-                    case COMPONENT_CREATED -> toast().show(Toast.Status.SUCCESS, "Concept created");
+                    case COMMITTED -> check.show(toast(), "Semantic Details Edited Successfully");
+                    case COMPONENT_CREATED -> check.show(toast(), "Concept created");
                 }
             } catch (Exception e) {
                 LOG.error("Error committing semantic changes", e);

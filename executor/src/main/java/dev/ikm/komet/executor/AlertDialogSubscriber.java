@@ -19,6 +19,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import dev.ikm.komet.framework.Dialogs;
+import dev.ikm.komet.framework.alerts.InPlaceAlerts;
 import dev.ikm.tinkar.common.alert.AlertObject;
 import dev.ikm.tinkar.common.alert.AlertReportingService;
 import dev.ikm.tinkar.common.alert.AlertStreams;
@@ -43,7 +44,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * per swap — therefore produces one dialog and a counted log line, not a modal storm whose
  * nested event loops feed each other.
  * <p>An {@linkplain AlertObject#isAdvisory() advisory} gets no dialog at all: see
- * {@link #interrupts(AlertObject)}.
+ * {@link #interrupts(AlertObject)}. Nor does one that a window {@linkplain InPlaceAlerts shows in place}.
  */
 public class AlertDialogSubscriber implements AlertReportingService {
     private static final Logger LOG = LoggerFactory.getLogger(AlertDialogSubscriber.class);
@@ -97,7 +98,9 @@ public class AlertDialogSubscriber implements AlertReportingService {
                     continue;
                 }
                 suppressedCounts.remove(key);
-                Dialogs.showDialogForAlert(item);
+                if (!InPlaceAlerts.show(item)) {
+                    Dialogs.showDialogForAlert(item);
+                }
                 // Stamp at DISMISSAL, not at show: duplicates queue while showAndWait blocks,
                 // so a window anchored at show time could expire under a long-open dialog and
                 // let the very storm this guards against through.
