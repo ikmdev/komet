@@ -56,7 +56,7 @@ import dev.ikm.komet.framework.observable.ObservableStamp;
 import dev.ikm.komet.framework.observable.ObservableVersion;
 import dev.ikm.komet.framework.view.ObservableViewWithOverride;
 import dev.ikm.komet.framework.view.ViewProperties;
-import dev.ikm.komet.kview.controls.Toast;
+import dev.ikm.komet.kview.controls.CommitCheck;
 import dev.ikm.komet.kview.events.genediting.GenEditingEvent;
 import dev.ikm.komet.kview.events.genediting.PropertyPanelEvent;
 import dev.ikm.komet.kview.events.pattern.PatternSavedEvent;
@@ -635,6 +635,7 @@ public class SemanticFieldsController {
 
             try {
 
+                CommitCheck check = CommitCheck.start();
                 getObservableComposer().commit();
                 LOG.info("Committed semantic changes successfully ");
                 // Refresh observable handles and snapshots
@@ -658,8 +659,7 @@ public class SemanticFieldsController {
                 // Show success message
                 String submitMessage = "Semantic Details %s Successfully!"
                         .formatted(genEditingViewModel.getStringProperty(MODE).equals(EDIT) ? "Edited" : "Added");
-                toast().withUndoAction(undoActionEvent -> LOG.info("undo called"))
-                        .show(Toast.Status.SUCCESS, submitMessage);
+                check.show(toast().withUndoAction(undoActionEvent -> LOG.info("undo called")), submitMessage);
 
                 // Cleanup and reset
                 genEditingViewModel.setPropertyValue(MODE, EDIT);

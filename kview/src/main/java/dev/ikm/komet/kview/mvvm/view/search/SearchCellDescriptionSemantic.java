@@ -88,13 +88,12 @@ public class SearchCellDescriptionSemantic extends SearchCellBase {
                     setUpDraggable(content, entity, getDragAndDropType(entity));
 
                     setGraphic(content);
-                } else {
-                    // gRPC mode: no local entity, render text only
-                    controller.setSemanticText(HighlightedSegments.stripMarkup(latestVersionSearchResult.highlightedString()).replaceAll("\\s+", " "));
-                    controller.setWindowView(observableViewNoOverride);
-                    controller.setRetired(false);
-                    setGraphic(content);
                 }
+            } else if (item instanceof RemoteSemanticResult remoteResult) {
+                controller.showRemote(remoteResult);
+                controller.setWindowView(observableViewNoOverride);
+                VBox.setMargin(content, new Insets(2, 0, 2, 0));
+                setGraphic(content);
             }
         }
     }

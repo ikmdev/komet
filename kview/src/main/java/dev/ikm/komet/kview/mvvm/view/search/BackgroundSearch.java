@@ -53,15 +53,9 @@ public final class BackgroundSearch {
             try {
                 T results = search.get();
                 outcome = () -> onResults.accept(results);
-            } catch (UncheckedIOException e) {
-                LOG.warn("The search got no answer: {}", e.getMessage());
-                list("Server not answering", "The search for “" + query + "” could not reach the server.");
-                outcome = () -> onFailure.accept(UNREACHABLE);
             } catch (RuntimeException e) {
-                LOG.error("The search for {} failed", query, e);
-                list("Search failed", "The search for “" + query + "” failed: "
-                        + (e.getMessage() == null ? e.toString() : e.getMessage()));
-                outcome = () -> onFailure.accept(FAILED);
+                String told = report(query, e);
+                outcome = () -> onFailure.accept(told);
             }
             Runnable latestOutcome = outcome;
             Platform.runLater(() -> {
@@ -70,6 +64,25 @@ public final class BackgroundSearch {
                 }
             });
         });
+    }
+
+    /**
+     * Lists a failed search in Warnings and Errors.
+     *
+     * @param query   what was searched for
+     * @param failure why the search failed
+     * @return what to tell the user where the results would be
+     */
+    public static String report(String query, Exception failure) {
+        if (failure instanceof UncheckedIOException) {
+            LOG.warn("The search got no answer: {}", failure.getMessage());
+            list("Server not answering", "The search for “" + query + "” could not reach the server.");
+            return UNREACHABLE;
+        }
+        LOG.error("The search for {} failed", query, failure);
+        list("Search failed", "The search for “" + query + "” failed: "
+                + (failure.getMessage() == null ? failure.toString() : failure.getMessage()));
+        return FAILED;
     }
 
     /** Lists a failure in Warnings and Errors: an advisory, which opens no dialog. */

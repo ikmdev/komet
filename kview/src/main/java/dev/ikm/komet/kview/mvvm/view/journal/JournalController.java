@@ -103,6 +103,8 @@ import dev.ikm.komet.layout.controls.ViewOptionsPopupHelper;
 import dev.ikm.komet.kview.controls.CountBadge;
 import dev.ikm.komet.kview.controls.GraphFilterOptionsNavigator;
 import dev.ikm.komet.kview.controls.KLWorkspace;
+import dev.ikm.komet.framework.alerts.InPlaceAlerts;
+import dev.ikm.komet.kview.controls.CommitWarnings;
 import dev.ikm.komet.kview.controls.KometIcon;
 import dev.ikm.komet.kview.controls.NotificationPopup;
 import dev.ikm.komet.kview.controls.Toast;
@@ -507,6 +509,9 @@ public class JournalController {
     /** This journal's toast; {@link #toast()} answers an open journal's. */
     private Toast toast;
 
+    /** Where this journal warns that a commit was not saved. */
+    private Toast commitWarningToast;
+
     /**
      * The open journals, oldest first, for {@link #toast()}. A journal joins when its toast exists and
      * leaves at {@link #shutdown()}; a static field holding the last journal made instead kept that journal,
@@ -515,6 +520,12 @@ public class JournalController {
     private static final java.util.List<JournalController> OPEN_JOURNALS =
             new java.util.concurrent.CopyOnWriteArrayList<>();
 
+    static {
+        InPlaceAlerts.setPresenter(alert -> {
+            JournalController journal = openJournal();
+            return CommitWarnings.show(alert, journal == null ? null : journal.commitWarningToast);
+        });
+    }
 
     /////////////////////////////////////////////////////////////////
     // Private Data
@@ -868,6 +879,7 @@ public class JournalController {
         // Over the pane the canvas is in, not the canvas: a journal of one thing hides its canvas, and the
         // toast must still have somewhere to show.
         toast = new Toast(journalBodyStack);
+        commitWarningToast = CommitWarnings.toastOver(journalBodyStack);
         OPEN_JOURNALS.add(this);
 
         // New Concept, Pattern... Context Menu
@@ -4137,16 +4149,22 @@ public class JournalController {
     }
 
     public static Toast toast() {
+        JournalController journal = openJournal();
+        return journal == null ? null : journal.toast;
+    }
+
+    /** The open journal with the focus, else the most recently opened one; null when none is open. */
+    private static JournalController openJournal() {
         JournalController latest = null;
         for (JournalController journal : OPEN_JOURNALS) {
             latest = journal;
             if (journal.journalRootPane != null && journal.journalRootPane.getScene() != null
                     && journal.journalRootPane.getScene().getWindow() != null
                     && journal.journalRootPane.getScene().getWindow().isFocused()) {
-                return journal.toast;
+                return journal;
             }
         }
-        return latest == null ? null : latest.toast;
+        return latest;
     }
 
     /***************************************************************************

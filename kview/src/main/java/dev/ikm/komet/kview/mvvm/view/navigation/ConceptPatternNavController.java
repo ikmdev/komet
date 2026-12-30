@@ -19,6 +19,7 @@ import dev.ikm.komet.kview.events.pattern.PatternSavedEvent;
 import dev.ikm.komet.kview.mvvm.model.DragAndDropInfo;
 import dev.ikm.komet.kview.mvvm.model.DragAndDropType;
 import dev.ikm.komet.kview.mvvm.view.journal.JournalController;
+import dev.ikm.komet.kview.mvvm.view.search.BackgroundSearch;
 import dev.ikm.komet.kview.mvvm.viewmodel.PatternNavViewModel;
 import dev.ikm.komet.layout.editor.StandardEditorWindows;
 import dev.ikm.komet.navigator.graph.Navigator;
@@ -267,7 +268,8 @@ public class ConceptPatternNavController {
         searchControl.setNavigator(navigator);
         ConceptFilterController conceptFilterController = new ConceptFilterController();
         searchControl.setOnAction(_ -> {
-            searchControl.setActiveSearchQuery(searchControl.getText());
+            String query = searchControl.getText();
+            searchControl.setActiveSearchQuery(query);
             ViewCalculator calculator = viewProperties.calculator();
             searchControl.setResultsPlaceholder("Searching..."); // DUMMY, resources?
             // The navigator the tree shows: under a Show filter it gives parents only to the concepts
@@ -275,7 +277,7 @@ public class ConceptPatternNavController {
             Navigator shownNavigator = conceptNavigatorControl.getNavigator();
             TinkExecutor.threadPool().execute(() -> {
                 try {
-                    List<LatestVersionSearchResult> results = calculator.search(searchControl.getText(), 1000).toList();
+                    List<LatestVersionSearchResult> results = calculator.search(query, 1000).toList();
                     results.sort((o1, o2) -> Float.compare(o2.score(), o1.score()));
                     Map<Long, List<LatestVersionSearchResult>> topNidMatchMap = new LinkedHashMap<>();
                     results.forEach(result -> topNidMatchMap.computeIfAbsent(result.latestVersion().get()
@@ -304,7 +306,8 @@ public class ConceptPatternNavController {
                     });
 
                 } catch (Exception e) {
-                    LOG.error(e.getMessage(), e);
+                    String failure = BackgroundSearch.report(query, e);
+                    Platform.runLater(() -> searchControl.setResultsPlaceholder(failure));
                 }
             });
         });

@@ -22,6 +22,7 @@ import dev.ikm.komet.framework.observable.ObservableField;
 import dev.ikm.komet.framework.view.ViewProperties;
 import dev.ikm.komet.kview.controls.KLWorkspace;
 import dev.ikm.komet.kview.controls.SectionTitledPane;
+import dev.ikm.komet.kview.controls.CommitCheck;
 import dev.ikm.komet.kview.controls.Toast;
 import dev.ikm.komet.kview.events.MakeConceptWindowEvent;
 import dev.ikm.komet.kview.events.MakeKLWindowEvent;
@@ -434,8 +435,9 @@ public class GenPurposeDetailsController {
         // seeded set was the last unmet requirement, creating the concept — announce it like the
         // panel's submit does. (In the Publish-flow window the concept is only created by the
         // toolbar's Publish button, so this stays quiet.)
+        CommitCheck check = CommitCheck.start();
         if (onSemanticSubmitted(semantic) == SubmitOutcome.COMPONENT_CREATED) {
-            toast().show(Toast.Status.SUCCESS, "Concept created");
+            check.show(toast(), "Concept created");
         }
     }
 
@@ -1061,6 +1063,7 @@ public class GenPurposeDetailsController {
             session.writeInlinePatternDefinition();
         }
 
+        CommitCheck check = CommitCheck.start();
         session.commit();
 
         int unpublishable = session.commitUnpublishedTransactions(windowSections.getUnpublishedSemantics());
@@ -1093,7 +1096,7 @@ public class GenPurposeDetailsController {
                     ? "1 change could not be published: it was saved in an earlier session"
                     : unpublishable + " changes could not be published: they were saved in an earlier session");
         } else {
-            toast().show(Toast.Status.SUCCESS,
+            check.show(toast(),
                     wasCreateMode ? componentKindString + " created" : "Changes published");
         }
 

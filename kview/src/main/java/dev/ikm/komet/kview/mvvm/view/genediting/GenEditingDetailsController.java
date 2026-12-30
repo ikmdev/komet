@@ -71,7 +71,7 @@ import dev.ikm.komet.kview.controls.KLReadOnlyBaseControl;
 import dev.ikm.komet.kview.controls.KLReadOnlyComponentControl;
 import dev.ikm.komet.kview.controls.PublicIDListControl;
 import dev.ikm.komet.kview.controls.StampViewControl;
-import dev.ikm.komet.kview.controls.Toast;
+import dev.ikm.komet.kview.controls.CommitCheck;
 import dev.ikm.komet.kview.events.ClosePropertiesPanelEvent;
 import dev.ikm.komet.kview.events.StampEvent;
 import dev.ikm.komet.kview.events.genediting.GenEditingEvent;
@@ -752,6 +752,7 @@ public class GenEditingDetailsController {
             }
 
             // Commit finalizes the transaction
+            CommitCheck check = CommitCheck.start();
             if (composer != null) {
                 composer.commit();
             }
@@ -783,9 +784,7 @@ public class GenEditingDetailsController {
             Platform.runLater(() -> {
                 observableSemantic = ObservableEntityHandle.getSemanticOrThrow(semantic);
                 observableSemanticSnapshot = observableSemantic.getSnapshot(getViewProperties().calculator());
-                toast()
-                    .withUndoAction(undoActionEvent -> LOG.info("undo called"))
-                    .show(Toast.Status.SUCCESS, submitMessage);
+                check.show(toast().withUndoAction(undoActionEvent -> LOG.info("undo called")), submitMessage);
             });
 
             LOG.info("Semantic with empty fields committed successfully using ObservableComposer");

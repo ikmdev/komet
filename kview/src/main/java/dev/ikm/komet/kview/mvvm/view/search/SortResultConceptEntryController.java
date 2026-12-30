@@ -41,10 +41,7 @@ import dev.ikm.tinkar.entity.PatternEntity;
 import dev.ikm.tinkar.entity.SemanticEntityVersion;
 import dev.ikm.tinkar.events.EvtBus;
 import dev.ikm.tinkar.events.EvtBusFactory;
-import dev.ikm.tinkar.common.service.RemoteConceptSearchService;
-import dev.ikm.tinkar.common.service.ServiceLifecycleManager;
 import dev.ikm.tinkar.terms.EntityFacade;
-import javafx.application.Platform;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import javafx.collections.FXCollections;
@@ -69,6 +66,7 @@ import org.carlfx.cognitive.viewmodel.ViewModel;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 public class SortResultConceptEntryController extends AbstractBasicController {
 
@@ -115,10 +113,12 @@ public class SortResultConceptEntryController extends AbstractBasicController {
 
     private EvtBus eventBus;
 
-    private Entity<EntityVersion> entity;
+    private Entity<?> entity;
 
     /** Public UUIDs carried from a remote search result when no local entity is available. */
     private List<UUID> remotePublicIds;
+
+    private RemoteEntities remoteEntities = RemoteEntities.FROM_SERVER;
 
     private ObservableViewNoOverride windowView;
 
@@ -142,32 +142,10 @@ public class SortResultConceptEntryController extends AbstractBasicController {
             // click opens the classic window instead
             if (mouseEvent.getButton().equals(MouseButton.PRIMARY)) {
                 if (mouseEvent.getClickCount() == 2) {
-                    if (entity instanceof ConceptEntity conceptEntity) {
-                        if (mouseEvent.isAltDown()) {
-                            eventBus.publish(searchEntryViewModel.getPropertyValue(CURRENT_JOURNAL_WINDOW_TOPIC), new MakeConceptWindowEvent(this, MakeConceptWindowEvent.OPEN_CONCEPT_FROM_CONCEPT,
-                                    conceptEntity));
-                        } else {
-                            eventBus.publish(searchEntryViewModel.getPropertyValue(CURRENT_JOURNAL_WINDOW_TOPIC), new MakeKLWindowEvent(this, MakeKLWindowEvent.OPEN_STANDARD_WINDOW,
-                                    conceptEntity, StandardEditorWindows.CONCEPT_WINDOW));
-                        }
-                    } else if (entity instanceof PatternEntity patternEntity) {
-                        if (mouseEvent.isAltDown()) {
-                            eventBus.publish(searchEntryViewModel.getPropertyValue(CURRENT_JOURNAL_WINDOW_TOPIC), new MakePatternWindowEvent(this, MakePatternWindowEvent.OPEN_PATTERN, patternEntity, getViewProperties()));
-                        } else {
-                            eventBus.publish(searchEntryViewModel.getPropertyValue(CURRENT_JOURNAL_WINDOW_TOPIC), new MakeKLWindowEvent(this, MakeKLWindowEvent.OPEN_STANDARD_WINDOW,
-                                    patternEntity, StandardEditorWindows.PATTERN_WINDOW));
-                        }
-                    } else if (remotePublicIds != null && !remotePublicIds.isEmpty()) {
-                        // Remote-backed result: fetch the concept from the server first, then open
-                        // the same windows a local result does — Concept (2), or classic with alt.
-                        boolean classic = mouseEvent.isAltDown();
-                        withConcept(conceptEntity -> eventBus.publish(
-                                searchEntryViewModel.getPropertyValue(CURRENT_JOURNAL_WINDOW_TOPIC),
-                                classic
-                                        ? new MakeConceptWindowEvent(this, MakeConceptWindowEvent.OPEN_CONCEPT_FROM_CONCEPT, conceptEntity)
-                                        : new MakeKLWindowEvent(this, MakeKLWindowEvent.OPEN_STANDARD_WINDOW,
-                                                conceptEntity, StandardEditorWindows.CONCEPT_WINDOW)));
-                    }
+                    // A remote result's component is fetched from the server first, then opened in the
+                    // same windows as a local one.
+                    boolean classic = mouseEvent.isAltDown();
+                    withEntity(opened -> openWindow(opened, classic));
                 }
             }
         });
@@ -175,6 +153,22 @@ public class SortResultConceptEntryController extends AbstractBasicController {
         matchedDescriptions.subscribe(this::updateDescriptionsWell);
         descriptionsTitledPane.expandedProperty().subscribe(this::updateDescriptionsWell);
         updateDescriptionsWell();
+    }
+
+    /** Opens a concept or a pattern in the general-purpose window, or in the classic one. */
+    private void openWindow(Entity<?> opened, boolean classic) {
+        UUID journalTopic = searchEntryViewModel.getPropertyValue(CURRENT_JOURNAL_WINDOW_TOPIC);
+        switch (opened) {
+            case ConceptEntity<?> concept when classic -> eventBus.publish(journalTopic,
+                    new MakeConceptWindowEvent(this, MakeConceptWindowEvent.OPEN_CONCEPT_FROM_CONCEPT, concept));
+            case ConceptEntity<?> concept -> eventBus.publish(journalTopic,
+                    new MakeKLWindowEvent(this, MakeKLWindowEvent.OPEN_STANDARD_WINDOW, concept, StandardEditorWindows.CONCEPT_WINDOW));
+            case PatternEntity<?> pattern when classic -> eventBus.publish(journalTopic,
+                    new MakePatternWindowEvent(this, MakePatternWindowEvent.OPEN_PATTERN, pattern, getViewProperties()));
+            case PatternEntity<?> pattern -> eventBus.publish(journalTopic,
+                    new MakeKLWindowEvent(this, MakeKLWindowEvent.OPEN_STANDARD_WINDOW, pattern, StandardEditorWindows.PATTERN_WINDOW));
+            default -> LOG.warn("No window opens for a search result that is neither a concept nor a pattern: {}", opened.publicId());
+        }
     }
 
     public void populateConcept(ActionEvent actionEvent) {
@@ -189,51 +183,42 @@ public class SortResultConceptEntryController extends AbstractBasicController {
 
     public void openAsKLWindow(ActionEvent actionEvent, String windowTitle) {
         UUID journalTopic = searchEntryViewModel.getPropertyValue(CURRENT_JOURNAL_WINDOW_TOPIC);
-        if (entity == null) {
-            withConcept(conceptEntity -> eventBus.publish(journalTopic,
-                    new MakeKLWindowEvent(this, MakeKLWindowEvent.OPEN_ENTITY_FROM_ENTITY, conceptEntity, windowTitle)));
-            return;
-        }
-        eventBus.publish(journalTopic,
-                new MakeKLWindowEvent(this, MakeKLWindowEvent.OPEN_ENTITY_FROM_ENTITY, entity, windowTitle));
+        withEntity(opened -> eventBus.publish(journalTopic,
+                new MakeKLWindowEvent(this, MakeKLWindowEvent.OPEN_ENTITY_FROM_ENTITY, opened, windowTitle)));
+    }
+
+    /** Runs {@code action} with this result's concept on the UI thread; nothing for a pattern. */
+    private void withConcept(Consumer<ConceptEntity<?>> action) {
+        withEntity(opened -> {
+            if (opened instanceof ConceptEntity<?> concept) {
+                action.accept(concept);
+            }
+        });
     }
 
     /**
-     * Runs {@code action} with this result's concept on the UI thread.
+     * Runs {@code action} with this result's concept or pattern on the UI thread.
      *
      * <p>A local result has its entity already. A result from a remote search (Komet connected over
-     * gRPC) carries only the concept's UUIDs, so the concept is fetched from the server into the
-     * local store first — every action on the row works the same either way, where before only a
-     * double-click fetched it and the menu actions silently did nothing. The fetched concept is kept,
-     * so later actions on the same row do not fetch again.
+     * gRPC) carries only the component's UUIDs, so it is fetched from the server into the local store
+     * first, and every action on the row works the same either way. The fetched entity is kept, so
+     * later actions on the same row do not fetch again.
      */
-    private void withConcept(java.util.function.Consumer<ConceptEntity> action) {
-        if (entity instanceof ConceptEntity conceptEntity) {
-            action.accept(conceptEntity);
+    private void withEntity(Consumer<Entity<?>> action) {
+        if (entity != null) {
+            action.accept(entity);
             return;
         }
-        if (remotePublicIds == null || remotePublicIds.isEmpty()) {
+        List<UUID> ids = remotePublicIds;
+        if (ids == null || ids.isEmpty()) {
             return;
         }
-        List<UUID> ids = List.copyOf(remotePublicIds);
-        Thread.ofVirtual().start(() -> {
-            try {
-                RemoteConceptSearchService remote = ServiceLifecycleManager.get()
-                        .getRunningService(RemoteConceptSearchService.class)
-                        .orElseThrow(() -> new IllegalStateException("RemoteConceptSearchService not available"));
-                long nid = remote.loadConceptWithSemantics(ids);
-                Entity<?> loaded = EntityHandle.get(nid).orNull();
-                if (loaded instanceof ConceptEntity loadedConcept) {
-                    Platform.runLater(() -> {
-                        entity = loadedConcept;
-                        action.accept(loadedConcept);
-                    });
-                } else {
-                    LOG.warn("Loaded entity for {} is not a ConceptEntity: {}", ids, loaded);
-                }
-            } catch (Exception ex) {
-                LOG.warn("Failed to load concept details from remote backend for {}: {}", ids, ex.getMessage());
+        remoteEntities.load(ids, loaded -> {
+            // The list reuses its cards: this one may show another result by now.
+            if (remotePublicIds == ids) {
+                entity = loaded;
             }
+            action.accept(loaded);
         });
     }
 
@@ -309,10 +294,15 @@ public class SortResultConceptEntryController extends AbstractBasicController {
 
     /**
      * Sets the public UUIDs from a remote search result. Used when no local entity is
-     * available so that double-click can fetch the full concept from the remote backend.
+     * available so that double-click can fetch the full component from the remote backend.
      */
     public void setRemotePublicIds(List<UUID> publicIds) {
         this.remotePublicIds = publicIds;
+    }
+
+    /** Sets where a remote result's component is loaded from, in place of the server Komet is connected to. */
+    public void setRemoteEntities(RemoteEntities remoteEntities) {
+        this.remoteEntities = remoteEntities;
     }
 
     public void setWindowView(ObservableViewNoOverride windowView) {

@@ -381,15 +381,10 @@ public class NextGenSearchController {
         placeholderLabel.setText("Searching…");
         switch (sort) {
             case SEMANTIC, SEMANTIC_ALPHA -> backgroundSearch.run(query, () -> {
-                List<RemoteConceptSearchService.SemanticResult> results = remote.searchFlat(query, MAX_RESULT_SIZE, sort);
-                LOG.info("{} remote flat results returned for query: {} sortBy: {}", results.size(), query, sort);
-                return results.stream()
-                        .map(r -> new LatestVersionSearchResult(
-                                new Latest<>(SemanticEntityVersion.class),
-                                0,
-                                r.score(),
-                                r.highlightedText()))
-                        .toList();
+                List<RemoteSemanticResult> results = RemoteSemanticResult.of(remote.searchGrouped(
+                        query, MAX_RESULT_SIZE, RemoteConceptSearchService.SortOption.TOP_COMPONENT), sort);
+                LOG.info("{} remote semantics returned for query: {} sortBy: {}", results.size(), query, sort);
+                return results;
             }, results -> showResults(SearchResultType.DESCRIPTION_SEMANTICS, results), placeholderLabel::setText);
             case TOP_COMPONENT, TOP_COMPONENT_ALPHA -> backgroundSearch.run(query, () -> {
                 List<RemoteConceptSearchService.GroupedResult> results = remote.searchGrouped(query, MAX_RESULT_SIZE, sort);
