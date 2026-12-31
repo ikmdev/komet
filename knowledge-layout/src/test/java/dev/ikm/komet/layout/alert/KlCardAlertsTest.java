@@ -103,6 +103,9 @@ class KlCardAlertsTest {
         }
     }
 
+    /** For one step on the JavaFX thread: only so that a test that hangs ends. A slow machine needs seconds. */
+    private static final long AT_MOST_SECONDS = 30;
+
     private Stage stage;
     private Robot robot;
     private Pane journal;
@@ -244,11 +247,15 @@ class KlCardAlertsTest {
     @Test
     void aKeyThatWasOnItsWayToTheTextDoesNotAnswer() {
         clickOn(a.text);
-        onFx(() -> a.alerts().show(a.question("A?").build()));
+        onFx(() -> {                                                // in one turn: the pause is short, and a machine can be slow
+            a.alerts().show(a.question("A?").build());
+            List.of(KeyCode.ENTER, KeyCode.SPACE, KeyCode.ESCAPE).forEach(this::press);
+            assertTrue(KlCardAlerts.isInQuestion(a.getScene().getFocusOwner()), "the question had the keys");
+        });
         settle();
-        type(KeyCode.ENTER, KeyCode.SPACE, KeyCode.ESCAPE);
         assertEquals(List.of(), a.done);
         assertTrue(read(a.alerts()::isAsking));
+        assertEquals("", read(a.text::getText));
     }
 
     @Test
@@ -330,8 +337,8 @@ class KlCardAlertsTest {
         type(KeyCode.W);
         assertEquals("new", read(title::getText), "typing goes on where it was");
         waitOutDoubleClick();
-        clickOn(heading);
-        clickOn(heading);
+        Bounds words = read(() -> heading.localToScene(heading.getLayoutBounds()));
+        doubleClickAt(words.getCenterX(), words.getCenterY());
         assertTrue(read(heading::hasSelection));
         assertSame(heading, read(() -> a.getScene().getFocusOwner()), "the word can be copied");
     }
@@ -582,8 +589,7 @@ class KlCardAlertsTest {
         assertEquals(List.of("The document was not saved.", "The folder letters is read only."),
                 read(() -> words.stream().map(AlertText::toCopy).toList()));
         Bounds text = read(() -> words.get(1).localToScene(words.get(1).getLayoutBounds()));
-        clickAt(text.getMinX() + 40, text.getMinY() + 8);
-        clickAt(text.getMinX() + 40, text.getMinY() + 8);
+        doubleClickAt(text.getMinX() + 40, text.getMinY() + 8);
         assertEquals("folder", read(() -> words.get(1).toCopy()), "a double-click selects the word");
         clickOn(button(a, "Cancel"));
         assertFalse(read(a.alerts()::isAsking));
@@ -672,30 +678,44 @@ class KlCardAlertsTest {
     }
 
     private void clickAt(double sceneX, double sceneY) {
+        click(sceneX, sceneY, 1);
+    }
+
+    /** Both presses in one turn, so that they are a double-click on a slow machine too. */
+    private void doubleClickAt(double sceneX, double sceneY) {
+        click(sceneX, sceneY, 2);
+    }
+
+    private void click(double sceneX, double sceneY, int times) {
         onFx(() -> {
             robot.mouseMove(stage.getX() + stage.getScene().getX() + sceneX, stage.getY() + stage.getScene().getY() + sceneY);
-            robot.mouseClick(MouseButton.PRIMARY);
+            for (int i = 0; i < times; i++) {
+                robot.mouseClick(MouseButton.PRIMARY);
+            }
         });
         settle();
     }
 
     private void type(KeyCode... codes) {
         for (KeyCode code : codes) {
-            onFx(() -> {
-                Node owner = stage.getScene().getFocusOwner();
-                String character = switch (code) {
-                    case ENTER -> "\r";
-                    case ESCAPE -> "";
-                    case BACK_SPACE -> "\b";
-                    default -> code.getChar().toLowerCase();
-                };
-                Event.fireEvent(owner, new KeyEvent(KeyEvent.KEY_PRESSED, "", character, code, false, false, false, false));
-                Node after = stage.getScene().getFocusOwner();
-                Event.fireEvent(after, new KeyEvent(KeyEvent.KEY_TYPED, character, "", KeyCode.UNDEFINED, false, false, false, false));
-                Event.fireEvent(after, new KeyEvent(KeyEvent.KEY_RELEASED, "", character, code, false, false, false, false));
-            });
+            onFx(() -> press(code));
             settle();
         }
+    }
+
+    /** One key, pressed and let go, for what has the keyboard. On the JavaFX thread. */
+    private void press(KeyCode code) {
+        Node owner = stage.getScene().getFocusOwner();
+        String character = switch (code) {
+            case ENTER -> "\r";
+            case ESCAPE -> "";
+            case BACK_SPACE -> "\b";
+            default -> code.getChar().toLowerCase();
+        };
+        Event.fireEvent(owner, new KeyEvent(KeyEvent.KEY_PRESSED, "", character, code, false, false, false, false));
+        Node after = stage.getScene().getFocusOwner();
+        Event.fireEvent(after, new KeyEvent(KeyEvent.KEY_TYPED, character, "", KeyCode.UNDEFINED, false, false, false, false));
+        Event.fireEvent(after, new KeyEvent(KeyEvent.KEY_RELEASED, "", character, code, false, false, false, false));
     }
 
     /** So that the next press counts as a press of its own. */
@@ -731,7 +751,7 @@ class KlCardAlertsTest {
                     Platform.requestNextPulse();
                 }, () -> drawn.complete(null));
             });
-            drawn.orTimeout(5, TimeUnit.SECONDS).join();
+            drawn.orTimeout(AT_MOST_SECONDS, TimeUnit.SECONDS).join();
         }
     }
 
@@ -751,6 +771,6 @@ class KlCardAlertsTest {
                 result.completeExceptionally(t);
             }
         });
-        return result.orTimeout(5, TimeUnit.SECONDS).join();
+        return result.orTimeout(AT_MOST_SECONDS, TimeUnit.SECONDS).join();
     }
 }
