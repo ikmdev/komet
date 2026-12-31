@@ -40,8 +40,8 @@
                                 <String fx:value="empty-state-icon" />
                             </styleClass>
                         </Region>
-                        <Label styleClass="empty-title" text="Everything is published" />
-                        <Label styleClass="empty-text" text="Edits you save in concept, pattern and semantic windows show up here until you publish them." textAlignment="CENTER" wrapText="true" />
+                        <Label fx:id="emptyTitle" styleClass="empty-title" text="Everything is published" />
+                        <Label fx:id="emptyText" styleClass="empty-text" text="Edits you save in concept, pattern and semantic windows show up here until you publish them." textAlignment="CENTER" wrapText="true" />
                     </children>
                 </VBox>
             </children>

@@ -1,5 +1,6 @@
 package dev.ikm.komet.kview.mvvm.view.genpurpose.control.standard;
 
+import dev.ikm.komet.kview.controls.UnsentChanges;
 import dev.ikm.komet.framework.observable.ObservableComposer;
 import dev.ikm.komet.framework.observable.ObservableField;
 import dev.ikm.komet.framework.observable.ObservableSemanticSnapshot;
@@ -27,6 +28,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 public class PatternSemanticsStandardPresenter extends AbstractPatternSemanticsPresenter implements PatternSemanticsPresenter {
 
@@ -115,9 +117,12 @@ public class PatternSemanticsStandardPresenter extends AbstractPatternSemanticsP
             // The values a version not published yet changed from the last published version are
             // washed amber (the section header's NOT PUBLISHED chip names the change itself). A
             // semantic with no published version is new altogether, so every value washes.
-            boolean unpublished = version.uncommitted();
+            // One that did not reach the IKE Service is not published either, where the window has a
+            // Publish button to send it again with.
+            Predicate<ObservableSemanticVersion> unsent = each -> inlineEditSaver != null && UnsentChanges.isUnsent(each.stampNid());
+            boolean unpublished = version.uncommitted() || unsent.test(version);
             ImmutableList<Object> publishedValues = unpublished
-                    ? snapshot.getHistoricVersions().stream().findFirst()
+                    ? snapshot.getHistoricVersions().stream().filter(unsent.negate()).findFirst()
                             .map(ObservableSemanticVersion::fieldValues).orElse(null)
                     : null;
             for (ObservableField<?> observableField : version.fields()) {

@@ -15,6 +15,7 @@
  */
 package dev.ikm.komet.kview.mvvm.view.changes;
 
+import dev.ikm.komet.kview.controls.ServiceMessages;
 import dev.ikm.tinkar.coordinate.view.calculator.ViewCalculator;
 import dev.ikm.tinkar.entity.Entity;
 import dev.ikm.tinkar.entity.EntityHandle;
@@ -68,6 +69,15 @@ public record UnpublishedGroup(long nid, Entity<?> component, UnpublishedChange.
      */
     public UnpublishedChange.Kind headingKind() {
         return kind == null ? UnpublishedChange.Kind.EDITED : kind;
+    }
+
+    /** What the heading says when some of its changes are committed and only have to reach the IKE Service, or null. */
+    String unsentNote() {
+        if (changes.stream().noneMatch(UnpublishedChange::unsent)) {
+            return null;
+        }
+        return changes.stream().allMatch(UnpublishedChange::unsent)
+                ? ServiceMessages.NOT_ON_SERVICE : ServiceMessages.SOME_NOT_ON_SERVICE;
     }
 
     /** The changes to the semantics on the component, at every depth: all but the component's own. */

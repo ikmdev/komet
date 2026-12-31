@@ -39,8 +39,6 @@ public final class CommitCheck {
     /** The stream outcomes come on: not saved is a warning, kept in Komet is information, saved is success. */
     public static final PublicIdStringKey<Broadcaster<AlertObject>> STREAM = new PublicIdStringKey<>(
             PublicIds.of("6c0e4f0e-5d0b-4b53-9b8e-2f4b7f0f7a51"), "commit outcomes");
-    static final String KEPT = "Changes kept in Komet only, not sent to the server";
-    static final String PARTLY_KEPT = "Changes published, but some were kept in Komet only";
 
     private static final ThreadLocal<CommitCheck> CURRENT = new ThreadLocal<>();
     /** Held here because the stream holds its subscribers weakly. */
@@ -73,6 +71,11 @@ public final class CommitCheck {
         CURRENT.set(this);
     }
 
+    /** Whether any of the edit was not saved, of which the user is told by a warning. */
+    public boolean failed() {
+        return outcomes.contains(AlertType.WARNING);
+    }
+
     /**
      * Shows the message if the edit was saved. If it was not, nothing is shown: the warning that it was
      * not saved says so. If it was kept from the server, in all or in part, that is said instead.
@@ -81,11 +84,11 @@ public final class CommitCheck {
      * @param message what to say of an edit that was saved
      */
     public void show(Toast toast, String message) {
-        if (outcomes.contains(AlertType.WARNING)) {
+        if (failed()) {
             return;
         }
         if (outcomes.contains(AlertType.INFORMATION)) {
-            message = outcomes.contains(AlertType.SUCCESS) ? PARTLY_KEPT : KEPT;
+            message = outcomes.contains(AlertType.SUCCESS) ? ServiceMessages.PARTLY_KEPT : ServiceMessages.KEPT;
         }
         toast.show(Toast.Status.SUCCESS, message);
     }

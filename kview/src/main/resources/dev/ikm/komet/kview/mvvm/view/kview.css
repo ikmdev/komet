@@ -9378,6 +9378,12 @@ Styling a context menu for kview ui/ux controls
     -fx-text-fill: #B91C1C;
 }
 
+/* Published, but not on the IKE Service yet. */
+.unpublished-row .kind-tag.not-sent {
+    -fx-background-color: #E0E7FF;
+    -fx-text-fill: #3730A3;
+}
+
 .unpublished-row .row-menu-button {
     -fx-background-color: transparent;
     -fx-background-radius: 4;

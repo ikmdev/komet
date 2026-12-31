@@ -94,6 +94,9 @@ public record ChangeDiff(UnpublishedChange change, EntityVersion before, EntityV
         VersionChange pending = chronology.changes().stream()
                 .filter(versionChange -> versionChange.version().getVersionRecord().uncommitted())
                 .findFirst()
+                .or(() -> chronology.changes().stream()
+                        .filter(versionChange -> UnpublishedChange.isUnpublished(versionChange.version().getVersionRecord()))
+                        .findFirst())
                 .orElseThrow(() -> new IllegalArgumentException("No unpublished version: " + change.entity()));
         return of(change, pending, calculator);
     }

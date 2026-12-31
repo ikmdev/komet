@@ -80,6 +80,9 @@ final class ChangeReviewPane extends BorderPane {
 
     private ChangeReviewKlWindow.Page page;
 
+    /** Whether the component shown has a change to discard: not one that only waits for the IKE Service. */
+    private final BooleanProperty discardable = new SimpleBooleanProperty(this, "discardable", true);
+
     /** True while the tray publishes or discards; the footer's buttons wait for it. */
     private final BooleanProperty busy = new SimpleBooleanProperty(this, "busy", false);
 
@@ -98,7 +101,7 @@ final class ChangeReviewPane extends BorderPane {
         setCenter(createBody());
         setBottom(createFooter());
 
-        discardButton.disableProperty().bind(busy);
+        discardButton.disableProperty().bind(busy.or(discardable.not()));
         publishButton.disableProperty().bind(busy);
 
         addEventHandler(KeyEvent.KEY_PRESSED, event -> {
@@ -259,7 +262,9 @@ final class ChangeReviewPane extends BorderPane {
         if (group.untitled()) {
             titleLabel.getStyleClass().add("untitled");
         }
-        subtitleLabel.setText(group.type().label() + " · " + plural(group.changes().size(), "change")
+        discardable.set(group.changes().stream().anyMatch(UnpublishedChange::discardable));
+        subtitleLabel.setText((group.unsentNote() == null ? "" : group.unsentNote() + " · ")
+                + group.type().label() + " · " + plural(group.changes().size(), "change")
                 + (page.author().isBlank() ? "" : " · by " + page.author()));
         kindTag.setText(kind.label());
         restyle(kindTag, "kind-tag", kind.name().toLowerCase());

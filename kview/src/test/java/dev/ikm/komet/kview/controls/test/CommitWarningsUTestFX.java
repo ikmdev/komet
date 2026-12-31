@@ -43,11 +43,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ExtendWith(ApplicationExtension.class)
 class CommitWarningsUTestFX {
 
-    private static final AlertObject UNSAVED = new AlertObject("Change not saved",
-            "The server isn’t responding. Your change will be lost when you close Komet.\n\n“Edit lung”",
+    private static final AlertObject UNSAVED = new AlertObject("Changes not saved",
+            "Unable to reach the IKE Service\n\n“Edit lung”: They will be lost if Komet closes before they are published.",
             AlertType.WARNING, AlertCategory.COMMIT);
     private static final String TOLD =
-            "Change not saved. The server isn’t responding. Your change will be lost when you close Komet.";
+            "Changes not saved. Unable to reach the IKE Service";
 
     private Toast journals;
     private Toast warnings;

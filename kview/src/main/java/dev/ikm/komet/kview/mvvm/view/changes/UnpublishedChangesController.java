@@ -20,6 +20,9 @@ import dev.ikm.komet.framework.settings.KonceptGlyphSettings;
 import dev.ikm.komet.framework.observable.read.NavigationReads;
 import dev.ikm.komet.framework.view.ObservableEditCoordinate;
 import dev.ikm.komet.framework.view.ViewProperties;
+import dev.ikm.komet.kview.controls.CommitCheck;
+import dev.ikm.komet.kview.controls.ServiceMessages;
+import dev.ikm.komet.kview.controls.UnsentChanges;
 import dev.ikm.komet.kview.events.MakeConceptWindowEvent;
 import dev.ikm.komet.kview.events.MakeKLWindowEvent;
 import dev.ikm.komet.kview.events.genediting.MakeGenEditingWindowEvent;
@@ -101,11 +104,14 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
+import java.util.stream.Collectors;
 
 /**
  * The journal sidebar's unpublished-changes tray: every component with a version saved in an
@@ -121,6 +127,10 @@ import java.util.function.Consumer;
  * just that, and a group's or a row's opens the component in its window; a double-click on a
  * component's row opens the review window ({@link ChangeReviewKlWindow}) on it, which steps
  * through the components in the tray's order.
+ * <p>
+ * Changes that were published but did not reach the IKE Service ({@link UnsentChanges}) are listed
+ * too, and say so, until it has them. To publish one is to send it again. It is committed, so a
+ * discard leaves it.
  * <p>
  * The tree follows the store: it is rebuilt when any entity is written and when any transaction
  * commits, and again each time the tray slides out ({@link #refresh()}).
@@ -151,6 +161,12 @@ public class UnpublishedChangesController {
     private VBox emptyStateBox;
 
     @FXML
+    private Label emptyTitle;
+
+    @FXML
+    private Label emptyText;
+
+    @FXML
     private ComboBox<ConceptEntity> pathComboBox;
 
     @FXML
@@ -168,6 +184,7 @@ public class UnpublishedChangesController {
     private final EvtBus eventBus = EvtBusFactory.getDefaultEvtBus();
 
     private final ReadOnlyIntegerWrapper changeCount = new ReadOnlyIntegerWrapper(this, "changeCount", 0);
+    private final BooleanProperty anyDiscardable = new SimpleBooleanProperty(this, "anyDiscardable", false);
     private final ReadOnlyIntegerWrapper groupCount = new ReadOnlyIntegerWrapper(this, "groupCount", 0);
 
     /** True while a publish or discard runs; the footer and row actions wait for it. */
@@ -183,6 +200,13 @@ public class UnpublishedChangesController {
     private final FlowSubscriber<Long> entityChangeSubscriber = new FlowSubscriber<>(_ -> scheduleRefresh());
 
     private final Subscriber<CommitEvent> commitSubscriber = _ -> scheduleRefresh();
+
+    /** Held by this field, as its broadcaster holds it weakly. */
+    private final dev.ikm.tinkar.common.util.broadcast.Subscriber<Set<Long>> unsentChangeSubscriber = _ -> scheduleRefresh();
+
+    /** What the empty list says when everything is published. */
+    private String everythingIsPublished;
+    private String whatShowsUpHere;
 
     /** The changes shown, flat; the tree sections and groups them. */
     private List<UnpublishedChange> changes = List.of();
@@ -257,14 +281,17 @@ public class UnpublishedChangesController {
 
         BooleanBinding footerIdle = nothingToPublish.or(busy);
         noteTextField.disableProperty().bind(footerIdle);
-        discardAllButton.disableProperty().bind(footerIdle);
+        discardAllButton.disableProperty().bind(footerIdle.or(anyDiscardable.not()));
         publishAllButton.disableProperty().bind(footerIdle);
         pathComboBox.disableProperty().bind(busy);
 
         setupPublishTo();
+        everythingIsPublished = emptyTitle.getText();
+        whatShowsUpHere = emptyText.getText();
 
         Entity.provider().addSubscriberWithWeakReference(entityChangeSubscriber);
         eventBus.subscribe(FrameworkTopics.COMMIT_TOPIC, CommitEvent.class, commitSubscriber);
+        UnsentChanges.addSubscriberWithWeakReference(unsentChangeSubscriber);
         refresh();
     }
 
@@ -272,6 +299,7 @@ public class UnpublishedChangesController {
     public void shutdown() {
         Entity.provider().removeSubscriber(entityChangeSubscriber);
         eventBus.unsubscribe(FrameworkTopics.COMMIT_TOPIC, CommitEvent.class, commitSubscriber);
+        UnsentChanges.removeSubscriber(unsentChangeSubscriber);
     }
 
     /** How many components have an unpublished version; the sidebar badge shows it. */
@@ -382,7 +410,8 @@ public class UnpublishedChangesController {
     /**
      * The components with an uncommitted version in any open transaction, one row each. A
      * transaction's stamps are components of it too and are not changes; a component whose
-     * version left the transaction (withdrawn, or published on its own) is not either.
+     * version left the transaction (withdrawn, or published on its own) is not either. After them,
+     * the components with a version that did not reach the IKE Service.
      */
     private List<UnpublishedChange> collect() {
         Map<Long, Entity<?>> byNid = new LinkedHashMap<>();
@@ -397,6 +426,12 @@ public class UnpublishedChangesController {
                 }
                 byNid.put(nid, entity);
             });
+        }
+        for (long nid : UnsentChanges.componentNids()) {
+            Entity<?> entity = byNid.containsKey(nid) ? null : EntityHandle.get(nid).orNull();
+            if (entity != null && !(entity instanceof StampEntity<?>) && UnsentChanges.isUnsent(entity)) {
+                byNid.put(nid, entity);
+            }
         }
         // The many memberships of one set are counted on its heading, not described one by one.
         return UnpublishedChange.allOf(byNid.values(), viewProperties.calculator());
@@ -430,10 +465,27 @@ public class UnpublishedChangesController {
         }
         treeRoot.getChildren().setAll(items);
         headings = List.copyOf(shown);
+        showEmptyText();
+        anyDiscardable.set(collected.stream().anyMatch(UnpublishedChange::discardable));
         changeCount.set(collected.size());
         // A component with changes written in two modules has two headings, and is one component.
         groupCount.set((int) shown.stream().mapToLong(heading -> heading.group().nid()).distinct().count());
         followReview();
+    }
+
+    /** An empty list says that everything is published only when the IKE Service, if there is one, has it all. */
+    private void showEmptyText() {
+        UnsentChanges.Rest rest = UnsentChanges.rest();
+        emptyTitle.setText(switch (rest) {
+            case NONE -> everythingIsPublished;
+            case SENDING -> ServiceMessages.PUBLISHING;
+            case ONLY_IN_KOMET -> ServiceMessages.NOTHING_TO_PUBLISH;
+        });
+        emptyText.setText(switch (rest) {
+            case NONE -> whatShowsUpHere;
+            case SENDING -> "";
+            case ONLY_IN_KOMET -> ServiceMessages.ONLY_IN_KOMET;
+        });
     }
 
     /** A row's tree item, with the changes nested under it; one with children remembers its fold. */
@@ -628,22 +680,24 @@ public class UnpublishedChangesController {
         String note = noteTextField.getText() == null ? "" : noteTextField.getText().strip();
         List<Callable<?>> tasks = new ArrayList<>();
         tasks.add(createRestampTask(changes));
-        for (Transaction transaction : transactionsHoldingAnyOf(nidsOf(changes))) {
+        for (Transaction transaction : transactionsHoldingAnyOf(nidsOf(discardable(changes)))) {
             if (!note.isEmpty()) {
                 transaction.setTransactionName(note);
             }
             tasks.add(new CommitTransactionTask(transaction));
         }
-        runTasks(tasks);
+        runTasks(withUnsentSentAgain(tasks, changes));
     }
 
     @FXML
     private void discardAll() {
-        if (!confirmDiscard("Discard all changes", counted(changes.size(), "unpublished change"))) {
+        List<UnpublishedChange> discarded = discardable(changes);
+        if (!confirmDiscard("Discard all changes", counted(discarded.size(), "unpublished change"),
+                changes.size() - discarded.size())) {
             return;
         }
         List<Callable<?>> tasks = new ArrayList<>();
-        for (Transaction transaction : transactionsHoldingAnyOf(nidsOf(changes))) {
+        for (Transaction transaction : transactionsHoldingAnyOf(nidsOf(discarded))) {
             tasks.add(new CancelTransactionTask(transaction));
         }
         runTasks(tasks);
@@ -654,11 +708,13 @@ public class UnpublishedChangesController {
      *
      * @param title the dialog's title
      * @param what  the changes, counted: "12 unpublished changes"
+     * @param kept  how many more there are that only wait for the IKE Service, which stay
      * @return true when the person said to discard them
      */
-    private boolean confirmDiscard(String title, String what) {
+    private boolean confirmDiscard(String title, String what, int kept) {
         Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
-                "Discard " + what + "? The edits are lost and cannot be recovered.",
+                "Discard " + what + "? The edits are lost and cannot be recovered."
+                        + (kept == 0 ? "" : "\n\n" + ServiceMessages.keptByDiscard(kept)),
                 ButtonType.CANCEL, ButtonType.OK);
         confirm.setTitle(title);
         confirm.setHeaderText(null);
@@ -669,6 +725,11 @@ public class UnpublishedChangesController {
     /** A count with its noun: "1 unpublished change", "12 unpublished changes". */
     private static String counted(int count, String one) {
         return String.format("%,d", count) + " " + one + (count == 1 ? "" : "s");
+    }
+
+    /** Those with a version not committed yet; the others are committed and only wait for the IKE Service. */
+    private static List<UnpublishedChange> discardable(Collection<UnpublishedChange> changes) {
+        return changes.stream().filter(UnpublishedChange::discardable).toList();
     }
 
     private static Set<Long> nidsOf(Collection<UnpublishedChange> changes) {
@@ -695,6 +756,25 @@ public class UnpublishedChangesController {
         boolean[] holds = {false};
         transaction.forEachComponentInTransaction(nid -> holds[0] |= nids.contains(nid));
         return holds[0];
+    }
+
+    /**
+     * The tasks that publish the changes, and after them one that sends again what an earlier publish
+     * did not get to the IKE Service, as a window's Publish does. Not tried when this one just failed.
+     */
+    private static List<Callable<?>> withUnsentSentAgain(List<Callable<?>> publishing, Collection<UnpublishedChange> selection) {
+        Set<Long> nids = nidsOf(selection);
+        return List.of(() -> {
+            CommitCheck check = CommitCheck.start();
+            for (Callable<?> task : publishing) {
+                task.call();
+            }
+            if (!check.failed()) {
+                UnsentChanges.sendAgain(nids.stream().<Entity<?>>map(nid -> EntityHandle.get(nid).orNull())
+                        .filter(Objects::nonNull).toList());
+            }
+            return null;
+        });
     }
 
     /**
@@ -767,8 +847,8 @@ public class UnpublishedChangesController {
      * @param commit    true to commit (publish) them, false to cancel (discard) them
      */
     private List<Callable<?>> createEndingTasks(Collection<UnpublishedChange> selection, boolean commit) {
-        Set<Long> selected = nidsOf(selection);
-        Set<Long> others = nidsOf(changes);
+        Set<Long> selected = nidsOf(discardable(selection));
+        Set<Long> others = nidsOf(discardable(changes));
         others.removeAll(selected);
         List<Transaction> transactions = transactionsHoldingAnyOf(selected);
         List<Callable<?>> tasks = new ArrayList<>();
@@ -802,7 +882,7 @@ public class UnpublishedChangesController {
         List<Callable<?>> tasks = new ArrayList<>();
         tasks.add(createRestampTask(new ArrayList<>(selection)));
         tasks.addAll(createPublishTasks(selection));
-        runTasks(tasks);
+        runTasks(withUnsentSentAgain(tasks, selection));
     }
 
     private void discard(Collection<UnpublishedChange> selection) {
@@ -815,12 +895,13 @@ public class UnpublishedChangesController {
      * are named in the menu.
      */
     private void discardRow(UnpublishedRow row) {
-        List<UnpublishedChange> selection = row.changes();
+        List<UnpublishedChange> selection = discardable(row.changes());
+        int kept = row.changes().size() - selection.size();
         boolean confirmed = switch (row) {
             case UnpublishedSection section -> confirmDiscard("Discard " + section.reach().word() + " changes",
-                    counted(selection.size(), "unpublished " + section.reach().word() + " change"));
+                    counted(selection.size(), "unpublished " + section.reach().word() + " change"), kept);
             case UnpublishedModule module -> confirmDiscard("Discard a module’s changes",
-                    counted(selection.size(), "unpublished change") + " written in " + module.title());
+                    counted(selection.size(), "unpublished change") + " written in " + module.title(), kept);
             case UnpublishedGroup _, UnpublishedChange _ -> true;
         };
         if (confirmed) {
@@ -1086,9 +1167,11 @@ public class UnpublishedChangesController {
                 case UnpublishedGroup group -> {
                     showBadge(group.nid(), group.title(), group.untitled());
                     // A set's heading says how many members its change adds and retires.
-                    subtitle.setText(group.says());
-                    show(subtitle, group.says() != null);
-                    if (group.says() != null) {
+                    String says = Stream.of(group.unsentNote(), group.says()).filter(Objects::nonNull)
+                            .collect(Collectors.joining(" · "));
+                    subtitle.setText(says);
+                    show(subtitle, !says.isEmpty());
+                    if (!says.isEmpty()) {
                         text.getStyleClass().remove("one-line");
                     }
                     showTag(group.headingKind().label(), group.headingKind().name().toLowerCase());
@@ -1110,14 +1193,18 @@ public class UnpublishedChangesController {
                     if (!change.untitled() && !change.showsSubtitle()) {
                         text.getStyleClass().add("one-line");
                     }
-                    showTag(change.kind().label(), change.kind().name().toLowerCase());
+                    if (change.unsent()) {
+                        showTag(ServiceMessages.NOT_SENT, "not-sent");
+                    } else {
+                        showTag(change.kind().label(), change.kind().name().toLowerCase());
+                    }
                     show(count, false);
                     publishItem.setText("Publish this change");
                     discardItem.setText("Discard this change");
                 }
             }
             publishItem.setDisable(busy.get());
-            discardItem.setDisable(busy.get());
+            discardItem.setDisable(busy.get() || item.changes().stream().noneMatch(UnpublishedChange::discardable));
             setGraphic(row);
         }
 
