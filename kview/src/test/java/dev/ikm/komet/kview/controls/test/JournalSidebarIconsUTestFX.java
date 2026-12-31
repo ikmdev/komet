@@ -24,6 +24,8 @@ import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.BackgroundFill;
@@ -70,6 +72,8 @@ class JournalSidebarIconsUTestFX {
     /** A toggle for every icon of the catalogue but the dots, which the More button draws itself. */
     private final Map<String, ToggleButton> toggles = new LinkedHashMap<>();
     private SidebarMoreButton more;
+    /** An entry that has no tray, as a plugin gives one: a button, here with a count. */
+    private Button entry;
     private Region workspace;
     private BorderPane root;
 
@@ -106,6 +110,14 @@ class JournalSidebarIconsUTestFX {
                 toggles.put(name, toggle);
                 sidebar.getChildren().add(toggle);
             });
+            SVGPath envelope = new SVGPath();
+            envelope.setContent(KlSidebarIcons.ENVELOPE);
+            Region envelopeIcon = new Region();
+            envelopeIcon.getStyleClass().add("icon");
+            envelopeIcon.setShape(envelope);
+            entry = new Button("Button");
+            entry.setGraphic(withCount(envelopeIcon, 7, "tray-graphic"));
+            sidebar.getChildren().add(entry);
             more = new SidebarMoreButton();
             more.setToggleGroup(group);
             sidebar.getChildren().add(more);
@@ -114,7 +126,7 @@ class JournalSidebarIconsUTestFX {
             workspace.setStyle("-fx-background-color: #E6EBF3;");
             root = new BorderPane(workspace);
             root.setLeft(sidebar);
-            Scene scene = new Scene(root, 240, 440);
+            Scene scene = new Scene(root, 240, 484);
             scene.getStylesheets().add(SidebarMoreButton.class
                     .getResource("/dev/ikm/komet/kview/mvvm/view/kview.css").toExternalForm());
             // The text size the application gives every window. kview.css sizes the bar in em of
@@ -191,8 +203,35 @@ class JournalSidebarIconsUTestFX {
     }
 
     @Test
+    void anEntryWithNoTrayIsAButtonDrawnAsTheTogglesAre(FxRobot robot) {
+        ToggleButton tree = toggles.get("tree");
+        robot.moveTo(workspace);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals(tree.getWidth(), entry.getWidth(), "its plate is as wide as a toggle's");
+        assertEquals(tree.getHeight(), entry.getHeight(), "and as high");
+        assertEquals(tree.getLayoutX(), entry.getLayoutX(), "it stands in the toggles' column");
+        assertEquals(PLAIN, paintOf(entry), "its icon is grey");
+        Region icon = iconOf(entry);
+        Bounds box = icon.localToScene(icon.getLayoutBounds());
+        Node badge = entry.getGraphic().lookup(".change-count-badge");
+        Bounds count = badge.localToScene(badge.getBoundsInLocal());
+        assertEquals(box.getMaxX(), count.getCenterX(), 0.75, "the middle of its count is on the right edge of the icon's box");
+        assertEquals(box.getMinY() + 2, count.getMaxY(), 0.75, "the foot of its count just meets the icon");
+
+        // A press opens no tray, so the button is never the open tray's: no line, and its icon stays grey.
+        robot.clickOn(entry);
+        robot.moveTo(workspace);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals(PLAIN, paintOf(entry), "after a press");
+        assertFalse(paintsOf(entry).contains(LINE), "no line after a press");
+        FxService.serviceContext().getCaptureSupport().saveImage(robot.capture(root).getImage(),
+                Path.of("target", "journal-sidebar-entry.png"));
+    }
+
+    @Test
     void everyIconIsDrawnAtItsOwnSizeInsideItsBox() {
-        Map<String, ToggleButton> all = new LinkedHashMap<>(toggles);
+        Map<String, ButtonBase> all = new LinkedHashMap<>(toggles);
+        all.put("envelope", entry);
         all.put("dots", more);
         all.forEach((name, toggle) -> {
             Region icon = iconOf(toggle);
@@ -213,16 +252,16 @@ class JournalSidebarIconsUTestFX {
         return graphic;
     }
 
-    private static Region iconOf(ToggleButton toggle) {
+    private static Region iconOf(ButtonBase toggle) {
         return (Region) toggle.getGraphic().lookup(".icon");
     }
 
     /** The paints of a toggle's own backgrounds, first to last. */
-    private static List<Paint> paintsOf(ToggleButton toggle) {
+    private static List<Paint> paintsOf(ButtonBase toggle) {
         return toggle.getBackground().getFills().stream().map(BackgroundFill::getFill).toList();
     }
 
-    private static Paint paintOf(ToggleButton toggle) {
+    private static Paint paintOf(ButtonBase toggle) {
         return iconOf(toggle).getBackground().getFills().getFirst().getFill();
     }
 }

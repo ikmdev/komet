@@ -21,6 +21,7 @@ import java.util.UUID;
  * A tray for the journal's left sidebar, discovered as a service (a {@code provides
  * KlSidebarTrayProvider with …} clause), so a plugin can add a sidebar entry without the journal
  * naming it. The journal draws the toggle and slides the tray; everything inside is the plugin's.
+ * An entry may have no tray and be a button that opens a window ({@link KlSidebarTray#clicked}).
  */
 public interface KlSidebarTrayProvider {
 

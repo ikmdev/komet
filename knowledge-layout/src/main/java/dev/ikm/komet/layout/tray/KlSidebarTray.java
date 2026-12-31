@@ -17,19 +17,33 @@ package dev.ikm.komet.layout.tray;
 
 import dev.ikm.komet.framework.view.ObservableView;
 import javafx.beans.value.ObservableIntegerValue;
+import javafx.scene.Node;
 import javafx.scene.layout.Pane;
 
 /**
  * One journal's copy of a tray a plugin adds to the journal's left sidebar. The journal slides
  * {@link #fxObject()} out when the person selects the tray's toggle.
+ *
+ * <p>An entry of the sidebar need not have a tray. One whose {@link #fxObject()} is null is a button,
+ * which the journal draws as it draws the toggles, and each click on it is given to
+ * {@link #clicked(Node)}: for what the person is to see in a window of the journal.
  */
 public interface KlSidebarTray {
 
-    /** @return the tray's content, at the width it wants */
+    /** @return the tray's content, at the width it wants, or null for an entry that has no tray */
     Pane fxObject();
 
     /**
-     * A count the journal draws on the tray's toggle while it is above zero, as the Trash shows
+     * Called at each click on the button of an entry that has no tray. An entry with a tray is told
+     * by {@link #shown()} instead.
+     *
+     * @param button the button, in the scene of the journal it was clicked in
+     */
+    default void clicked(Node button) {
+    }
+
+    /**
+     * A count the journal draws on the tray's toggle, or on the button of an entry without one, while it is above zero, as the Trash shows
      * how many items are in it: what is waiting in the tray to be looked at.
      *
      * @return the count, or null for a tray that has none

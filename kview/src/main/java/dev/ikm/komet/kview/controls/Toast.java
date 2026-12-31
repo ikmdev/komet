@@ -113,7 +113,19 @@ public class Toast {
         popup.setAutoHide(false);
         popup.setHideOnEscape(true);
 
-        closeButton.setOnAction(e -> popup.hide());
+        closeButton.setOnAction(e -> hide());
+    }
+
+    /**
+     * Hides the Toast now, if it is shown. A program calls this when what the Toast tells of is
+     * gone, such as the window it was shown over.
+     */
+    public void hide() {
+        if (dismissal != null) {
+            dismissal.stop();
+            dismissal = null;
+        }
+        popup.hide();
     }
 
     /**

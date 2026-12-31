@@ -821,7 +821,8 @@
 }
 
 .side-bar .toggle-button .icon,
-.side-bar .toggle-button .container-icon {
+.side-bar .toggle-button .container-icon,
+.journal-side-bar > .button .icon {
     width: 20;
     -fx-min-width: width;
     -fx-pref-width: width;
@@ -840,7 +841,10 @@
     -fx-scale-shape: false;
 }
 
-/* The box is as high as it is wide. The icon is the toggle's graphic, or in it beside a count. */
+/* The box is as high as it is wide. The icon is the toggle's graphic, or in it beside a count. A
+   plugin's entry that has no tray is a button, and its icon is drawn as a toggle's is. */
+.journal-side-bar > .button > .icon,
+.journal-side-bar > .button > * > .icon,
 .journal-side-bar > .toggle-button > .icon,
 .journal-side-bar > .toggle-button > * > .icon {
     -fx-min-height: 20;
@@ -8602,7 +8606,10 @@ Styling a context menu for kview ui/ux controls
     -fx-background-color: transparent;
 }
 
-.table-view .show-hide-columns-button {
+/* For a general-purpose window only: header_background_color is defined for its tables alone. Written
+   for every table, this rule made JavaFX log a warning for a table anywhere else, each time it read
+   the rule: a name it could not read as a color. */
+.gen-purpose-window .table-view .show-hide-columns-button {
     -fx-background-color: header_background_color;
 }
 
@@ -8969,6 +8976,7 @@ Styling a context menu for kview ui/ux controls
    20px graphic it is in leaves two digits too little room, and a label short of room draws "…".
    Its height, padding and corners are in em of its own text, so they follow the text size too:
    at a fixed 14px the digits of a larger text size were cut off at the bottom. */
+.side-bar .button .change-count-badge,
 .side-bar .toggle-button .change-count-badge {
     -fx-background-color: -Accent-color-orange;
     -fx-background-radius: 1em; /* a pill at any height */
@@ -9001,6 +9009,7 @@ Styling a context menu for kview ui/ux controls
    A plugin tray with a count (KlSidebarTray.badge) is drawn the same way. */
 .side-bar .toggle-button .trash-graphic,
 .side-bar .toggle-button .progress-graphic,
+.side-bar .button .tray-graphic,
 .side-bar .toggle-button .tray-graphic {
     -fx-min-width: 20;
     -fx-pref-width: 20;
@@ -11144,6 +11153,7 @@ Styling a context menu for kview ui/ux controls
 }
 
 /* The counts riding the icons, in the window blue on the light bar, whether or not their tray is open. */
+.journal-side-bar .button .change-count-badge,
 .journal-side-bar .toggle-button .change-count-badge,
 .journal-side-bar .toggle-button .window-count-badge,
 .journal-side-bar .toggle-button:selected .window-count-badge {

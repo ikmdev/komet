@@ -500,6 +500,8 @@ public class JournalController {
     /** The trays plugins add to the sidebar, by their toggles, with the panes they slide in. */
     private final java.util.Map<Toggle, dev.ikm.komet.layout.tray.KlSidebarTray> pluginTrays = new java.util.HashMap<>();
     private final java.util.Map<Toggle, Pane> pluginTrayPanes = new java.util.HashMap<>();
+    /** The entries plugins add to the sidebar that have no tray and open a window instead. */
+    private final java.util.List<dev.ikm.komet.layout.tray.KlSidebarTray> pluginButtons = new java.util.ArrayList<>();
 
     @FXML
     private Button addButton;
@@ -1611,13 +1613,19 @@ public class JournalController {
 
     /**
      * Adds a sidebar toggle and a tray for each {@link dev.ikm.komet.layout.tray.KlSidebarTrayProvider},
-     * below the journal's own trays and before the More button. A tray that cannot be made is logged and left out.
+     * or a button for one that has no tray, below the journal's own trays and before the More button. An
+     * entry that cannot be made is logged and left out.
      */
     private void loadPluginTrays() {
         int at = sidebarVBox.getChildren().indexOf(moreToggleButton);
         for (dev.ikm.komet.layout.tray.KlSidebarTrayProvider provider : dev.ikm.komet.layout.tray.KlSidebarTrays.providers()) {
             try {
-                addSidebarTray(provider.toggleId(), provider.tooltip(), provider.iconShape(), provider.create(journalTopic), at++);
+                dev.ikm.komet.layout.tray.KlSidebarTray tray = provider.create(journalTopic);
+                if (tray.fxObject() == null) {
+                    addSidebarButton(provider.toggleId(), provider.tooltip(), provider.iconShape(), tray, at++);
+                } else {
+                    addSidebarTray(provider.toggleId(), provider.tooltip(), provider.iconShape(), tray, at++);
+                }
             } catch (RuntimeException e) {
                 LOG.warn("Could not add the sidebar tray {}", provider.toggleId(), e);
             }
@@ -1657,19 +1665,44 @@ public class JournalController {
         trayPane.setMaxHeight(Double.MAX_VALUE);
         trayPaneContainer.getChildren().add(trayPane);
         setupSlideOutTrayPane(tray.fxObject(), trayPane);
-        Region icon = new Region();
-        icon.getStyleClass().add("icon");
-        icon.setShape(createSidebarIconShape(iconShape));
         ToggleButton toggle = new ToggleButton("ToggleButton");
-        toggle.setId(toggleId);
-        toggle.setMnemonicParsing(false);
-        toggle.setGraphic(withBadge(icon, tray.badge()));
-        toggle.setTooltip(new javafx.scene.control.Tooltip(tooltip));
+        drawSidebarEntry(toggle, toggleId, tooltip, iconShape, tray);
         toggle.setToggleGroup(sidebarToggleGroup);
         sidebarVBox.getChildren().add(at, toggle);
         pluginTrays.put(toggle, tray);
         pluginTrayPanes.put(toggle, trayPane);
         return toggle;
+    }
+
+    /**
+     * Adds a button to the left sidebar for an entry that has no tray. A tray that is out stays out when
+     * it is clicked.
+     *
+     * @param id        the button's node id
+     * @param tooltip   the button's tooltip, which is its name as well
+     * @param iconShape the button's icon as an SVG path, drawn to fit a 20 by 20 box
+     * @param entry     the entry, which is told of each click
+     * @param at        where among the sidebar's toggles it stands
+     */
+    private void addSidebarButton(String id, String tooltip, String iconShape,
+                                  dev.ikm.komet.layout.tray.KlSidebarTray entry, int at) {
+        entry.view(windowView);
+        Button button = new Button(tooltip);
+        drawSidebarEntry(button, id, tooltip, iconShape, entry);
+        button.setOnAction(event -> entry.clicked(button));
+        sidebarVBox.getChildren().add(at, button);
+        pluginButtons.add(entry);
+    }
+
+    private static void drawSidebarEntry(javafx.scene.control.ButtonBase button, String id, String tooltip, String iconShape,
+                                         dev.ikm.komet.layout.tray.KlSidebarTray entry) {
+        Region icon = new Region();
+        icon.getStyleClass().add("icon");
+        icon.setShape(createSidebarIconShape(iconShape));
+        button.setId(id);
+        button.setMnemonicParsing(false);
+        button.setGraphic(withBadge(icon, entry.badge()));
+        button.setTooltip(new javafx.scene.control.Tooltip(tooltip));
     }
 
     /**
@@ -2238,6 +2271,7 @@ public class JournalController {
             trashTray.shutdown();
         }
         pluginTrays.values().forEach(dev.ikm.komet.layout.tray.KlSidebarTray::shutdown);
+        pluginButtons.forEach(dev.ikm.komet.layout.tray.KlSidebarTray::shutdown);
         assistantSidebar.ifPresent(dev.ikm.komet.layout.sidebar.KlAssistantSidebar::shutdown);
 
         // The journal's cards and its own view go with it: unbound, a card lets go of what outlives the
