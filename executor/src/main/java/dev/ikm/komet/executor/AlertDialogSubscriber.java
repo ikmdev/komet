@@ -88,6 +88,10 @@ public class AlertDialogSubscriber implements AlertReportingService {
         try {
             AlertObject item;
             while ((item = alertQueue.poll()) != null) {
+                // A repeat too: trying again and failing again must be seen, and opens no dialog.
+                if (InPlaceAlerts.show(item)) {
+                    continue;
+                }
                 String key = dedupeKey(item);
                 long now = System.currentTimeMillis();
                 Long dismissedAt = recentlyShown.get(key);
@@ -98,9 +102,7 @@ public class AlertDialogSubscriber implements AlertReportingService {
                     continue;
                 }
                 suppressedCounts.remove(key);
-                if (!InPlaceAlerts.show(item)) {
-                    Dialogs.showDialogForAlert(item);
-                }
+                Dialogs.showDialogForAlert(item);
                 // Stamp at DISMISSAL, not at show: duplicates queue while showAndWait blocks,
                 // so a window anchored at show time could expire under a long-open dialog and
                 // let the very storm this guards against through.

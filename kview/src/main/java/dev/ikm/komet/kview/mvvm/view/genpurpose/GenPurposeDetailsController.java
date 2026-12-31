@@ -23,7 +23,9 @@ import dev.ikm.komet.framework.view.ViewProperties;
 import dev.ikm.komet.kview.controls.KLWorkspace;
 import dev.ikm.komet.kview.controls.SectionTitledPane;
 import dev.ikm.komet.kview.controls.CommitCheck;
+import dev.ikm.komet.kview.controls.ServiceMessages;
 import dev.ikm.komet.kview.controls.Toast;
+import dev.ikm.komet.kview.controls.UnsentChanges;
 import dev.ikm.komet.kview.events.MakeConceptWindowEvent;
 import dev.ikm.komet.kview.events.MakeKLWindowEvent;
 import dev.ikm.komet.kview.events.genediting.MakeGenEditingWindowEvent;
@@ -142,6 +144,9 @@ public class GenPurposeDetailsController {
      */
     private dev.ikm.tinkar.common.util.broadcast.Subscriber<Long> storeChangeSubscriber;
 
+    /** Follows which versions did not reach the IKE Service; held here because it is subscribed weakly. */
+    private dev.ikm.tinkar.common.util.broadcast.Subscriber<Set<Long>> unsentChangeSubscriber;
+
     /** True from a store change until {@link #followStoreChanges()} runs for it: one run per burst. */
     private final AtomicBoolean storeChangePending = new AtomicBoolean();
 
@@ -151,6 +156,8 @@ public class GenPurposeDetailsController {
      * {@link #updatePublishState()}; one of them ending elsewhere is what the window follows.
      */
     private final Set<Long> shownUnpublishedNids = new HashSet<>();
+    /** Those of them that were not committed yet, which a publish or discard elsewhere ends. */
+    private final Set<Long> shownUncommittedNids = new HashSet<>();
 
     /**
      * Wires the window's behavior onto its view for the KL-editor window definition held at
@@ -646,6 +653,24 @@ public class GenPurposeDetailsController {
             }
         };
         Entity.provider().addSubscriberWithWeakReference(storeChangeSubscriber);
+
+        if (usesPublishFlow()) {
+            unsentChangeSubscriber = _ -> Platform.runLater(this::followUnsentChanges);
+            UnsentChanges.addSubscriberWithWeakReference(unsentChangeSubscriber);
+        }
+    }
+
+    /**
+     * Shows what became unsent, or was sent, elsewhere: by another window with the same component, or
+     * by a panel that commits as it submits.
+     */
+    private void followUnsentChanges() {
+        if (unsentChangeSubscriber == null || unpublishedNids().equals(shownUnpublishedNids)) {
+            return;
+        }
+        updateView();
+        windowSections.reloadAllSemanticViews();
+        updatePublishState();
     }
 
     /**
@@ -692,7 +717,7 @@ public class GenPurposeDetailsController {
      */
     private void followStoreChanges() {
         storeChangePending.set(false);
-        if (storeChangeSubscriber == null || shownUnpublishedNids.stream().allMatch(GenPurposeDetailsController::isSavedButUnpublished)) {
+        if (storeChangeSubscriber == null || shownUncommittedNids.stream().allMatch(GenPurposeDetailsController::isSavedButUnpublished)) {
             return;
         }
         session.releaseTransactionsEndedElsewhere();
@@ -715,6 +740,24 @@ public class GenPurposeDetailsController {
     /** Whether the component has a version saved and still waiting: neither published nor discarded. */
     private static boolean isSavedButUnpublished(long nid) {
         return EntityHandle.get(nid).orNull() instanceof Entity<?> entity && entity.uncommitted();
+    }
+
+    /** As {@link #isSavedButUnpublished}, or committed here without reaching the IKE Service. */
+    private boolean isUnpublished(long nid) {
+        return EntityHandle.get(nid).orNull() instanceof Entity<?> entity
+                && (entity.uncommitted() || usesPublishFlow() && UnsentChanges.isUnsent(entity));
+    }
+
+    /** What this window shows, the component included, that is not published. */
+    private Set<Long> unpublishedNids() {
+        Set<Long> nids = new HashSet<>();
+        windowSections.getUnpublishedSemantics().forEach(semantic -> nids.add(semantic.nid()));
+        EntityFacade component = session.getComponent();
+        // In the standard Semantic window the component is itself the semantic shown: counted once.
+        if (component != null && isUnpublished(component.nid())) {
+            nids.add(component.nid());
+        }
+        return nids;
     }
 
     /**
@@ -980,7 +1023,8 @@ public class GenPurposeDetailsController {
         // whose DRAFT chip and hint already say the whole component is unpublished.
         boolean showHint = unpublishedChanges > 0;
         view.setUnpublishedHintVisible(showHint);
-        view.setUnpublishedDiscardVisible(!session.isCreateMode());
+        // What is committed and only waits for the IKE Service cannot be discarded.
+        view.setUnpublishedDiscardVisible(!session.isCreateMode() && countUncommittedInStore() > 0);
         if (showHint) {
             view.setUnpublishedHintText(unpublishedChanges == 1
                     ? "1 change not published yet. Only you can see it until you publish."
@@ -990,31 +1034,26 @@ public class GenPurposeDetailsController {
         windowSections.updateUnpublishedChips();
 
         shownUnpublishedNids.clear();
-        windowSections.getUnpublishedSemantics().forEach(semantic -> shownUnpublishedNids.add(semantic.nid()));
-        EntityFacade component = session.getComponent();
-        if (component != null && isSavedButUnpublished(component.nid())) {
-            shownUnpublishedNids.add(component.nid());
-        }
+        shownUnpublishedNids.addAll(unpublishedNids());
+        shownUncommittedNids.clear();
+        shownUnpublishedNids.stream().filter(GenPurposeDetailsController::isSavedButUnpublished).forEach(shownUncommittedNids::add);
     }
 
     /**
      * How many of the components this window shows have a version saved in the store but not
-     * published yet: the semantics shown, plus the window's own component. Whoever saved it
-     * counts (this window, another one, an earlier instance of this one, the assistant), and it
+     * published yet, or published without reaching the IKE Service: the semantics
+     * shown, plus the window's own component. Whoever saved it counts (this window, another one, an earlier instance of this one, the assistant), and it
      * is the number the unpublished strip and the Publish tooltip show. An edit form that is open
      * with nothing saved yet is not counted; {@link WindowEditSession#hasPendingEditsInThisWindowProperty}
      * covers that.
      */
     private int countUnpublishedInStore() {
-        List<SemanticEntity<SemanticEntityVersion>> unpublishedSemantics = windowSections.getUnpublishedSemantics();
-        int count = unpublishedSemantics.size();
-        EntityFacade refComponent = session.getComponent();
-        // In the standard Semantic window the component is itself the semantic shown: counted once.
-        if (refComponent != null && EntityHandle.get(refComponent.nid()).expectEntity().uncommitted()
-                && unpublishedSemantics.stream().noneMatch(semantic -> semantic.nid() == refComponent.nid())) {
-            count++;
-        }
-        return count;
+        return unpublishedNids().size();
+    }
+
+    /** Of those, how many have a version not committed yet, which a discard cancels. */
+    private int countUncommittedInStore() {
+        return (int) unpublishedNids().stream().filter(GenPurposeDetailsController::isSavedButUnpublished).count();
     }
 
     /**
@@ -1025,22 +1064,26 @@ public class GenPurposeDetailsController {
      * <p>
      * Versions saved uncommitted by an earlier instance of this window (closed before publishing) sit in
      * that instance's still-open transactions; those are committed too, so a reopened window
-     * publishes everything it shows as not published.
+     * publishes everything it shows as not published. So are, once more, versions committed before that
+     * did not reach the IKE Service: the same versions are sent again.
      */
     /**
      * The unpublished strip's "Discard" action: once the person confirms, cancels the changes not
      * published yet — the counterpart of {@link #publish()}, for what this window, an earlier one, or
      * a session before a restart saved (IKE-Network/ike-issues#1308). Not offered in create mode,
      * where discarding would remove the window's own component; cancelling the window does that.
+     * Changes that are committed and did not reach the IKE Service stay, and the question says so.
      */
     private void discardUnpublished() {
-        int changes = countUnpublishedInStore();
+        int changes = countUncommittedInStore();
+        int kept = unpublishedNids().size() - changes;
         if (session.isCreateMode() || changes == 0) {
             return;
         }
         javafx.scene.control.Alert confirm = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.CONFIRMATION,
                 (changes == 1 ? "Discard the change" : "Discard the " + changes + " changes")
-                        + " not published yet? This cannot be undone.",
+                        + " not published yet? This cannot be undone."
+                        + (kept == 0 ? "" : "\n\n" + ServiceMessages.keptByDiscard(kept)),
                 javafx.scene.control.ButtonType.CANCEL, javafx.scene.control.ButtonType.OK);
         confirm.setHeaderText(null);
         confirm.setTitle("Discard unpublished changes");
@@ -1059,7 +1102,9 @@ public class GenPurposeDetailsController {
 
         // The standard Pattern window authors its pattern's definition as semantics; the pattern's
         // own version record has to say the same before it commits (see writeInlinePatternDefinition).
-        if (editorWindowModel.getWindowType() == EditorWindowType.STANDARD_PATTERN) {
+        // With nothing new to commit there is only what is sent again, which stays as it was committed.
+        if (editorWindowModel.getWindowType() == EditorWindowType.STANDARD_PATTERN
+                && (wasCreateMode || session.hasPendingEditsInThisWindow() || countUncommittedInStore() > 0)) {
             session.writeInlinePatternDefinition();
         }
 
@@ -1067,6 +1112,12 @@ public class GenPurposeDetailsController {
         session.commit();
 
         int unpublishable = session.commitUnpublishedTransactions(windowSections.getUnpublishedSemantics());
+
+        // What an earlier publish did not get to the IKE Service. Not tried when this one just failed.
+        if (!check.failed()) {
+            UnsentChanges.sendAgain(unpublishedNids().stream()
+                    .<Entity<?>>map(nid -> EntityHandle.get(nid).expectEntity()).toList());
+        }
 
         // A semantic whose form is still open when its creation publishes is published as it
         // stands; cancelling that form now only drops the form's edits.
@@ -1107,6 +1158,7 @@ public class GenPurposeDetailsController {
         editorWindowSizeSubscription.unsubscribe();
         editorWindowSizeSubscription = javafx.util.Subscription.EMPTY;
         storeChangeSubscriber = null;
+        unsentChangeSubscriber = null;
         windowSections.release();
     }
 }

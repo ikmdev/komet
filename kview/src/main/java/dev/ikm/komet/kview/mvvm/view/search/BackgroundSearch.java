@@ -15,6 +15,7 @@
  */
 package dev.ikm.komet.kview.mvvm.view.search;
 
+import dev.ikm.komet.kview.controls.ServiceMessages;
 import dev.ikm.tinkar.common.alert.AlertObject;
 import dev.ikm.tinkar.common.alert.AlertStreams;
 import javafx.application.Platform;
@@ -35,8 +36,8 @@ public final class BackgroundSearch {
 
     private static final Logger LOG = LoggerFactory.getLogger(BackgroundSearch.class);
 
-    public static final String UNREACHABLE = "Can’t reach the server. Try again when it’s back.";
-    public static final String FAILED = "The search failed. See Warnings and Errors.";
+    public static final String UNREACHABLE = ServiceMessages.SEARCH_UNREACHABLE;
+    public static final String FAILED = ServiceMessages.SEARCH_FAILED;
 
     private int latest;
 
@@ -76,7 +77,7 @@ public final class BackgroundSearch {
     public static String report(String query, Exception failure) {
         if (failure instanceof UncheckedIOException) {
             LOG.warn("The search got no answer: {}", failure.getMessage());
-            list("Server not answering", "The search for “" + query + "” could not reach the server.");
+            list("Search failed", ServiceMessages.searchUnanswered(query));
             return UNREACHABLE;
         }
         LOG.error("The search for {} failed", query, failure);

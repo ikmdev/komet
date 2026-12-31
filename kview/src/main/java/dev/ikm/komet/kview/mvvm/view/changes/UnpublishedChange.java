@@ -16,6 +16,7 @@
 package dev.ikm.komet.kview.mvvm.view.changes;
 
 import dev.ikm.komet.framework.controls.KonceptKindResolver;
+import dev.ikm.komet.kview.controls.UnsentChanges;
 import dev.ikm.tinkar.coordinate.stamp.calculator.Latest;
 import dev.ikm.tinkar.coordinate.view.calculator.ViewCalculator;
 import dev.ikm.tinkar.entity.ConceptEntity;
@@ -47,7 +48,7 @@ import java.util.stream.Collectors;
 
 /**
  * One change in the unpublished-changes tray: a component with a version saved in an open
- * transaction, described for display, and the component it is grouped under.
+ * transaction, or committed without reaching the IKE Service, described for display, and the component it is grouped under.
  *
  * @param nid      the component's nid
  * @param entity   the component as read when the row was built
@@ -116,6 +117,21 @@ public record UnpublishedChange(long nid, Entity<?> entity, long rootNid, Type t
      */
     public boolean showsSubtitle() {
         return subtitle != null && !(namesItsComponent && underItsComponent);
+    }
+
+    /** Whether a version is not published, or was but did not reach the IKE Service and can be sent again. */
+    static boolean isUnpublished(EntityVersion version) {
+        return version.uncommitted() || UnsentChanges.isUnsent(version.stampNid());
+    }
+
+    /** Whether the component has a version not committed yet, which a discard cancels. */
+    boolean discardable() {
+        return entity.versions().anySatisfy(EntityVersion::uncommitted);
+    }
+
+    /** Whether the component's change is committed and only has to reach the IKE Service. */
+    boolean unsent() {
+        return UnsentChanges.isUnsent(entity) && !discardable();
     }
 
     /** This change with the given changes nested under it. */
@@ -439,24 +455,24 @@ public record UnpublishedChange(long nid, Entity<?> entity, long rootNid, Type t
     }
 
     /**
-     * What the entity's uncommitted versions do to it: it is new when no version of it is
-     * committed, inactivated when its last uncommitted version is inactive, edited otherwise.
+     * What the entity's unpublished versions do to it: it is new when no version of it is
+     * published, inactivated when its last unpublished version is inactive, edited otherwise.
      * Canceled versions are neither committed nor uncommitted and do not count.
      */
     static Kind kindOf(Entity<?> entity) {
-        boolean anyCommitted = false;
-        EntityVersion lastUncommitted = null;
+        boolean anyPublished = false;
+        EntityVersion lastUnpublished = null;
         for (EntityVersion version : entity.versions()) {
-            if (version.uncommitted()) {
-                lastUncommitted = version;
+            if (isUnpublished(version)) {
+                lastUnpublished = version;
             } else if (!version.canceled()) {
-                anyCommitted = true;
+                anyPublished = true;
             }
         }
-        if (!anyCommitted) {
+        if (!anyPublished) {
             return Kind.NEW;
         }
-        if (lastUncommitted != null && lastUncommitted.state() == State.INACTIVE) {
+        if (lastUnpublished != null && lastUnpublished.state() == State.INACTIVE) {
             return Kind.INACTIVATED;
         }
         return Kind.EDITED;

@@ -155,7 +155,7 @@ public record UnpublishedSection(Reach reach, List<UnpublishedModule> modules) i
         EntityVersion lastUnpublished = null;
         for (EntityVersion version : change.entity().versions()) {
             last = version;
-            if (version.uncommitted()) {
+            if (UnpublishedChange.isUnpublished(version)) {
                 lastUnpublished = version;
             }
         }

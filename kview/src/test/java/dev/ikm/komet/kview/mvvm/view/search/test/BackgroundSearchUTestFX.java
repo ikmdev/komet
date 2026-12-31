@@ -68,7 +68,7 @@ class BackgroundSearchUTestFX {
             throw new UncheckedIOException(new IOException("UNAVAILABLE"));
         });
         awaitShown(BackgroundSearch.UNREACHABLE);
-        assertEquals(List.of("The search for “lung” could not reach the server."), listed());
+        assertEquals(List.of("The search for “lung” could not reach the IKE Service."), listed());
     }
 
     @Test

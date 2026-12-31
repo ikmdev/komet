@@ -16,6 +16,7 @@
 package dev.ikm.komet.kview.mvvm.view.genpurpose;
 
 import dev.ikm.komet.framework.view.ViewProperties;
+import dev.ikm.komet.kview.controls.UnsentChanges;
 import dev.ikm.komet.kview.common.ViewCalculatorUtils;
 import dev.ikm.komet.kview.controls.ReferenceColors;
 import dev.ikm.komet.kview.controls.SectionTitledPane;
@@ -31,6 +32,7 @@ import dev.ikm.komet.layout.editor.model.EditorSectionModel;
 import dev.ikm.komet.layout.editor.model.EditorWindowModel;
 import dev.ikm.komet.layout.editor.model.EditorWindowType;
 import dev.ikm.komet.layout_engine.host.SupplementalAreaRenderer;
+import dev.ikm.tinkar.entity.Entity;
 import dev.ikm.tinkar.entity.EntityHandle;
 import dev.ikm.tinkar.entity.EntityService;
 import dev.ikm.tinkar.entity.EntityVersion;
@@ -889,14 +891,18 @@ final class WindowSections {
     }
 
     /**
-     * The semantics shown in this window whose latest version is saved but not published yet, in
+     * The semantics shown in this window with a version saved but not published yet, or, in a window
+     * with a Publish button, one that did not reach the IKE Service and can be published again, in
      * render order — each as the entity object its view was built from (see {@link #displayedSemantics}).
      * Whether a semantic is published is read from the store, since a version may have been
      * submitted or published since its view was built.
      */
     List<SemanticEntity<SemanticEntityVersion>> getUnpublishedSemantics() {
         return displayedSemantics.values().stream()
-                .filter(semantic -> EntityHandle.get(semantic.nid()).expectSemantic().uncommitted())
+                .filter(semantic -> {
+                    Entity<?> current = EntityHandle.get(semantic.nid()).expectSemantic();
+                    return current.uncommitted() || inlineEditSaver != null && UnsentChanges.isUnsent(current);
+                })
                 .toList();
     }
 

@@ -18,17 +18,27 @@ package dev.ikm.komet.kview.mvvm.view.changes.test;
 import dev.ikm.komet.framework.controls.KonceptBadge;
 import dev.ikm.komet.framework.view.ObservableViewNoOverride;
 import dev.ikm.komet.framework.view.ViewProperties;
+import dev.ikm.komet.kview.controls.CommitCheck;
+import dev.ikm.komet.kview.controls.UnsentChanges;
+import dev.ikm.komet.kview.mvvm.view.changes.ChangeDiff;
+import dev.ikm.komet.kview.mvvm.view.changes.UnpublishedChange;
 import dev.ikm.komet.kview.mvvm.view.changes.UnpublishedChangesController;
 import dev.ikm.komet.kview.mvvm.view.changes.UnpublishedGroup;
 import dev.ikm.komet.kview.mvvm.view.changes.UnpublishedModule;
 import dev.ikm.komet.kview.mvvm.view.changes.UnpublishedRow;
 import dev.ikm.komet.kview.mvvm.view.changes.UnpublishedSection;
+import dev.ikm.tinkar.common.alert.AlertCategory;
+import dev.ikm.tinkar.common.alert.AlertObject;
+import dev.ikm.tinkar.common.alert.AlertStreams;
+import dev.ikm.tinkar.common.alert.AlertType;
 import dev.ikm.tinkar.common.id.PublicId;
 import dev.ikm.tinkar.common.id.PublicIds;
 import dev.ikm.tinkar.common.service.CachingService;
 import dev.ikm.tinkar.common.service.PrimitiveData;
 import dev.ikm.tinkar.common.service.ServiceKeys;
 import dev.ikm.tinkar.common.service.ServiceProperties;
+import dev.ikm.tinkar.common.util.broadcast.CommitBroadcaster;
+import dev.ikm.tinkar.common.util.broadcast.Subscriber;
 import dev.ikm.tinkar.coordinate.Coordinates;
 import dev.ikm.tinkar.entity.ConceptEntity;
 import dev.ikm.tinkar.entity.ConceptRecord;
@@ -44,6 +54,7 @@ import dev.ikm.tinkar.entity.transaction.StampedWriter;
 import dev.ikm.tinkar.entity.transaction.Transaction;
 import dev.ikm.tinkar.terms.ConceptFacade;
 import dev.ikm.tinkar.terms.KernelConcept;
+import dev.ikm.tinkar.terms.KernelPattern;
 import dev.ikm.tinkar.terms.State;
 import javafx.application.Platform;
 import javafx.css.PseudoClass;
@@ -79,15 +90,21 @@ import java.io.File;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -114,6 +131,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>The tray lists each change under its reach and the module it is written in, and a section's
  * or a module's menu ends just the changes under it. The shared and local modules are a document's
  * own, written as a document writes its module ({@link TrayTestModules}).
+ *
+ * <p>What was published but did not reach the IKE Service stays listed until it has. {@link Service}
+ * plays the part of the plugin that sends it.
  */
 @ExtendWith(ApplicationExtension.class)
 class UnpublishedChangesTrayUTestFX {
@@ -163,9 +183,7 @@ class UnpublishedChangesTrayUTestFX {
         FxToolkit.registerPrimaryStage();
         FxToolkit.setupStage(stage -> {
             this.stage = stage;
-            ViewProperties journalView = new ObservableViewNoOverride(Coordinates.View.DefaultView(), "journal view")
-                    .makeOverridableViewProperties("journal");
-            controller = new UnpublishedChangesController(journalView, UUID.randomUUID(), window -> { });
+            controller = new UnpublishedChangesController(view(), UUID.randomUUID(), window -> { });
             FXMLLoader loader = new FXMLLoader(UnpublishedChangesController.class.getResource("unpublished-changes.fxml"));
             loader.setController(controller);
             try {
@@ -189,6 +207,11 @@ class UnpublishedChangesTrayUTestFX {
         List<Transaction> open = new ArrayList<>();
         Transaction.activeTransactions().forEach(open::add);
         open.stream().filter(transactions::contains).forEach(Transaction::cancel);
+    }
+
+    private static ViewProperties view() {
+        return new ObservableViewNoOverride(Coordinates.View.DefaultView(), "journal view")
+                .makeOverridableViewProperties("journal");
     }
 
     private Transaction transaction(String name) {
@@ -571,5 +594,259 @@ class UnpublishedChangesTrayUTestFX {
     private boolean isMuted(long nid) throws Exception {
         Node identicon = badge(nid).lookup(".koncept-identicon");
         return onFx(() -> identicon.getOpacity() < 1 && identicon.getEffect() != null);
+    }
+
+    /** The plugin's part: it says what the service does not have, and what came of sending it. */
+    private static final class Service implements AutoCloseable {
+
+        boolean away;
+        boolean refuses;
+        final List<Set<Long>> requests = new CopyOnWriteArrayList<>();
+        private final Set<Long> stamps = new LinkedHashSet<>();
+        private final Set<Long> components = new LinkedHashSet<>();
+        private UnsentChanges.Rest rest = UnsentChanges.Rest.NONE;
+
+        private final Consumer<CommitBroadcaster.CommitNotification> onCommit = commit -> {
+            if (away) {
+                for (long nid : commit.stampNids()) {
+                    stamps.add(nid);
+                }
+                for (long nid : commit.componentNids()) {
+                    components.add(nid);
+                }
+            } else if (refuses) {
+                rest = UnsentChanges.Rest.ONLY_IN_KOMET;
+            }
+            answer();
+        };
+        private final Subscriber<AlertObject> onRequest = request -> {
+            if (request.getAlertDescription().isEmpty()) {
+                return;
+            }
+            Set<Long> asked = Set.of(request.getAlertDescription().split(",")).stream().map(Long::valueOf)
+                    .collect(Collectors.toSet());
+            requests.add(asked);
+            if (!away) {
+                stamps.removeAll(asked);
+                rest = refuses ? UnsentChanges.Rest.ONLY_IN_KOMET : rest;
+            }
+            answer();
+        };
+
+        Service() {
+            CommitBroadcaster.subscribe(onCommit);
+            AlertStreams.get(UnsentChanges.REQUESTS).addSubscriberWithWeakReference(onRequest);
+        }
+
+        private void answer() {
+            tell(rest);
+            AlertStreams.get(CommitCheck.STREAM).dispatch(new AlertObject("outcome", "",
+                    away || refuses ? AlertType.WARNING : AlertType.SUCCESS, AlertCategory.COMMIT));
+        }
+
+        void tell(UnsentChanges.Rest rest) {
+            AlertStreams.get(UnsentChanges.STREAM).dispatch(new AlertObject("unsent",
+                    joined(stamps) + ";" + joined(components) + ";" + rest, AlertType.INFORMATION, AlertCategory.COMMIT));
+        }
+
+        private static String joined(Set<Long> nids) {
+            return nids.stream().map(String::valueOf).collect(Collectors.joining(","));
+        }
+
+        @Override
+        public void close() {
+            CommitBroadcaster.unsubscribe(onCommit);
+            AlertStreams.get(UnsentChanges.REQUESTS).removeSubscriber(onRequest);
+            stamps.clear();
+            components.clear();
+            tell(UnsentChanges.Rest.NONE);
+        }
+    }
+
+    private static StampedWriter windowSave(String name) {
+        return StampedWriter.open(name, State.ACTIVE, KernelConcept.USER, ONE_MODULE, KernelConcept.DEVELOPMENT_PATH);
+    }
+
+    private static PublicId publishedConcept(String name) {
+        PublicId concept = PublicIds.of(UUID.randomUUID());
+        try (StampedWriter writer = windowSave("New concept")) {
+            writer.concept(concept);
+            writer.fullyQualifiedName(concept, name);
+            writer.commit();
+        }
+        return concept;
+    }
+
+    /** What an empty list says, or null while it lists something. */
+    private String emptyText() throws Exception {
+        return onFx(() -> tray.lookup(".empty-state").isVisible() ? ((Label) tray.lookup(".empty-title")).getText() : null);
+    }
+
+    private void awaitCount(int changes) throws Exception {
+        await(changes + " listed", () -> controller.changeCountProperty().get() == changes);
+    }
+
+    /** The one component heading's lines and tags, as drawn, with everything under it unfolded. */
+    private Set<String> drawn(String styleClass) throws Exception {
+        return onFx(() -> {
+            modules().forEach(module -> module.getChildren().forEach(group -> group.setExpanded(true)));
+            tray.applyCss();
+            tray.layout();
+            return tray.lookupAll(styleClass).stream().map(Label.class::cast)
+                    .filter(label -> label.isVisible() && label.getScene() != null && label.getText() != null)
+                    .map(Label::getText).collect(Collectors.toSet());
+        });
+    }
+
+    private void fire(String button) throws Exception {
+        FxToolkit.setupFixture(() -> ((Button) tray.lookup(button)).fire());
+        WaitForAsyncUtils.waitForFxEvents();
+    }
+
+    @Test
+    @DisplayName("A name added while the IKE Service is away stays listed, also after a second failure, until it is sent")
+    void anAddedNameThatDidNotReachTheServiceStaysListed() throws Exception {
+        await("the tray's path", () -> path().getValue() != null);
+        PublicId concept = publishedConcept("Lung");
+        try (Service service = new Service()) {
+            service.away = true;
+            try (StampedWriter writer = windowSave("Added name")) {
+                writer.semantic(PublicIds.of(UUID.randomUUID()), KernelPattern.DESCRIPTION_PATTERN.publicId(), concept,
+                        KernelConcept.ENGLISH_LANGUAGE, "Lung, another name",
+                        KernelConcept.DESCRIPTION_NOT_CASE_SENSITIVE, KernelConcept.REGULAR_NAME_DESCRIPTION_TYPE);
+                writer.commit();
+            }
+            awaitCount(1);
+            assertNull(emptyText(), "it does not say that everything is published");
+            assertTrue(drawn(".change-subtitle").contains("Not on the IKE Service yet"));
+            assertTrue(drawn(".kind-tag").contains("Not sent"));
+            assertTrue(onFx(() -> tray.lookup(".discard-all-button").isDisabled()), "it is committed");
+            // The review window compares it with what was there before, as it does an uncommitted change.
+            Callable<UnpublishedChange> listed = () -> ((UnpublishedGroup) modules().getFirst().getChildren().getFirst()
+                    .getValue()).changes().getFirst();
+            await("the name to be listed as new", () -> listed.call().kind() == UnpublishedChange.Kind.NEW);
+            UnpublishedChange name = onFx(listed);
+            assertNull(onFx(() -> ChangeDiff.of(name, view().calculator()).before()));
+            assertFalse(onFx(() -> tray.lookup(".publish-all-button").isDisabled()));
+
+            fire(".publish-all-button");
+            await("the first try", () -> service.requests.size() == 1 && !tray.lookup(".publish-all-button").isDisabled());
+            assertEquals(1, onFx(() -> controller.changeCountProperty().get()), "failed again");
+            assertNull(emptyText());
+
+            service.away = false;
+            fire(".publish-all-button");
+            awaitCount(0);
+            assertEquals("Everything is published", emptyText());
+            assertEquals(2, service.requests.size());
+            assertEquals(service.requests.get(0), service.requests.get(1), "the same versions");
+        }
+    }
+
+    @Test
+    @DisplayName("Publish all that fails keeps an edit listed, and the next one sends it")
+    void anEditPublishedFromTheTrayWhileTheServiceIsAwayStaysListed() throws Exception {
+        await("the tray's path", () -> path().getValue() != null);
+        PublicId concept = publishedConcept("Heart");
+        try (Service service = new Service()) {
+            service.away = true;
+            StampedWriter edit = windowSave("Edit");    // not closed: the tray commits its transaction
+            edit.fullyQualifiedName(concept, "Heart, renamed");
+            awaitCount(2);  // the name and its dialect
+            assertFalse(drawn(".change-subtitle").contains("Not on the IKE Service yet"), "not published at all yet");
+
+            fire(".publish-all-button");
+            await("it to be said not to be sent", () -> !UnsentChanges.componentNids().isEmpty()
+                    && !tray.lookup(".publish-all-button").isDisabled());
+            assertEquals(2, onFx(() -> controller.changeCountProperty().get()));
+            assertNull(emptyText());
+            assertTrue(drawn(".change-subtitle").contains("Not on the IKE Service yet"));
+            assertEquals(Set.of("Edited", "Not sent"), drawn(".kind-tag"), "the concept is edited, its name is not sent");
+            UnpublishedChange name = onFx(() -> ((UnpublishedGroup) modules().getFirst().getChildren().getFirst().getValue())
+                    .changes().getFirst());
+            assertEquals(UnpublishedChange.Kind.EDITED, name.kind(), "the service has its earlier version");
+            assertNotNull(onFx(() -> ChangeDiff.of(name, view().calculator()).before()));
+            assertEquals(List.of(), service.requests, "what just failed is not tried twice");
+
+            service.away = false;
+            fire(".publish-all-button");
+            awaitCount(0);
+            assertEquals("Everything is published", emptyText());
+        }
+    }
+
+    @Test
+    @DisplayName("Of two changes not sent, one row's Publish sends its own")
+    void oneOfTwoChangesNotSentIsSentAlone() throws Exception {
+        await("the tray's path", () -> path().getValue() != null);
+        try (Service service = new Service()) {
+            service.away = true;
+            long one = PrimitiveData.nid(publishedConcept("One"));
+            long another = PrimitiveData.nid(publishedConcept("Another"));
+            awaitCount(6);  // each with its name and the name's dialect
+
+            service.away = false;
+            fireMenuItem(row -> row instanceof UnpublishedGroup group && group.nid() == one, "Publish this component");
+            awaitCount(3);
+            assertEquals(another, onlyComponent(onFx(() -> modules().getFirst())));
+            assertNull(emptyText());
+        }
+    }
+
+    @Test
+    @DisplayName("Discard all asks for what is not committed, says what is kept, and keeps it")
+    void discardAllKeepsWhatIsNotSent() throws Exception {
+        await("the tray's path", () -> path().getValue() != null);
+        PublicId concept = publishedConcept("Liver");
+        try (Service service = new Service()) {
+            service.away = true;
+            try (StampedWriter writer = windowSave("Added name")) {
+                writer.fullyQualifiedName(concept, "Liver, another name");
+                writer.commit();
+            }
+            newConcept(transaction("a change to discard"), ONE_MODULE, KernelConcept.DEVELOPMENT_PATH);
+            awaitCount(3);  // that, the name and its dialect
+
+            Platform.runLater(() -> ((Button) tray.lookup(".discard-all-button")).fire());
+            await("the question", () -> question() != null);
+            assertEquals("Discard 1 unpublished change? The edits are lost and cannot be recovered."
+                    + "\n\n2 changes not sent to the IKE Service will be kept.", onFx(() -> question().getContentText()));
+            FxToolkit.setupFixture(() -> ((Button) question().lookupButton(ButtonType.OK)).fire());
+            awaitCount(2);
+            assertTrue(drawn(".kind-tag").contains("Not sent"));
+            assertNull(emptyText());
+        }
+    }
+
+    @Test
+    @DisplayName("After a refusal the empty list says that some changes are in Komet only")
+    void aRefusedChangeIsNotSaidToBePublished() throws Exception {
+        await("the tray's path", () -> path().getValue() != null);
+        try (Service service = new Service()) {
+            service.refuses = true;
+            newConcept(transaction("a change the service refuses"), ONE_MODULE, KernelConcept.DEVELOPMENT_PATH);
+            awaitCount(1);
+            fire(".publish-all-button");
+            awaitCount(0);
+            await("the empty text", () -> "Nothing to publish".equals(((Label) tray.lookup(".empty-title")).getText()));
+            assertEquals("Some changes are in Komet only, not on the IKE Service.",
+                    onFx(() -> ((Label) tray.lookup(".empty-text")).getText()));
+
+            service.tell(UnsentChanges.Rest.SENDING);
+            await("a commit on its way", () -> "Publishing…".equals(((Label) tray.lookup(".empty-title")).getText()));
+        }
+        await("the usual text", () -> "Everything is published".equals(((Label) tray.lookup(".empty-title")).getText()));
+    }
+
+    @Test
+    @DisplayName("On a local knowledge base what is published leaves the list, and everything is published")
+    void onALocalKnowledgeBaseNothingWaits() throws Exception {
+        await("the tray's path", () -> path().getValue() != null);
+        newConcept(transaction("a change"), ONE_MODULE, KernelConcept.DEVELOPMENT_PATH);
+        awaitCount(1);
+        assertFalse(onFx(() -> tray.lookup(".discard-all-button").isDisabled()));
+        fire(".publish-all-button");
+        awaitCount(0);
+        assertEquals("Everything is published", emptyText());
     }
 }

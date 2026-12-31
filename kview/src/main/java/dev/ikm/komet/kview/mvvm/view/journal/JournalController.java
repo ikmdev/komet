@@ -108,6 +108,7 @@ import dev.ikm.komet.kview.controls.CommitWarnings;
 import dev.ikm.komet.kview.controls.KometIcon;
 import dev.ikm.komet.kview.controls.NotificationPopup;
 import dev.ikm.komet.kview.controls.Toast;
+import dev.ikm.komet.kview.controls.UnsentChanges;
 import dev.ikm.komet.kview.events.CreateJournalEvent;
 import dev.ikm.komet.kview.events.JournalTileEvent;
 import dev.ikm.komet.kview.events.MakeConceptWindowEvent;
@@ -525,6 +526,10 @@ public class JournalController {
             JournalController journal = openJournal();
             return CommitWarnings.show(alert, journal == null ? null : journal.commitWarningToast);
         });
+        UnsentChanges.setOnReconnected(message -> Platform.runLater(() -> {
+            JournalController journal = openJournal();
+            CommitWarnings.showReconnected(message, journal == null ? null : journal.commitWarningToast);
+        }));
     }
 
     /////////////////////////////////////////////////////////////////

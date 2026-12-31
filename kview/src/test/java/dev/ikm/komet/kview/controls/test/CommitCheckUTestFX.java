@@ -104,7 +104,7 @@ class CommitCheckUTestFX {
 
     @Test
     void localData_isSaidToBeKeptInKomet() {
-        assertEquals(List.of("Changes kept in Komet only, not sent to the server"), saidAfter(AlertType.INFORMATION));
+        assertEquals(List.of("Changes kept in Komet only, not sent to the IKE Service"), saidAfter(AlertType.INFORMATION));
     }
 
     @Test
