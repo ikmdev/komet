@@ -321,14 +321,14 @@ public abstract sealed class ObservableEntityVersion<OE extends ObservableChrono
         @Override
         public boolean hasUnsavedChanges() {
             boolean hasChanges = !workingVersion.equals(observableVersion.getVersionRecord());
-            LOG.info("hasUnsavedChanges() called: {}", hasChanges);
-            LOG.info("  workingVersion: {}", workingVersion);
-            LOG.info("  observableVersion.getVersionRecord(): {}", observableVersion.getVersionRecord());
+            LOG.debug("hasUnsavedChanges() called: {}", hasChanges);
+            LOG.debug("  workingVersion: {}", workingVersion);
+            LOG.debug("  observableVersion.getVersionRecord(): {}", observableVersion.getVersionRecord());
             if (workingVersion instanceof SemanticVersionRecord semanticWorking) {
-                LOG.info("  workingVersion.fieldValues(): {}", semanticWorking.fieldValues());
+                LOG.debug("  workingVersion.fieldValues(): {}", semanticWorking.fieldValues());
             }
             if (observableVersion.getVersionRecord() instanceof SemanticVersionRecord semanticObservable) {
-                LOG.info("  observableVersion.fieldValues(): {}", semanticObservable.fieldValues());
+                LOG.debug("  observableVersion.fieldValues(): {}", semanticObservable.fieldValues());
             }
             return hasChanges;
         }
@@ -353,12 +353,12 @@ public abstract sealed class ObservableEntityVersion<OE extends ObservableChrono
          */
         @Override
         public void save() {
-            LOG.info("save() called");
+            LOG.debug("save() called");
             if (!hasUnsavedChanges() && !changesState()) {
-                LOG.info("save(): No unsaved changes, returning early");
+                LOG.debug("save(): No unsaved changes, returning early");
                 return;
             }
-            LOG.info("save(): Has unsaved changes, proceeding with save");
+            LOG.debug("save(): Has unsaved changes, proceeding with save");
             if (workingVersion == saved && replacedByAnotherSave()) {
                 // Unchanged since another save in the transaction replaced it: the edit lives on there.
                 return;
@@ -397,12 +397,12 @@ public abstract sealed class ObservableEntityVersion<OE extends ObservableChrono
             try {
                 // Diagnostic for ikmdev/komet-desktop#12: decode the entity's nid so the (patternSeq, elementSeq) is obvious in the log.
                 long analogueNid = analogue.nid();
-                LOG.info("save(): entity nid={} -> patternSeq={}, elementSeq={} (entityClass={})",
+                LOG.debug("save(): entity nid={} -> patternSeq={}, elementSeq={} (entityClass={})",
                         analogueNid,
                         dev.ikm.tinkar.common.id.impl.NidLayout.active().decodePatternSequence(analogueNid),
                         dev.ikm.tinkar.common.id.impl.NidLayout.active().decodeElementSequence(analogueNid),
                         analogue.getClass().getSimpleName());
-                LOG.info("save(): Saving uncommitted version to database: entity: \n{}" +
+                LOG.debug("save(): Saving uncommitted version to database: entity: \n{}" +
                         "\n\n new version: {}, \n\n old version: {}", analogue, newVersion, oldVersion);
                 if (replacedStamp == null) {
                     observableEntity.saveToDB(analogue, newVersion, oldVersion);

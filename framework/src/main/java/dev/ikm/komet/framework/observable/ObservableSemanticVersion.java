@@ -158,31 +158,31 @@ public final class ObservableSemanticVersion
             ImmutableList<ObservableField> fields = observableVersion.fields();
             this.editableFields = Lists.mutable.ofInitialCapacity(fields.size());
 
-            LOG.info("Creating editable fields for {} fields", fields.size());
+            LOG.debug("Creating editable fields for {} fields", fields.size());
             for (int i = 0; i < fields.size(); i++) {
                 ObservableField<?> observableField = fields.get(i);
                 Object initialValue = observableVersion.fieldValues().get(i);
-                LOG.info("  Field {}: initialValue={}", i, initialValue);
+                LOG.debug("  Field {}: initialValue={}", i, initialValue);
 
                 // Create editable field
                 ObservableField.Editable<?> editableField = createEditableField(observableField, initialValue, i);
-                LOG.info("  Field {}: created editableField, property={}", i, editableField.editableValueProperty());
+                LOG.debug("  Field {}: created editableField, property={}", i, editableField.editableValueProperty());
 
                 // Add listener to update working version when field changes
                 int fieldIndex = i;
-                LOG.info("  Field {}: adding property change listener", fieldIndex);
+                LOG.debug("  Field {}: adding property change listener", fieldIndex);
                 editableField.editableValueProperty().addListener((obs, oldValue, newValue) -> {
-                    LOG.info(">>> LISTENER FIRED: field {} changed from '{}' to '{}'", fieldIndex, oldValue, newValue);
-                    LOG.info("    Observable: {}", obs);
-                    LOG.info("    Property current value: {}", ((javafx.beans.property.Property<?>) obs).getValue());
+                    LOG.debug(">>> LISTENER FIRED: field {} changed from '{}' to '{}'", fieldIndex, oldValue, newValue);
+                    LOG.debug("    Observable: {}", obs);
+                    LOG.debug("    Property current value: {}", ((javafx.beans.property.Property<?>) obs).getValue());
                     updateFieldValue(fieldIndex, newValue);
-                    LOG.info("<<< LISTENER COMPLETED for field {}", fieldIndex);
+                    LOG.debug("<<< LISTENER COMPLETED for field {}", fieldIndex);
                 });
-                LOG.info("  Field {}: listener added successfully", fieldIndex);
+                LOG.debug("  Field {}: listener added successfully", fieldIndex);
 
                 editableFields.add(editableField);
             }
-            LOG.info("Finished creating {} editable fields", editableFields.size());
+            LOG.debug("Finished creating {} editable fields", editableFields.size());
 
             // Wrap as unmodifiable ObservableList for JavaFX integration
             // The list structure is immutable - fields cannot be added or removed during semantic editing.
@@ -282,25 +282,25 @@ public final class ObservableSemanticVersion
          * Updates a field value and rebuilds the working version.
          */
         private void updateFieldValue(int fieldIndex, Object newValue) {
-            LOG.info("=== updateFieldValue START ===");
-            LOG.info("  fieldIndex: {}", fieldIndex);
-            LOG.info("  newValue: {} (type: {})", newValue, newValue != null ? newValue.getClass().getSimpleName() : "null");
-            LOG.info("  workingVersion BEFORE: {}", workingVersion);
-            LOG.info("  workingVersion.fieldValues() BEFORE: {}", workingVersion.fieldValues());
+            LOG.debug("=== updateFieldValue START ===");
+            LOG.debug("  fieldIndex: {}", fieldIndex);
+            LOG.debug("  newValue: {} (type: {})", newValue, newValue != null ? newValue.getClass().getSimpleName() : "null");
+            LOG.debug("  workingVersion BEFORE: {}", workingVersion);
+            LOG.debug("  workingVersion.fieldValues() BEFORE: {}", workingVersion.fieldValues());
 
             MutableList<Object> newFieldValues = Lists.mutable.ofAll(workingVersion.fieldValues());
-            LOG.info("  Created mutable copy of field values, size: {}", newFieldValues.size());
+            LOG.debug("  Created mutable copy of field values, size: {}", newFieldValues.size());
 
             newFieldValues.set(fieldIndex, newValue);
-            LOG.info("  Updated mutable list at index {}, new list: {}", fieldIndex, newFieldValues);
+            LOG.debug("  Updated mutable list at index {}, new list: {}", fieldIndex, newFieldValues);
 
             SemanticVersionRecord oldWorkingVersion = workingVersion;
             workingVersion = workingVersion.withFieldValues(newFieldValues.toImmutable());
-            LOG.info("  workingVersion AFTER: {}", workingVersion);
-            LOG.info("  workingVersion.fieldValues() AFTER: {}", workingVersion.fieldValues());
-            LOG.info("  workingVersion changed? {}", oldWorkingVersion != workingVersion);
-            LOG.info("  workingVersion.equals(old)? {}", workingVersion.equals(oldWorkingVersion));
-            LOG.info("=== updateFieldValue END ===");
+            LOG.debug("  workingVersion AFTER: {}", workingVersion);
+            LOG.debug("  workingVersion.fieldValues() AFTER: {}", workingVersion.fieldValues());
+            LOG.debug("  workingVersion changed? {}", oldWorkingVersion != workingVersion);
+            LOG.debug("  workingVersion.equals(old)? {}", workingVersion.equals(oldWorkingVersion));
+            LOG.debug("=== updateFieldValue END ===");
         }
 
         @Override
