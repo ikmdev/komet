@@ -30,17 +30,18 @@ import java.util.UUID;
  * @param focused     whether it is the window the person is working in
  * @param creating    whether the window is still creating its component
  * @param unpublished whether the window's component has unpublished changes
+ * @param question    the question that is open over the window and waits for an answer, or null
  * @param bounds      where the window is on the journal, in the journal's own coordinates; null when that
  *                    is not known, and the journal's map then leaves the window out
  */
 public record JournalWindowItem(UUID id, String title, String kind, Glyph glyph, boolean inView, boolean focused,
-                                boolean creating, boolean unpublished, Bounds bounds) {
+                                boolean creating, boolean unpublished, String question, Bounds bounds) {
 
     /**
      * Starts an item for a window, to be completed by name:
      * {@code JournalWindowItem.builder(id).title("Asthma").kind("Concept").glyph(Glyph.CONCEPT).build()}.
      * What is not given is false: the window is out of view, not the one being worked in, not
-     * creating its component, and has nothing unpublished. Without bounds the window is left out of the
+     * creating its component, has nothing unpublished and asks nothing. Without bounds the window is left out of the
      * journal's map.
      *
      * @param id the window's topic
@@ -55,7 +56,12 @@ public record JournalWindowItem(UUID id, String title, String kind, Glyph glyph,
      * @return this item with that place on the journal, and everything else as it is
      */
     public JournalWindowItem withBounds(Bounds bounds) {
-        return new JournalWindowItem(id, title, kind, glyph, inView, focused, creating, unpublished, bounds);
+        return new JournalWindowItem(id, title, kind, glyph, inView, focused, creating, unpublished, question, bounds);
+    }
+
+    /** @return what a list says of the window's question, or null when it has none */
+    String waitingWords() {
+        return question == null ? null : "Waiting for your answer: " + question;
     }
 
     /** The miniature window drawn in front of a row's title, in the colours of the window's chrome. */
@@ -94,6 +100,7 @@ public record JournalWindowItem(UUID id, String title, String kind, Glyph glyph,
         private boolean focused;
         private boolean creating;
         private boolean unpublished;
+        private String question;
         private Bounds bounds;
 
         private Builder(UUID id) {
@@ -164,6 +171,15 @@ public record JournalWindowItem(UUID id, String title, String kind, Glyph glyph,
         }
 
         /**
+         * @param question the question that is open over the window, or null
+         * @return this builder
+         */
+        public Builder question(String question) {
+            this.question = question;
+            return this;
+        }
+
+        /**
          * @param bounds where the window is on the journal, in the journal's own coordinates
          * @return this builder
          */
@@ -174,7 +190,7 @@ public record JournalWindowItem(UUID id, String title, String kind, Glyph glyph,
 
         /** @return the item, with everything given so far */
         public JournalWindowItem build() {
-            return new JournalWindowItem(id, title, kind, glyph, inView, focused, creating, unpublished, bounds);
+            return new JournalWindowItem(id, title, kind, glyph, inView, focused, creating, unpublished, question, bounds);
         }
     }
 }

@@ -15,6 +15,7 @@
  */
 package dev.ikm.komet.kview.mvvm.view.journal;
 
+import dev.ikm.komet.layout.alert.KlQuestionMark;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.DoubleProperty;
@@ -432,7 +433,7 @@ public class JournalWindowsPanel extends VBox {
      ************************************************************************=*/
 
     /**
-     * A window's line: its glyph, its title, a dot if it has unpublished changes and, at the end, its
+     * A window's line: its glyph, its title, a mark if it waits for an answer, a dot if it has unpublished changes and, at the end, its
      * kind. Under the pointer the kind gives way to the menu and close buttons.
      */
     private final class WindowRow extends HBox {
@@ -454,6 +455,9 @@ public class JournalWindowsPanel extends VBox {
             unpublishedDot.setVisible(item.unpublished());
             unpublishedDot.setManaged(item.unpublished());
             Tooltip.install(unpublishedDot, new Tooltip("Has unpublished changes"));
+
+            KlQuestionMark questionMark = new KlQuestionMark();
+            questionMark.setQuestion(item.waitingWords());
 
             Region spacer = new Region();
             HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -488,7 +492,7 @@ public class JournalWindowsPanel extends VBox {
             end.getStyleClass().add("row-end");
             end.setMinWidth(Region.USE_PREF_SIZE);
 
-            getChildren().addAll(createGlyph(item.glyph()), title, unpublishedDot, spacer, end);
+            getChildren().addAll(createGlyph(item.glyph()), title, questionMark, unpublishedDot, spacer, end);
 
             // The pointer over the row outlines the window's block on the map.
             hoverProperty().subscribe(hovered -> {

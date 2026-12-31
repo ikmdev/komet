@@ -1,0 +1,194 @@
+/*
+ * What a window on a journal tells or asks (dev.ikm.komet.layout.alert): the shade over the window, the
+ * panel on it, the notes, and the mark in a list of windows. The colours are those of the cards'
+ * chrome (dynamic-card.css); a size in em is of the 12px a window's text has.
+ */
+
+/* The shade: light enough to read what is under it, which is often what the question is about. */
+.card-alert-cover {
+    -fx-background-color: rgba(31, 42, 68, 0.22);
+    -fx-background-radius: 0 0 6 6;
+}
+
+.card-alert {
+    -card-alert-tone: #34465f;
+    -fx-background-color: white;
+    -fx-background-radius: 8;
+    -fx-border-color: #c2c8d2;
+    -fx-border-radius: 8;
+    -fx-padding: 18 18 16 18;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.32), 18, 0, 0, 5);
+}
+
+.card-alert.warning {
+    -card-alert-tone: #b45309;
+}
+
+.card-alert.error {
+    -card-alert-tone: #b3261e;
+}
+
+.card-alert-mark {
+    -fx-background-color: -card-alert-tone;
+    -fx-background-radius: 14;
+    -fx-min-width: 28;
+    -fx-min-height: 28;
+    -fx-max-width: 28;
+    -fx-max-height: 28;
+}
+
+.card-alert-mark-character {
+    -fx-font-family: "Noto Sans";
+    -fx-font-size: 1.416667em; /* 17px */
+    -fx-font-weight: bold;
+    -fx-text-fill: white;
+}
+
+.card-alert-body {
+    -fx-spacing: 10;
+}
+
+.card-alert-text .card-alert-words {
+    -fx-font-family: "Noto Sans";
+    -fx-font-size: 1.083333em; /* 13px */
+    -fx-fill: #1f2a44;
+}
+
+.card-alert-text.card-alert-heading .card-alert-words {
+    -fx-font-size: 1.166667em; /* 14px */
+    -fx-font-weight: bold;
+}
+
+.card-alert-selection {
+    -fx-fill: #b3d7ff;
+    -fx-stroke: null;
+}
+
+.card-alert-field-label {
+    -fx-font-family: "Noto Sans";
+    -fx-font-size: 1em;
+    -fx-text-fill: #4b5563;
+    -fx-padding: 0 0 -6 0;   /* closer to its field than to what is above it */
+}
+
+.card-alert-scroll,
+.card-alert-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.card-alert-details {
+    -fx-font-family: "Noto Sans Mono";
+    -fx-font-size: 0.916667em; /* 11px */
+}
+
+.card-alert-buttons {
+    -fx-alignment: top-right;
+}
+
+.card-alert-button {
+    -fx-background-color: white;
+    -fx-background-radius: 5;
+    -fx-background-insets: 0;
+    -fx-border-color: #9aa5b4;
+    -fx-border-radius: 5;
+    -fx-font-family: "Noto Sans";
+    -fx-font-size: 1.083333em; /* 13px */
+    -fx-text-fill: #1f2a44;
+    -fx-padding: 5 14 5 14;
+    -fx-cursor: hand;
+}
+
+.card-alert-button:hover {
+    -fx-background-color: #eef1f6;
+}
+
+.card-alert-button.card-alert-destructive {
+    -fx-text-fill: #b3261e;
+}
+
+/* The answer Return gives. It is filled only while the keys go to this window: with two questions on
+   a journal, the filled button is the one that Return presses. */
+.card-alert-button.card-alert-default {
+    -fx-border-color: #34465f;
+    -fx-border-width: 1.5;
+    -fx-font-weight: bold;
+}
+
+.card-alert:focus-within .card-alert-button.card-alert-default {
+    -fx-background-color: #34465f;
+    -fx-text-fill: white;
+}
+
+.card-alert:focus-within .card-alert-button.card-alert-default:hover {
+    -fx-background-color: #42587a;
+}
+
+.card-alert-button:focused {
+    -fx-border-color: #5896f6;
+    -fx-border-width: 2;
+}
+
+.card-alert-button:disabled {
+    -fx-opacity: 0.45;
+}
+
+.card-alert-link {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent;
+    -fx-padding: 0;
+    -fx-font-family: "Noto Sans";
+    -fx-font-size: 1em;
+    -fx-text-fill: #2f5fa8;
+    -fx-cursor: hand;
+}
+
+.card-alert-link:focused {
+    -fx-underline: true;
+}
+
+/* A note at the bottom of a window. */
+.card-alert-note {
+    -fx-background-color: #1f2a44;
+    -fx-background-radius: 6;
+    -fx-border-color: transparent transparent transparent #8fb4f0;
+    -fx-border-width: 0 0 0 4;
+    -fx-border-radius: 6 0 0 6;
+    -fx-font-family: "Noto Sans";
+    -fx-font-size: 1.083333em; /* 13px */
+    -fx-text-fill: white;
+    -fx-padding: 8 14 8 12;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.28), 10, 0, 0, 3);
+}
+
+.card-alert-note.success {
+    -fx-border-color: transparent transparent transparent #67ba3f;
+}
+
+.card-alert-note.warning {
+    -fx-border-color: transparent transparent transparent #ff9100;
+}
+
+.card-alert-note.error {
+    -fx-border-color: transparent transparent transparent #ff6b5e;
+}
+
+/* The mark of a window that waits for an answer, in a list of windows. */
+.card-question-mark {
+    -fx-background-color: #ff9100;
+    -fx-background-radius: 8;
+    -fx-min-width: 16;
+    -fx-min-height: 16;
+    -fx-pref-width: 16;
+    -fx-pref-height: 16;
+    -fx-max-width: 16;
+    -fx-max-height: 16;
+    -fx-alignment: center;
+    -fx-font-family: "Noto Sans";
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1f2a44;
+    -fx-padding: 0;
+}

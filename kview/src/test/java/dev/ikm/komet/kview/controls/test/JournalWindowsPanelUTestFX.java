@@ -20,6 +20,7 @@ import dev.ikm.komet.kview.mvvm.view.journal.JournalWindowItem;
 import dev.ikm.komet.kview.mvvm.view.journal.JournalWindowItem.Glyph;
 import dev.ikm.komet.kview.mvvm.view.journal.JournalWindowsPanel;
 import dev.ikm.komet.kview.mvvm.view.journal.PanelMinimizeButton;
+import dev.ikm.komet.layout.alert.KlQuestionMark;
 import javafx.css.PseudoClass;
 import javafx.geometry.BoundingBox;
 import javafx.geometry.Bounds;
@@ -157,6 +158,36 @@ class JournalWindowsPanelUTestFX {
         assertFalse(row("Hemoglobin").lookup(".unpublished-dot").isVisible());
         assertEquals("Lab Result Layout", ((Label) row("Hemoglobin").lookup(".row-kind")).getText());
         assertEquals("Not saved", ((Label) row("New Concept").lookup(".row-kind")).getText());
+    }
+
+    @Test
+    void aWindowThatWaitsForAnAnswerIsMarkedInTheListAndOnTheMap(FxRobot robot) {
+        robot.interact(() -> {
+            column.setBottomOpen(true);
+            panel.getItems().set(3, JournalWindowItem.builder(assistant.id()).title(assistant.title()).kind(assistant.kind())
+                    .glyph(assistant.glyph()).bounds(assistant.bounds()).question("Discard 3 edits?").build());
+        });
+        WaitForAsyncUtils.waitForFxEvents();
+        FxService.serviceContext().getCaptureSupport().saveImage(robot.capture(root).getImage(),
+                Path.of("target", "journal-windows-panel-question.png"));
+
+        KlQuestionMark mark = (KlQuestionMark) row("Claude Assistant").lookup(".card-question-mark");
+        assertTrue(mark.isVisible());
+        assertEquals("Waiting for your answer: Discard 3 edits?", mark.getTooltip().getText());
+        assertFalse(row("Hemoglobin").lookup(".card-question-mark").isVisible());
+
+        Node block = block("Claude Assistant\nWaiting for your answer: Discard 3 edits?");
+        assertTrue(block.lookup(".card-question-mark").isVisible());
+        assertFalse(block("Hemoglobin").lookup(".card-question-mark").isVisible());
+        robot.clickOn(block);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals(1, wentTo.size(), "a press on the mark is a press on the block");
+        assertEquals("Discard 3 edits?", wentTo.getFirst().question());
+
+        robot.interact(() -> panel.getItems().set(3, assistant));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertFalse(row("Claude Assistant").lookup(".card-question-mark").isVisible(), "answered, the mark goes");
+        assertFalse(block("Claude Assistant").lookup(".card-question-mark").isVisible());
     }
 
     @Test

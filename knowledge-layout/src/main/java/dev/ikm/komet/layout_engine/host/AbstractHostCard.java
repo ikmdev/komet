@@ -6,6 +6,7 @@ import dev.ikm.komet.framework.view.ViewProperties;
 import dev.ikm.komet.layout.KlArea;
 import dev.ikm.komet.layout.KlToolbarItem;
 import dev.ikm.komet.layout.KlView;
+import dev.ikm.komet.layout.alert.KlCardAlerts;
 import dev.ikm.komet.layout.controls.KlDrawer;
 import dev.ikm.komet.layout.expand.KlExpansionHost;
 import dev.ikm.komet.layout.help.KlHelp;
@@ -191,6 +192,19 @@ public abstract class AbstractHostCard extends CardBlueprint {
         // figure inside it is expanded, which is what the takeover means. The name is a supplier because
         // cardTitle() is abstract and the subclass constructor has not run yet.
         KlExpansionHost.mark(fxObject(), this::cardTitle, false);
+
+        // A question covers the body and not the tab, so the card can still be moved by its tab.
+        alerts().named(this::cardTitle).covering(body);
+    }
+
+    /**
+     * What this card tells the person or asks, without stopping the rest of the journal: a note, or a
+     * question that blocks this card only. A card never calls {@code showAndWait} for a question of its own.
+     *
+     * @return this card's alerts
+     */
+    public final KlCardAlerts alerts() {
+        return KlCardAlerts.on(fxObject());
     }
 
     /*******************************************************************************
@@ -669,6 +683,7 @@ public abstract class AbstractHostCard extends CardBlueprint {
         if (cardViewContext == null) {
             establishViewContext();
         }
+        alerts().reopen();
         buildHeader();
         renderContent();
         bindDrawers();
@@ -781,12 +796,18 @@ public abstract class AbstractHostCard extends CardBlueprint {
             // Only the spacer's column grows; the trailing items (toggles, close) are pushed flush to the right.
             ColumnConstraints constraints = new ColumnConstraints();
             constraints.setHgrow(item instanceof SpacerToolbarItem ? Priority.ALWAYS : Priority.NEVER);
+            // While a question is open over the card, only its close control works: closing is Cancel. The
+            // spacer stays as it is too, being the part of the bar the card is moved by.
+            if (!(item instanceof SpacerToolbarItem) && item != closeItem) {
+                itemNode.disableProperty().bind(alerts().questionProperty().isNotNull());
+            }
             toolBar.getColumnConstraints().add(constraints);
             toolBar.getChildren().add(itemNode);
         }
 
         fxObject().setTop(tabRow);   // the tab floats above the bordered body; workspace shows beside it
         header.getChildren().add(toolBar);
+        alerts().below(toolBar);
         contributeToHeader(header, toolBar);
         refreshHeader();
 
@@ -989,6 +1010,8 @@ public abstract class AbstractHostCard extends CardBlueprint {
 
     @Override
     public void knowledgeLayoutUnbind() {
+        // First, while the card is whole: Cancel puts back what asking changed in it.
+        alerts().close();
         unbindDrawers();
         teardownViewContext();
         clearContent();

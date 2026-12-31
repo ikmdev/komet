@@ -1,5 +1,6 @@
 package dev.ikm.komet.layout.controls;
 
+import dev.ikm.komet.layout.alert.KlCardAlerts;
 import javafx.animation.FadeTransition;
 import javafx.beans.value.ChangeListener;
 import javafx.event.EventHandler;
@@ -45,7 +46,8 @@ public final class KlExpansionOverlay {
     private final ChangeListener<Number> resizeListener = (obs, old, now) -> sizeToTarget();
     private Runnable onEscape = this::collapse;
     private final EventHandler<KeyEvent> escHandler = e -> {
-        if (e.getCode() == KeyCode.ESCAPE) {
+        // This hears the keys of the whole scene, so it leaves a question over a window its own Escape.
+        if (e.getCode() == KeyCode.ESCAPE && !KlCardAlerts.isInQuestion(e.getTarget())) {
             onEscape.run();
             e.consume();
         }

@@ -272,7 +272,7 @@ class ClosedCardReleaseTest {
     }
 
     /** Monocle's headless platform when it is on the class path, as the other headless FX tests use. */
-    private static void selectHeadlessFx() {
+    static void selectHeadlessFx() {
         try {
             Class.forName("com.sun.glass.ui.monocle.MonoclePlatformFactory");
         } catch (ClassNotFoundException noMonocle) {

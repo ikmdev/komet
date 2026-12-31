@@ -18,6 +18,7 @@ module dev.ikm.komet.layout {
 
     exports dev.ikm.komet.layout;
     exports dev.ikm.komet.layout.action;
+    exports dev.ikm.komet.layout.alert;
     exports dev.ikm.komet.layout.area;
     exports dev.ikm.komet.layout.check;
     exports dev.ikm.komet.layout.component;

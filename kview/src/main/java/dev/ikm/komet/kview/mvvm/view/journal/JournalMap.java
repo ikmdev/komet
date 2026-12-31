@@ -15,6 +15,7 @@
  */
 package dev.ikm.komet.kview.mvvm.view.journal;
 
+import dev.ikm.komet.layout.alert.KlQuestionMark;
 import javafx.beans.property.DoubleProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
@@ -366,10 +367,13 @@ public class JournalMap extends Region {
     private final class Block extends Region {
 
         private final Tooltip tooltip = new Tooltip();
+        private final KlQuestionMark questionMark = new KlQuestionMark();
         private JournalWindowItem item;
 
         Block() {
             getStyleClass().add("map-block");
+            questionMark.setMouseTransparent(true);   // a press on it is a press on the block
+            getChildren().add(questionMark);
             Tooltip.install(this, tooltip);
             hoverProperty().subscribe(hovered -> {
                 if (hovered) {
@@ -388,8 +392,19 @@ public class JournalMap extends Region {
             }
             pseudoClassStateChanged(FOCUSED_WINDOW, item.focused());
             pseudoClassStateChanged(CREATING, item.creating());
-            tooltip.setText(item.title());
-            setAccessibleText(item.title());
+            questionMark.setQuestion(item.waitingWords());
+            String words = item.question() == null ? item.title() : item.title() + "\n" + item.waitingWords();
+            tooltip.setText(words);
+            setAccessibleText(words);
+        }
+
+        /** The mark keeps its size in the middle of the block, however small the block is. */
+        @Override
+        protected void layoutChildren() {
+            double width = questionMark.prefWidth(-1);
+            double height = questionMark.prefHeight(-1);
+            questionMark.resizeRelocate(snapPositionX((getWidth() - width) / 2), snapPositionY((getHeight() - height) / 2),
+                    width, height);
         }
     }
 }

@@ -85,6 +85,8 @@ import dev.ikm.komet.framework.view.ObservableViewWithOverride;
 import dev.ikm.komet.framework.view.ViewMenuTask;
 import dev.ikm.komet.framework.view.ViewProperties;
 import dev.ikm.komet.framework.window.WindowSettings;
+import dev.ikm.komet.layout.alert.KlCardAlerts;
+import dev.ikm.komet.layout.alert.KlQuestionMark;
 import dev.ikm.komet.layout.expand.KlExpansionHost;
 import dev.ikm.komet.layout.KlMenuIcons;
 import dev.ikm.komet.layout.KlPeerable;
@@ -453,6 +455,9 @@ public class JournalController {
     /** The count of this journal's windows on the Windows toggle; shown once there is a window. */
     @FXML
     private CountBadge windowsBadge;
+
+    /** On the Windows button while a window waits for an answer. */
+    private KlQuestionMark windowsQuestionMark;
 
     /** The column the trays are in: the upper buttons' tray in its top slot, the Windows panel in its bottom slot. */
     private JournalTrayColumn trayColumn;
@@ -2278,6 +2283,7 @@ public class JournalController {
         // journal (the plugin Trash's listener lists, its workers), and the journal's view lets go of the
         // landing page's, which every journal's view overrides.
         for (ChapterKlWindow<Pane> window : workspace.getWindows()) {
+            KlCardAlerts.on(window.fxObject()).close();   // what it asks gets Cancel
             if (window instanceof CardKlWindow || window instanceof ToolCardKlWindow
                     || window instanceof DynamicCardKlWindow) {
                 window.knowledgeLayoutUnbind();
@@ -2418,6 +2424,9 @@ public class JournalController {
         trayColumn.setTop(trayPaneContainer);
         trayColumn.setBottom(windowsPanel);
         loadJournalMapCardOverWorkspace();
+        windowsQuestionMark = new KlQuestionMark();
+        StackPane.setAlignment(windowsQuestionMark, Pos.BOTTOM_RIGHT);
+        ((StackPane) windowsToggleButton.getGraphic()).getChildren().add(windowsQuestionMark);
 
         windowsToggleButton.selectedProperty().subscribe(open -> {
             trayColumn.setBottomOpen(open);
@@ -2502,7 +2511,7 @@ public class JournalController {
             return closed;
         });
         workspace.getWindows().forEach(window -> windowPlaceSubscriptions.computeIfAbsent(window, this::watchWindowPlace));
-        queueRefreshOfWindowsPanelAndJournalMaps();
+        onWindowQuestionsChanged();
     }
 
     /** Asks for the Windows panel to be read again whenever a window is moved or resized. */
@@ -2512,7 +2521,22 @@ public class JournalController {
                 pane.layoutXProperty().subscribe(this::queueRefreshOfWindowsPanelAndJournalMaps),
                 pane.layoutYProperty().subscribe(this::queueRefreshOfWindowsPanelAndJournalMaps),
                 pane.widthProperty().subscribe(this::queueRefreshOfWindowsPanelAndJournalMaps),
-                pane.heightProperty().subscribe(this::queueRefreshOfWindowsPanelAndJournalMaps));
+                pane.heightProperty().subscribe(this::queueRefreshOfWindowsPanelAndJournalMaps),
+                KlCardAlerts.on(pane).questionProperty().subscribe(question -> onWindowQuestionsChanged()));
+    }
+
+    /**
+     * Marks the button of the Windows panel while a window waits for an answer, whether or not the panel is
+     * open: the window may be out of view, and its question would be forgotten.
+     */
+    private void onWindowQuestionsChanged() {
+        long waiting = workspace.getWindows().stream()
+                .filter(window -> KlCardAlerts.on(window.fxObject()).isAsking()).count();
+        String words = waiting == 0 ? null : waiting == 1 ? "1 waits for your answer" : waiting + " wait for your answer";
+        windowsQuestionMark.setQuestion(words);
+        // The button's own tooltip is the one shown, also over the mark.
+        windowsToggleButton.getTooltip().setText(words == null ? "Windows" : "Windows: " + words);
+        queueRefreshOfWindowsPanelAndJournalMaps();
     }
 
     /**
@@ -2605,6 +2629,7 @@ public class JournalController {
         JournalWindowItem.Builder item = JournalWindowItem.builder(window.getWindowTopic())
                 .inView(inView)
                 .focused(window == lastFocusedWindow)
+                .question(KlCardAlerts.on(pane).getQuestion())
                 .bounds(pane.localToParent(pane.getLayoutBounds()));
         return switch (window) {
             case GenPurposeKLWindow layout when layout.fxObject() instanceof GenPurposeWindowView view -> {
@@ -3015,6 +3040,8 @@ public class JournalController {
         }
         // Calls the remove method to remove the windows that were closed by the user.
         chapterKlWindow.setOnClose(() -> {
+            // Closing a window is Cancel for what it asks, while the window is still whole.
+            KlCardAlerts.on(chapterKlWindow.fxObject()).close();
             if (chapterKlWindow instanceof CardKlWindow cardKlWindow) {
                 // Close is NOT deletion for card tiles (ike-issues#1047): the preferences node
                 // and its payloads (conversations, instruction sets) survive; the tile drops
